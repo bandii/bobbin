@@ -1,0 +1,43 @@
+notes:                           # small free text, or a pointer to a longer file
+  file: docs/agents.md
+
+test_tagging: |
+  Every test a story adds or changes must carry the story ID as a tag.
+  .NET: [Trait("story", "add-upload.parser")]. Vitest and Jest: put "@add-upload.parser" in the test name.
+  pytest: put the ID with non-alphanumerics replaced by "_" in the test name (add_upload_parser).
+
+components:
+  core:
+    notes: "Domain code. No dependencies on api or web."
+    models: { worker: opus }     # complex component: start on the stronger model
+    paths: ["src/Core/**", "test/Core/**"]
+    tests: ["test/Core/**"]
+    story:                       # tier 1: runs in the story worktree, {id} is the story ID
+      - { name: test, cmd: ["dotnet", "test", "test/Core", "--nologo", "--filter", "story={id}"] }
+    component:                   # tier 2: runs before merge, on the story rebased on the epic tip
+      - { name: build, cmd: ["dotnet", "build", "src/Core", "--nologo"] }
+      - { name: test,  cmd: ["dotnet", "test", "test/Core", "--nologo"] }
+  api:
+    paths: ["src/Api/**", "test/Api/**"]
+    tests: ["test/Api/**"]
+    depends_on: [core]
+    story:
+      - { name: test, cmd: ["dotnet", "test", "test/Api", "--nologo", "--filter", "story={id}"] }
+    component:
+      - { name: test, cmd: ["dotnet", "test", "test/Api", "--nologo"] }
+  web:
+    paths: ["web/**"]
+    tests: ["web/**/*.test.ts"]
+    story:
+      - { name: test, cmd: ["npm", "test", "--prefix", "web", "--", "-t", "@{id}"], windows: ["npm.cmd", "test", "--prefix", "web", "--", "-t", "@{id}"] }
+    component:
+      - { name: test, cmd: ["npm", "test", "--prefix", "web"], windows: ["npm.cmd", "test", "--prefix", "web"] }
+  repo:                          # root files; no verification steps
+    paths: ["*", ".github/**", "docs/**"]
+    models: { worker: haiku }    # simple component: docs and config
+full:                            # tier 3: runs on the epic branch
+  - { name: all, cmd: ["dotnet", "test", "--nologo"], timeout_minutes: 30 }
+  - { name: web, cmd: ["npm", "test", "--prefix", "web"], windows: ["npm.cmd", "test", "--prefix", "web"] }
+retries: { worker: 2, escalator: 1, max_failed_verifications: 3 }
+models: { worker: sonnet, escalator: opus, fixer: opus }
+parallel: { max_workers: 3, full_every_merges: 5 }

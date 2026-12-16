@@ -1,0 +1,381 @@
+# Bobbin design: a Claude Code plugin for spec-driven work
+
+**Status:** Draft v4
+**Date:** 2026-12-16
+**Replaces:** Draft v3 (2026-11-20), which used Beads as ticket store and a separate `bobbin-plan.yaml`. Earlier drafts had a CLI, runner and server.
+**Specs:** `openspec/specs/` holds the requirements. This document explains the idea and the reasons behind it.
+
+## 1. Idea
+
+Bobbin is a lightweight Claude Code plugin that wraps OpenSpec and adds stricter rules, retries and fallback to a stronger model. It is made of skills, one worker subagent, three commands and three hooks.
+
+- Easy to install: one install script per platform prepares the machine and installs the plugin.
+- Easy to set up: `/bobbin:setup` runs inside Claude and does the work, including writing `bobbin.yaml`.
+- No own CLI, runner, server, daemon, ticket store or state file.
+- **The OpenSpec change is the plan.** Each `##` group of the change's `tasks.md` is one story. Ticked checkboxes are the progress. Git holds the history.
+- Bobbin handles **one change per Claude Code session**, started with `/bobbin:run <change>` from a session you already have open.
+- Each story is built by a worker in its **own worktree** and merges to the epic branch only when green.
+- Workers can run **in parallel**. Merging is serialized, and the epic branch is frozen while it is red.
+- The conductor is the session itself, so it can talk to you when something is off.
+- **Numbers come from Claude Code.** It already records every session and subagent with model and token usage. `/bobbin:report` reads them.
+
+Bobbin relies on agents following instructions. Hooks add a few hard guards. They run inside the agent's session, so they are guards, not a security boundary. Bobbin is for projects on your own machine, under your own account.
+
+## 2. Scope
+
+**In scope**
+- Spec authoring with OpenSpec, with a rule that makes `tasks.md` groups into stories.
+- Preparing a change into bounded stories with allowed paths and dependencies.
+- Parallel workers, one fresh subagent and one worktree per story.
+- Tiered verification: narrow tagged tests while a worker iterates, wider tests before merge, the full suite on the epic branch.
+- Serialized merging, an epic lock with fix stories, retries, escalation to a stronger model, dialogue with the human.
+- A report with numbers per story and per run.
+- Windows, macOS and Linux.
+
+**Out of scope**
+- Own CLI, background runner, unattended multi-change operation.
+- Ticket store, database, own log or state file.
+- Dedicated OS account, sandboxing.
+- Non-Claude models.
+- Own UI and notifications. The session is the channel.
+
+## 3. Building blocks
+
+| Block | Role |
+|---|---|
+| Claude Code | The session you work in; hosts the plugin; records transcripts used by the report |
+| OpenSpec (`@fission-ai/openspec`) | Spec format and its skills (`/openspec-propose`, `/openspec-archive-change`, ...). Installed with `openspec init --tools claude`. Bobbin replaces only the apply step: `/bobbin:run` is used instead of `/openspec-apply-change`. |
+| Git | Epic branch, one worktree per story, history of merged stories. On Windows, Git for Windows is required (Claude Code uses Git Bash). |
+| Node.js | Already required by OpenSpec (22.20 or newer for current OpenSpec). Runs the hook scripts and the shared installer logic, so the plugin has no `.sh` or `.ps1` files. |
+| Bobbin plugin | Skills, commands, `bobbin-worker` subagent, hooks |
+
+### 3.1 Why no ticket store
+
+Draft v3 used Beads for tickets, dependencies and states. It was dropped because the plan already holds the ticket graph, and Beads only added a runtime store with its own install, single-writer rules, custom statuses and an upstream to track. With the plan in `tasks.md` and the results in git, nothing else needs storing:
+
+| Question | Answer from |
+|---|---|
+| Which stories exist? | The `##` groups in `tasks.md` |
+| Is a story done? | All its checkboxes are ticked on the epic branch |
+| Is a story running? | Its worktree exists |
+| What happened? | Git history (one commit per story, `Story:` trailer) and Claude Code transcripts |
+
+## 4. Installation and setup
+
+Two steps: the installer prepares the machine once, `/bobbin:setup` prepares each repository.
+
+**Prerequisites**
+
+| Item | Version | Notes |
+|---|---|---|
+| Claude Code | current | Installed separately; the installer only checks it |
+| Git | any recent | Git for Windows on Windows (Claude Code uses Git Bash) |
+| Node.js | 22.20 or newer (LTS) | Required by OpenSpec and by Bobbin's hooks; the exact minimum is in `tested-versions.json` |
+| npm | comes with Node.js | Installs OpenSpec |
+| OpenSpec CLI | the tested version | `@fission-ai/openspec` |
+| OpenSpec skills for Claude Code | same | Installed machine-wide by OpenSpec, not copied into each repo |
+| Bobbin plugin | latest | Installed into Claude Code from the Bobbin marketplace |
+
+**1. Installer (once per machine).** `install/install.ps1` on Windows, `install/install.sh` on macOS and Linux. Each is a small bootstrap that makes sure Git and Node.js exist (winget, brew, or apt-get/dnf), then hands over to one shared Node script, `install/install.js`, so the logic exists once for all platforms. It checks every prerequisite, installs what is missing after asking (or with `--yes`), runs `claude plugin marketplace add <clone>` and `claude plugin install bobbin@bobbin` (the repository root holds the marketplace file `.claude-plugin/marketplace.json`, marketplace and plugin both named `bobbin`), and ends with a loud summary of anything still missing, with the command that fixes it and a non-zero exit code. `--check` only reports. It does not install Claude Code itself, and it lists optional companions (other plugins Bobbin can use) without requiring them. The installer lives in `install/`, outside the plugin, which is why the plugin itself still has no shell scripts.
+
+**2. `/bobbin:setup` (once per repository).** It:
+   - checks the machine prerequisites and, if anything is missing, stops and points to the installer;
+   - initializes OpenSpec for Claude Code if needed, keeping OpenSpec's skills machine-wide rather than copying them into the repo;
+   - adds, after asking, a `tasks` rule to `openspec/config.yaml`, so `/openspec-propose` writes `tasks.md` groups in the story format (§6);
+   - runs the `bobbin-scan` skill (§5.2) to propose `bobbin.yaml`, which you review;
+   - writes permission rules into the project's `.claude/settings.json` after asking you: allow file edits under `.bobbin/worktrees/**` and the commands named in `bobbin.yaml` (plus read-only git commands). Plugin subagents cannot set their own permission mode, and without these rules every worker tool call would prompt you, which defeats parallel workers.
+
+`/bobbin:setup` is safe to run again. It reports what is already in place.
+
+### 4.1 The `.bobbin/` folder
+
+Bobbin keeps its scratch data in `.bobbin/` in the repo root: story worktrees under `.bobbin/worktrees/`, epic worktrees under `.bobbin/epics/`, and the verify gate's retry counters under `.bobbin/gate/`. **The folder must be ignored by git.** Bobbin never edits your `.gitignore`. Instead it writes `.bobbin/.gitignore` containing `*` when it creates the folder, the same way tools like pytest keep their cache folders out of git. Nothing in `.bobbin/` is needed to know the state of a run; deleting it between runs loses only scratch data.
+
+## 5. `bobbin.yaml`
+
+### 5.1 Format
+
+One YAML file in the repo root. Hooks and agents read the same file. Free-text guidance for the agents goes in `notes` fields, so one format holds both the data and the guidance.
+
+```yaml
+notes:                           # small free text, or a pointer to a longer file
+  file: docs/agents.md
+
+test_tagging: |
+  Every test a story adds or changes must carry the story ID as a tag.
+  .NET: [Trait("story", "add-upload.parser")]. Vitest and Jest: put "@add-upload.parser" in the test name.
+  pytest: put the ID with non-alphanumerics replaced by "_" in the test name (add_upload_parser).
+
+components:
+  core:
+    notes: "Domain code. No dependencies on api or web."
+    models: { worker: opus }     # complex component: start on the stronger model
+    paths: ["src/Core/**", "test/Core/**"]
+    tests: ["test/Core/**"]
+    story:                       # tier 1: runs in the story worktree, {id} is the story ID
+      - { name: test, cmd: ["dotnet", "test", "test/Core", "--nologo", "--filter", "story={id}"] }
+    component:                   # tier 2: runs before merge, on the story rebased on the epic tip
+      - { name: build, cmd: ["dotnet", "build", "src/Core", "--nologo"] }
+      - { name: test,  cmd: ["dotnet", "test", "test/Core", "--nologo"] }
+  api:
+    paths: ["src/Api/**", "test/Api/**"]
+    tests: ["test/Api/**"]
+    depends_on: [core]
+    story:
+      - { name: test, cmd: ["dotnet", "test", "test/Api", "--nologo", "--filter", "story={id}"] }
+    component:
+      - { name: test, cmd: ["dotnet", "test", "test/Api", "--nologo"] }
+  web:
+    paths: ["web/**"]
+    tests: ["web/**/*.test.ts"]
+    story:
+      - { name: test, cmd: ["npm", "test", "--prefix", "web", "--", "-t", "@{id}"], windows: ["npm.cmd", "test", "--prefix", "web", "--", "-t", "@{id}"] }
+    component:
+      - { name: test, cmd: ["npm", "test", "--prefix", "web"], windows: ["npm.cmd", "test", "--prefix", "web"] }
+  repo:                          # root files; no verification steps
+    paths: ["*", ".github/**", "docs/**"]
+    models: { worker: haiku }    # simple component: docs and config
+full:                            # tier 3: runs on the epic branch
+  - { name: all, cmd: ["dotnet", "test", "--nologo"], timeout_minutes: 30 }
+  - { name: web, cmd: ["npm", "test", "--prefix", "web"], windows: ["npm.cmd", "test", "--prefix", "web"] }
+retries: { worker: 2, escalator: 1, max_failed_verifications: 3 }
+models: { worker: sonnet, escalator: opus, fixer: opus }
+parallel: { max_workers: 3, full_every_merges: 5 }
+```
+
+Rules:
+- Verify commands are argument arrays, run without a shell. A `windows` or `macos` key overrides the default. Paths use `/`.
+- `{id}` is the story ID, `{id_safe}` the same ID with every non-alphanumeric character replaced by `_`, for runners that need identifiers (pytest). Name-pattern filters (`-t`, `-k`) are regular expressions or substrings, so avoid `[` `]` around the ID; use `@{id}`.
+- Every verify step has `timeout_minutes` (default 10). A step that exceeds it counts as failed. Long suites (tier 3) set a larger value, and the conductor runs them in the background.
+- A component's `component` steps also run when a component it depends on changes.
+- **Models per component.** Top-level `models` set the worker, escalator and fixer models for the whole repo. A component can override any of them with its own `models`, so complex parts of a monorepo start on a stronger model and simple parts on a cheaper one. A story uses the models of the components its `Paths` fall in; when they differ, the strongest wins. Fix stories use the top-level `fixer`. Values are Claude Code model aliases from the plugin's `models.json`, which lists them from weakest to strongest together with their prices for the report. Validation warns when a component's escalator is not stronger than its worker, because escalation would then only retry. `bobbin-scan` does not guess component models; you add them.
+- `notes` and `test_tagging` are either a small free text or a pointer `{ file: <path> }`, on the top level and per component. They are read by the agents, never parsed. Everything else is read by the hooks and the conductor. Secrets never go in this file.
+- The human owns `bobbin.yaml`. Agents propose changes in chat; they do not edit it.
+
+### 5.2 `bobbin-scan` skill
+
+Writes or updates `bobbin.yaml`. It is a skill, not an agent, so it runs in the main session and can ask you questions. It:
+- scans for project markers (`*.sln`, `*.csproj`, `package.json`, `pyproject.toml`, `go.mod`) and test frameworks;
+- proposes one component per project, with paths, test paths, `depends_on`, and `story`, `component` and `full` steps;
+- proposes the tag convention and the story filter for each framework (a trait filter for .NET, `-k` for pytest, a name pattern for Vitest or Jest, `-run` for Go);
+- checks that the story filter works on a sample tag, and warns when a runner returns success with zero matching tests;
+- flags existing tests that cannot be tagged and asks how to handle them;
+- on later runs, shows only the differences from the current file.
+
+## 6. Stories in `tasks.md`
+
+Each `##` group of a change's `tasks.md` is one story. Directly under the heading it has a few plain lines; the checkboxes are the work:
+
+```markdown
+## 2. Upload parser
+Story: parser
+Paths: src/Upload/**, test/Upload/**
+Depends: model
+Acceptance: rejects files over the size limit with a clear error
+
+- [ ] 2.1 Parse multipart uploads into UploadRequest; verify with unit tests for one and many files
+- [ ] 2.2 Enforce the size limit from config; verify with a test at the limit and one above it
+```
+
+- `Story` is a key unique in the change (lowercase, digits, hyphens). The **story ID** is `<change>.<key>`, for example `add-upload.parser`. Tests are tagged with it, and tagged tests outlive the change, so the change name keeps the ID unique.
+- **Small changes stay small.** When `tasks.md` has only one group, the `Story` line can be left out: the change is one story and its ID is the change name (`fix-login`). Only `Paths` is required. A large change keeps one shared proposal and design and splits into several stories that can run in parallel. One story per change was considered as a rule and rejected: it repeats the proposal for every piece, scatters a feature's reasons, and moves ordering and parallelism between changes, where OpenSpec has no dependencies.
+- `Paths` are the only files the story may touch. Each must lie inside a component of `bobbin.yaml`.
+- `Depends` lists stories whose results this one needs. `Acceptance` is optional.
+- OpenSpec ignores these lines and counts the checkboxes as usual.
+
+A shared validator checks the format: required lines, unique keys, known dependencies, no cycles, paths inside components, no checkbox outside a group. The planning step, the conductor and the hooks all use it.
+
+**Who writes the stories.** Normally `/openspec-propose` does, guided by the `tasks` rule that setup adds to `openspec/config.yaml`. There is no plan command. When `/bobbin:run` finds stories missing or invalid (a change written without the rule, or someone else's), it lists the problems and offers a **planning step**: it reads the proposal, spec deltas, design, `tasks.md` and `bobbin.yaml` and edits `tasks.md` only. It adds story lines, splits groups too large for one worker attempt, and orders groups by dependency. It keeps every task line, changes no code and does not commit. The run then shows the `git diff`, asks you to review and commit, and starts from that commit.
+
+A separate `/bobbin:plan` command was dropped: with the setup rule writing stories and the validator checking them, what was left of it fits into the run as a step you approve.
+
+## 7. Plugin contents
+
+| Part | Type | Function |
+|---|---|---|
+| `/bobbin:setup` | Command + skill | Install check and repo setup (§4) |
+| `bobbin-scan` | Skill | Writes and updates `bobbin.yaml` (§5.2) |
+| planning | Skill | Used by `/bobbin:run` when stories are missing or invalid: turns `tasks.md` groups into valid stories (§6) |
+| `/bobbin:run <change>` | Command + skill | Conductor: works through the change (§8 to §11, §13) |
+| `/bobbin:report <change>` | Command | Progress and numbers from `tasks.md`, git and transcripts (§14) |
+| `bobbin-worker` | Subagent | Implements one story in its worktree. Also used, with another prompt and model, as escalator and fixer. Reports `done`, `blocked` or `failed` with a reason. |
+| `verify-gate` | Hook, `SubagentStop` | For `RESULT: done`, runs the `story` steps. Blocks the worker until they pass or its failed-verification budget is used. |
+| `worker-guard` | Hook, `PreToolUse` on `Bash` | For worker subagents only: blocks git writes (`commit`, `merge`, `rebase`, `push`, `reset`, branch switches, `worktree`) |
+| `archive-gate` | Hook, `UserPromptSubmit` | Blocks `/openspec-archive-change <change>` (and `/opsx:archive`) while the run is unfinished or unmerged |
+
+The conductor is the main session itself, following the run skill. It must be the main session so it can talk to you; a subagent cannot ask you anything.
+
+There is no scope hook. Each story's allowed paths are in `tasks.md`, the worker is told to stay inside them, and the conductor checks `git diff` against them before it merges.
+
+**How the hooks identify a worker.** Plugin hooks also fire inside subagents. Hook input carries `agent_id` and `agent_type` when the call comes from a subagent; for the worker, `agent_type` is `bobbin:bobbin-worker`. The hooks apply their rules only then, so the conductor is never blocked. Hooks cannot be defined in a plugin subagent's frontmatter, so they live in the plugin's `hooks/hooks.json`.
+
+**Worker working directory.** A subagent starts in the main session's directory, and `cd` does not persist between tool calls. The conductor creates the worktree itself (the built-in `isolation: worktree` branches from the default branch, not from the epic tip) and gives the worker the absolute path. The worker uses absolute paths and `cd <worktree> && ...` within a single Bash call. Because the hook's `cwd` is therefore not the worktree, `verify-gate` finds the story ID from the worker's final result block (`STORY: <id>`), and the worktree path follows from `.bobbin/worktrees/<story-id>`.
+
+## 8. Workflow
+
+1. **Author.** `/openspec-propose` with Claude, as usual.
+2. **Commit** the change folder.
+3. **Run.** `/bobbin:run <change>` in any Claude Code session in the repo.
+   - **Start.** The conductor validates `bobbin.yaml` and the stories and requires the change folder to be committed, so the run works from a plan recorded in git. If the stories are missing or invalid, it offers the planning step (§6) and continues after you commit its edit. It creates branch `bobbin/<change>` from the current commit if it does not exist, and checks it out in `.bobbin/epics/<change>`.
+   - **Dispatch.** It starts workers for stories that are not done, whose `Depends` are done, and whose paths do not overlap with a running story, up to the worker limit (§8.1). For each story it creates branch `bobbin-story/<story-id>` from the epic tip in worktree `.bobbin/worktrees/<story-id>` (not nested under the epic branch name, which git does not allow) and starts `bobbin-worker` with the story text, the paths, the notes, the tagging instruction with the story ID, and notes from earlier failures.
+   - **Work.** The worker implements the story, adds tagged tests, and runs the `story` steps. `verify-gate` runs them again when the worker tries to finish.
+   - **Integrate.** Finished stories wait in the merge queue. The conductor integrates one story at a time (§10).
+   - Only the conductor commits, merges and edits `tasks.md`.
+4. **Full run.** After every `full_every_merges` merges and when all stories are merged, the conductor runs the `full` steps on the epic branch (§9).
+5. **Review.** When all stories are done and the epic is green, the conductor tells you. You review the diff, open a PR from `bobbin/<change>` to your main branch, and merge.
+6. **Report.** `/bobbin:report <change>` shows the numbers; `--save` stores them with the change.
+7. **Archive.** `/openspec-archive-change <change>`. `archive-gate` allows it once the epic branch is merged and every story is ticked.
+
+### 8.1 How many workers
+
+| You say | Effect |
+|---|---|
+| `/bobbin:run <change>` (default) | As many workers as there are ready, non-overlapping stories, up to the cap |
+| `/bobbin:run <change> sequential` | One worker at a time |
+| `/bobbin:run <change> 2` | At most 2 workers |
+
+`parallel.max_workers` in `bobbin.yaml` is the ceiling, default 3. Your hint can lower it for one run but not raise it. What limits the real number is the shape of the change: dependencies and path overlap. After a usage-limit warning the conductor drops to one worker and tells you.
+
+## 9. Verification tiers
+
+| Tier | Where | What | Who triggers it |
+|---|---|---|---|
+| 1. Story | Story worktree | Tests tagged with the story ID | Worker, and `verify-gate` when the worker finishes |
+| 2. Component | Story worktree, rebased on the epic tip | All `component` steps of the changed components and the components that depend on them | Conductor, during integration |
+| 3. Full | Epic worktree | `full` steps | Conductor, periodically, at the end, and when a run resumes |
+
+**Zero-test guard.** Many runners exit 0 when a filter matches nothing. So the gate and the conductor also check that the story's diff adds or changes a file matching the component's `tests` globs that contains the story ID. If not, the story fails with "no tagged tests". Fix stories (§11) are exempt and run their `component` steps instead.
+
+**Changed components** come from `git diff` of the story against the epic tip, not from the plan.
+
+**Flaky steps.** A failed tier 2 or tier 3 step is rerun once before it counts. The conductor tells you when a rerun passed.
+
+**Failed-verification budget.** The gate counts its failed checks per worker in `.bobbin/gate/<agent_id>.json`, independent of Claude Code's stop-retry flag. When the count reaches `max_failed_verifications`, it tells the worker to finish with `RESULT: failed` and then lets it go. The conductor counts that as a failed attempt.
+
+## 10. Merge queue
+
+Workers never merge. The conductor integrates one finished story at a time:
+1. Commit the worker's changes in the story worktree and rebase on the current epic tip. A conflict fails the attempt; it retries from the new tip.
+2. Check the diff against the story's allowed paths, and for a tagged test. A path violation stops and asks you.
+3. Run tier 2. A failure counts as a failed attempt of that story.
+4. Tick the story's checkboxes in `tasks.md` and fold the edit into the story's commit, with a `Story: <id>` trailer. Because this happens one story at a time, there are no conflicts, the tick reaches the epic branch together with the code, and a discarded story leaves nothing ticked.
+5. Fast-forward the epic branch and remove the story worktree.
+
+Because every story passes tier 2 on top of the current tip before it merges, the epic branch is green by construction. One integration at a time is the mutex. Your main checkout stays on whatever branch you were using.
+
+**Retries and escalation.** After a failed attempt the conductor starts a fresh worktree and retries with the story's worker model up to `retries.worker` attempts, then `retries.escalator` attempts with the story's escalator model (both chosen per component, §5.1), passing on the failure notes. After that the story fails (§12). Attempt counts live in the session; a new session starts them again.
+
+## 11. Epic lock
+
+The epic branch can still turn red: a tier 3 failure, interactions tier 2 does not cover, a flaky test, or a manual change. Then, for the rest of the session:
+1. The conductor locks the epic. No regular story merges. Running workers keep going, and their finished stories wait.
+2. It starts a **fix story** `<change>.fix-<n>` with the top-level fixer model and the failing output. Fix stories exist only in the session, not in `tasks.md`, use the same worktrees and gates, and are the only stories allowed to merge while locked.
+3. When the `full` steps are green again, it unlocks. Waiting stories are rebased on the new tip and go through tier 2 as usual.
+4. If fixing fails after the retries, it asks you (§12).
+
+The lock is not stored. A resumed run always runs tier 3 first, so a red branch is found again.
+
+## 12. Failure and dialogue
+
+The conductor does not decide silently when something goes wrong.
+
+**A story fails after all attempts.** The conductor removes its worktree and asks you. Other stories continue unless they depend on it. Options:
+- retry with a note from you;
+- edit or split the story (the conductor changes `tasks.md` on the epic branch, shows the diff, commits after you approve);
+- fix the spec and re-plan;
+- skip it (it stays unticked; stories that depend on it stay blocked);
+- stop the run.
+
+**Other situations where the conductor stops and asks:**
+- the worker reports `blocked`;
+- a usage limit or session error interrupted the work;
+- a worktree or the repo is in an unexpected state;
+- the config is missing steps or a verify command does not exist;
+- a story changed files outside its allowed paths;
+- a tier 3 failure could not be fixed within the retries.
+
+Each question says what happened, which story and stage, and the options with their effect.
+
+## 13. Resuming and headless runs
+
+`/bobbin:run <change>` is re-entrant. When the epic branch exists, it continues from it: ticked stories stay done, a leftover story worktree is inspected and reported before it is resumed or discarded, and tier 3 runs before anything merges.
+
+You can also run it headless (`claude -p "/bobbin:run <change>"`). The conductor cannot ask there, so it stops at the first question, leaves the branch and worktrees as they are, and exits with a summary.
+
+## 14. Report and metrics
+
+Bobbin keeps no log. Claude Code already stores each session as `~/.claude/projects/<repo>/<session>.jsonl`, with the model and token usage of every message, and each subagent in its own transcript under `<session>/subagents/`. `/bobbin:report <change>` reads those, plus `tasks.md` and the `Story:` commits in git, and shows:
+
+- **Per story:** state, attempts, models used and whether it was escalated, failed verifications, flaky reruns, tokens per model, wall-clock time.
+- **Per run:** stories done, first-attempt pass rate, escalation rate, fix stories and red-epic episodes, questions asked of you, tokens per model, estimated cost, sessions and wall-clock time.
+
+Worker transcripts are linked to stories by the `STORY: <id>` line. Cost is an estimate from the prices in the plugin's `models.json`. Claude Code deletes old transcripts after its retention period; the report says what is missing and still shows what git and `tasks.md` know. `--save` writes the report to `openspec/changes/<change>/bobbin-report.md`, so it is archived with the change.
+
+For comparisons, record model choices and `max_workers` per run, and run each comparison on at least two changes of different size, on each platform you use.
+
+## 15. Platform rules
+
+- Hooks are Node scripts called from the plugin. Verify commands are argument arrays started directly.
+- Paths in `bobbin.yaml` and `tasks.md` use `/`. Scripts normalize Windows and POSIX paths.
+- The repo has a `.gitattributes` file. Worktrees follow its line-ending rules.
+- Parallel stories that run tests at the same time can collide on ports, databases or temp folders. `bobbin.yaml` notes say what the tests share; lower `max_workers` when needed.
+
+## 16. Bobbin builds Bobbin
+
+Bobbin will be used to develop Bobbin itself. This repo's changes therefore follow the story format (the `tasks` rule in `openspec/config.yaml`), and the plugin that runs them must be a stable copy, installed or loaded with `--plugin-dir` from outside `.bobbin/worktrees/`, never the files a worker is editing.
+
+Claude Code reads a plugin from a local-path marketplace in place, so the installed `bobbin@bobbin` is the `plugin/` folder of the clone the installer ran from. Workers edit story worktrees and merges go to the epic worktree, so the main checkout stays stable during a run, but editing `plugin/` in the main checkout changes the running plugin at the next session or `/reload-plugins`. For a frozen copy, install from a second clone, or from the git remote once there is one.
+
+The first change (`bootstrap-plugin-and-installer`) was applied with `/openspec-apply-change`, because the plugin it builds did not exist yet. Its parts are placeholders; later changes fill them in and run under `/bobbin:run`.
+
+## 17. Dropped
+
+From v1: `bobbin` CLI, runner loop, central server, runner OS account, the big installer with version logic (replaced by a small per-platform installer, §4), notifications, separate reviewer and escalator agents, scope hook.
+
+From v3: Beads (tickets, custom statuses, labels, comments, Beads UI), `bobbin-plan.yaml` and its `tasks_refs` mapping, `/bobbin:status` (folded into `/bobbin:report`), `/bobbin:plan` (folded into `/bobbin:run` as a planning step), the lock file and gate result files, edits to the user's `.gitignore`.
+
+## 18. Findings and open items
+
+**Claude Code** (docs, checked 2026-11-20):
+- `SubagentStop` can block with exit code 2 or `decision: "block"`; the reason reaches the subagent.
+- Plugin `hooks/hooks.json` hooks fire inside subagents; hook input has `agent_id` and `agent_type`.
+- Parallel subagents (default cap 20, `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`), a per-call `model` parameter (alias only), `claude -p "/plugin:command"`, and `--resume <session_id>`.
+- Plugin subagents ignore `hooks`, `mcpServers` and `permissionMode` frontmatter. A subagent starts in the main session's directory.
+- Install: `claude plugin marketplace add <source>`, then `claude plugin install bobbin@<marketplace>`. A marketplace is `.claude-plugin/marketplace.json`. The manifest has no field for required CLIs, so `/bobbin:setup` checks them.
+- Checked 2026-12-16 with 2.1.329: `claude plugin list --json` and `claude plugin marketplace list --json` give machine-readable output (the installer uses them); hooks in exec form (`"command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/<name>.js"]`) run without a shell on every platform; `claude plugin validate` passes for the marketplace and the plugin.
+
+**Spike** (2026-11-20, Claude Code 2.1.329, Windows, two Haiku workers in parallel from one headless session, each in its own worktree). All held:
+- `SubagentStop` with exit code 2 kept the worker running; its stderr reached the worker, which fixed the file and finished.
+- `last_assistant_message` carried the `STORY: <id>` block; `agent_type` was `bobbin:bobbin-worker` with a distinct `agent_id` per worker; main-session calls had no `agent_type`.
+- A `PreToolUse` guard blocked `git commit` for both workers and did not touch the main session.
+- Absolute paths plus single-call `cd <worktree> && ...` worked. The hook `cwd` was the main repo directory.
+- Two workers ran at the same time in separate worktrees without interfering.
+
+Learned: on the retry stop `stop_hook_active` is `true`, so the gate needs its own counter keyed by `agent_id`. Hook input paths use backslashes on Windows while the worker's Bash shows `/tmp/...` style paths, so scripts normalize paths. Not tested: three or more workers, real test commands, usage limits, resuming an interrupted conductor.
+
+**Transcripts** (checked 2026-12-16): sessions are stored as JSONL per session with `model` and `usage` on each assistant message, and subagents in separate files under `<session>/subagents/`.
+
+**OpenSpec** (2.4.1 on the main branch and Node.js 22.20 or newer per its README, checked 2026-12-16): there is no Claude Code plugin; `openspec init` sets a project up, and the skills are installed machine-wide by default (`~/.agents/skills/` or each tool's own global folder). With `--scope project` they go to `.agents/skills/`, and tools with their own folder get a link or copy (for Claude Code, `.claude/skills/`); `.agents/skills/.openspec-target` records which tools OpenSpec manages. Confirmed on Windows with 2.4.1 (`openspec init --tools claude --scope global`): the skills go to `~/.agents/skills/` and are linked into `~/.claude/skills/`, where Claude Code picks them up; the command also removes a project's own skill copies. Earlier check (2.1.1, 2026-11-20): `openspec init --tools claude` installs `/openspec-propose`, `/openspec-apply-change`, `/openspec-archive-change`, `/openspec-explore`, `/openspec-sync-specs` and `/openspec-update-change`. A change lives in `openspec/changes/<id>/` with `proposal.md`, `specs/<capability>/spec.md`, `design.md` and `tasks.md`. `openspec/config.yaml` supports per-artifact `rules`.
+
+**Test filters** (official docs): .NET `--filter` on xUnit traits, `--filter-trait` under Microsoft.Testing.Platform; pytest `-m` or `-k`; Vitest and Jest `-t`; Go `-run`. Zero-match exit codes are documented only for pytest (5) and Microsoft.Testing.Platform (8), so the zero-test guard stays.
+
+**Plans and usage limits:** headless `claude -p` is documented, but whether scripted use is covered by a Pro or Max plan is not. If `ANTHROPIC_API_KEY` is set, `-p` bills the API key. Usage-limit exit codes are undocumented, so the conductor detects a limit from the error text.
+
+**To confirm by test:**
+- OpenSpec's own skills keep the `Story:`/`Paths:` lines when they rewrite `tasks.md` (for example `/openspec-update-change`).
+- What a `UserPromptSubmit` hook sees for `/openspec-archive-change`.
+- The permission rules written by setup, with real workers.
+- Linking worker transcripts to stories reliably, and the transcript retention default.
+- Merge conflicts on shared files (lock files, solution files) that path overlap does not catch; the current answer is to retry from the new tip.
+- The conductor's context size on a large change.
+- Start values for `max_workers`, `full_every_merges`, retries and the failed-verification budget are placeholders until real runs.
+
+**Parked ideas** (not designed yet):
+- [Ingesting work from external trackers](ideas/external-trackers.md), such as Confluence PRDs and Jira epics and stories.
+- [A guided start from source to run](ideas/guided-start.md): a `/bobbin:new` skill that asks where the work comes from, proposes the change, validates it and hands over to `/bobbin:run`.
+
+## 19. References
+
+- OpenSpec: https://openspec.dev/
+- Claude Code documentation: plugins, hooks, subagents, headless mode
+- Prior art, Spec Kit: https://github.com/github/spec-kit

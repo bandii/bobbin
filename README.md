@@ -1,0 +1,42 @@
+# Bobbin
+
+A lightweight Claude Code plugin that runs [OpenSpec](https://openspec.dev/) changes with stricter rules: parallel workers in git worktrees, tiered test gates, serialized merges, retries with fallback to a stronger model, and a report with the numbers.
+
+No own CLI, server or ticket store: the OpenSpec change is the plan, git is the history.
+
+```text
+/bobbin:setup              prepare the repo
+/bobbin:run <change>       build, verify and merge the stories
+/bobbin:report <change>    attempts, models, tokens, cost, time
+```
+
+## Install
+
+Runs on Windows, macOS and Linux. You need Claude Code; the installer checks and installs the rest (Git, Node.js 22.20+, OpenSpec and the plugin):
+
+```text
+install/install.ps1        Windows
+sh install/install.sh      macOS, Linux
+```
+
+If PowerShell blocks the script, run `powershell -ExecutionPolicy Bypass -File install\install.ps1`. Add `--check` to only report, or `--yes` to install without asking.
+
+The installer adds this clone as the Claude Code marketplace `bobbin` and installs the plugin `bobbin@bobbin` (by hand: `claude plugin marketplace add <path to this clone>`, then `claude plugin install bobbin@bobbin`). Claude Code reads a plugin from a local marketplace in place, so the installed plugin is the `plugin/` folder of this clone.
+
+Then run `/bobbin:setup` in your repository.
+
+**Status:** version 0.1.0 is the bootstrap. The plugin installs and loads, and its commands, skills, agent and hooks are placeholders that say which spec will implement them.
+
+## Develop
+
+```text
+node --test                          run all tests (Node.js built-ins only, no npm install)
+claude --plugin-dir <clone>/plugin   load the plugin without installing it
+claude plugin validate plugin        check the plugin manifest and parts
+```
+
+## Docs
+
+- [Quick start](docs/quick-start.md): main ideas and a worked example
+- [Design](docs/design.md): the full design and the reasons behind it
+- [Specs](openspec/specs/): the requirements

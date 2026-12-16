@@ -1,0 +1,14 @@
+{
+  "name": "bobbin",
+  "description": "The Bobbin plugin for Claude Code",
+  "owner": {
+    "name": "AJProds"
+  },
+  "plugins": [
+    {
+      "name": "bobbin",
+      "source": "./plugin",
+      "description": "Runs OpenSpec changes with parallel workers, test gates, serialized merges, retries and a report."
+    }
+  ]
+}

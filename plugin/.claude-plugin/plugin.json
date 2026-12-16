@@ -1,0 +1,10 @@
+{
+  "name": "bobbin",
+  "version": "0.1.0",
+  "description": "Runs OpenSpec changes with stricter rules: parallel workers in git worktrees, tiered test gates, serialized merges, retries with fallback to a stronger model, and a report.",
+  "author": {
+    "name": "bandii"
+  },
+  "license": "MIT",
+  "keywords": ["openspec", "spec-driven", "worktrees", "verification"]
+}

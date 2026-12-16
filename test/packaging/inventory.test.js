@@ -1,0 +1,49 @@
+'use strict';
+// The plugin folder holds every part of the inventory and nothing that would need a shell or npm.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+
+const PLUGIN = path.join(__dirname, '..', '..', 'plugin');
+
+function walk(dir, out = []) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    out.push(path.relative(PLUGIN, p).replace(/\\/g, '/'));
+    if (e.isDirectory()) walk(p, out);
+  }
+  return out;
+}
+
+const files = walk(PLUGIN);
+
+test('no shell scripts, package.json or node_modules in plugin/', () => {
+  const bad = files.filter((f) => /\.(sh|ps1)$/i.test(f) || /(^|\/)(package\.json|node_modules)$/.test(f));
+  assert.deepEqual(bad, []);
+});
+
+test('every inventory part is present', () => {
+  const required = [
+    '.claude-plugin/plugin.json',
+    'commands/setup.md', 'commands/run.md', 'commands/report.md',
+    'skills/bobbin-scan/SKILL.md', 'skills/planning/SKILL.md', 'skills/conductor/SKILL.md',
+    'agents/bobbin-worker.md',
+    'hooks/hooks.json', 'hooks/verify-gate.js', 'hooks/worker-guard.js', 'hooks/archive-gate.js',
+    'models.json', 'tested-versions.json',
+  ];
+  assert.deepEqual(required.filter((f) => !files.includes(f)), []);
+});
+
+test('plugin and marketplace names make the install id bobbin@bobbin', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8'));
+  const market = JSON.parse(fs.readFileSync(path.join(PLUGIN, '..', '.claude-plugin', 'marketplace.json'), 'utf8'));
+  assert.equal(manifest.name, 'bobbin');
+  assert.equal(market.name, 'bobbin');
+  assert.deepEqual(market.plugins.map((p) => [p.name, p.source]), [['bobbin', './plugin']]);
+});
+
+test('the worker agent is named bobbin-worker', () => {
+  const text = fs.readFileSync(path.join(PLUGIN, 'agents', 'bobbin-worker.md'), 'utf8');
+  assert.match(text, /^---\r?\nname: bobbin-worker\r?\n/);
+});

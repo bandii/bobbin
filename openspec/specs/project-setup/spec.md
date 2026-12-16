@@ -1,0 +1,87 @@
+# project-setup Specification
+
+## Purpose
+
+Defines how `/bobbin:setup` prepares a repository so that Bobbin can run, being safe to run repeatedly. Preparing the machine (tools and plugin install) is the installer's job.
+
+## Requirements
+
+### Requirement: Machine check, not machine install
+Setup SHALL check the machine prerequisites the installer covers (Git, Node.js, `openspec` and OpenSpec's skills for Claude Code) and change nothing on the machine. When something required is missing or too old, it SHALL stop, name each item, and tell the user to run the installer (`install/install.ps1` or `install/install.sh`).
+
+#### Scenario: Everything present
+- **WHEN** all prerequisites are present at tested versions
+- **THEN** setup reports them as ready and continues with the repository
+
+#### Scenario: Tool missing
+- **WHEN** `openspec` is not installed
+- **THEN** setup stops, says `openspec` is missing, and names the installer command for the user's platform
+
+#### Scenario: Different version
+- **WHEN** `openspec` is present at another version than the tested one
+- **THEN** setup reports both versions and asks whether to continue
+
+### Requirement: Initialize OpenSpec
+Setup SHALL initialize OpenSpec for Claude Code (`openspec init` with Claude Code selected) when the repository has no OpenSpec root, and SHALL tell the user which files it created. It SHALL use OpenSpec's default skill scope, which keeps the skills machine-wide, and SHALL NOT copy OpenSpec skills into the repository unless the user asks for project scope. Bobbin SHALL NOT run without OpenSpec and its skills.
+
+#### Scenario: Skills missing
+- **WHEN** `openspec/` exists but `/openspec-propose` and the other OpenSpec skills are not available to Claude Code
+- **THEN** setup stops and tells the user to run the installer, which installs the skills machine-wide
+
+#### Scenario: Fresh repo
+- **WHEN** OpenSpec is not initialized
+- **THEN** it is initialized and setup lists the generated folders and files
+
+#### Scenario: Already initialized
+- **WHEN** OpenSpec is initialized
+- **THEN** setup leaves it unchanged
+
+### Requirement: Story rule for OpenSpec tasks
+After approval, setup SHALL add a `tasks` rule to `openspec/config.yaml` that tells OpenSpec's own skills to write each `##` group of `tasks.md` in the Bobbin story format, so new changes come out ready for `/bobbin:run`. It SHALL keep the file's other content.
+
+#### Scenario: Rule added
+- **WHEN** the user approves the rule
+- **THEN** `openspec/config.yaml` contains it and its existing context and rules are unchanged
+
+#### Scenario: Rule declined
+- **WHEN** the user declines
+- **THEN** setup states that `/bobbin:run` will offer to add the story format to each change, and continues
+
+### Requirement: User's gitignore untouched
+Setup SHALL NOT modify the repository's `.gitignore`. The working folder `.bobbin/` SHALL be ignored by its own `.bobbin/.gitignore` (see plugin-packaging), and setup SHALL check that git ignores it.
+
+#### Scenario: Ignore check
+- **WHEN** setup finishes
+- **THEN** `git check-ignore .bobbin/worktrees` succeeds and the repository's `.gitignore` is unchanged
+
+### Requirement: Permission rules for workers
+After approval, setup SHALL write allow rules to the project's `.claude/settings.json` for file edits under `.bobbin/worktrees/**`, the verify commands named in `bobbin.yaml`, and read-only git commands, so that workers do not prompt for each call.
+
+#### Scenario: Rules written
+- **WHEN** the user approves the shown rules
+- **THEN** `.claude/settings.json` contains them and existing settings are preserved
+
+#### Scenario: Rules declined
+- **WHEN** the user declines
+- **THEN** setup states that workers will prompt for permissions and continues
+
+### Requirement: Configuration through the scan
+Setup SHALL run `bobbin-scan` to propose `bobbin.yaml` and SHALL validate the result with the config validator.
+
+#### Scenario: No config yet
+- **WHEN** `bobbin.yaml` does not exist
+- **THEN** setup runs the scan, the user reviews the proposal, and the written file passes validation
+
+### Requirement: Safe to repeat
+Running setup again SHALL report what is already in place, ask only about what is missing, and never overwrite the user's `bobbin.yaml`, OpenSpec config or settings values.
+
+#### Scenario: Second run
+- **WHEN** setup is run on a fully set up repo
+- **THEN** it reports everything as in place and makes no changes
+
+### Requirement: Closing summary
+Setup SHALL end with a summary of what it did and the next steps: write a change with `/openspec-propose`, run it with `/bobbin:run <change>`, and see the numbers with `/bobbin:report <change>`.
+
+#### Scenario: Summary shown
+- **WHEN** setup completes
+- **THEN** the summary lists the actions taken and the three next steps

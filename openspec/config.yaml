@@ -1,0 +1,36 @@
+schema: spec-driven
+
+context: |
+  Bobbin is a Claude Code plugin that wraps OpenSpec and adds stricter rules, retries and fallback
+  to a stronger model: skills, commands (setup, run, report), one worker subagent and Node hook
+  scripts. It runs one OpenSpec change per Claude Code session, one git worktree per story.
+  The full design is in docs/design.md and the main specs in openspec/specs/; read them before writing artifacts.
+  Constraints:
+  - Pure plugin: no own CLI, runner, daemon, server, ticket store or state file. Hooks are Node scripts
+    with no runtime dependencies (bundle anything needed). No .sh or .ps1 files inside plugin/.
+  - Repo layout: plugin/ (the shipped plugin), install/ (install.ps1, install.sh bootstraps plus the shared
+    install.js; the only shell scripts in the repo), openspec/ and docs/ (developing Bobbin itself).
+  - The state of a run is the change's tasks.md (checkboxes) and git. Metrics come from Claude Code
+    transcripts. Scratch data (worktrees, gate retry counters) lives in .bobbin/, which ignores itself
+    through .bobbin/.gitignore; Bobbin never edits the user's .gitignore.
+  - Windows, macOS and Linux are equal platforms. Verify commands are argument arrays, never shell strings.
+  - Configuration is a single bobbin.yaml in the repo root. Hooks are guards, not a security boundary.
+  - Only the conductor (the main session) commits, merges and edits tasks.md; workers never do.
+  - Keep it simple: prefer the smallest mechanism, and reuse what OpenSpec, git and Claude Code already record.
+  Dogfooding: Bobbin will be used to build Bobbin itself. Changes in this repo are run with /bobbin:run,
+  so their tasks.md must follow Bobbin's story format. The running plugin must be a stable copy
+  (installed or loaded with --plugin-dir from outside the worktrees), never the files a worker is editing.
+
+rules:
+  tasks:
+    - |
+      Each `##` group is one story for /bobbin:run. Directly under the heading write `Story: <key>`
+      (lowercase letters, digits, hyphens; unique in the change) and `Paths: <glob>, <glob>` (the only
+      files the story may touch), and when needed `Depends: <key>, <key>` and `Acceptance: <text>`.
+      A change with a single group may leave out `Story`; it is one story named after the change.
+    - |
+      Size each story for one worker attempt in a fresh context; split a group that spans several
+      components or independent behaviors. Declare Depends only where a story needs another's result.
+    - |
+      Every task states how it is verified. Hook and skill work is verified with a scratch repo and a
+      headless `claude -p` run with `--plugin-dir`.

@@ -1,0 +1,2 @@
+# Use LF everywhere, so shell scripts and hooks work on macOS and Linux too.
+* text=auto eol=lf

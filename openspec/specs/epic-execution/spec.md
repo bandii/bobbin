@@ -1,0 +1,127 @@
+# epic-execution Specification
+
+## Purpose
+
+Defines how `/bobbin:run` executes one OpenSpec change inside the user's Claude Code session: the session is the conductor, workers build stories in parallel worktrees, and the conductor alone commits and merges. The change's `tasks.md` and git are the only state.
+
+## Requirements
+
+### Requirement: Run command and parallelism hint
+`/bobbin:run <change>` SHALL run in the user's current session and accept an optional hint: `sequential` for one worker, a number for at most that many workers, or none for as many as are applicable. The effective limit SHALL never exceed `parallel.max_workers`.
+
+#### Scenario: Default
+- **WHEN** the user runs `/bobbin:run add-upload` with no hint and five independent stories are ready
+- **THEN** at most `max_workers` workers start
+
+#### Scenario: Sequential
+- **WHEN** the user passes `sequential`
+- **THEN** only one worker runs at a time
+
+#### Scenario: Hint above the ceiling
+- **WHEN** the user passes 8 and `max_workers` is 3
+- **THEN** at most 3 workers run and the conductor says so
+
+### Requirement: Start of a run
+Before any work, the conductor SHALL validate `bobbin.yaml` and the change's stories, and require the change folder to be committed. If branch `bobbin/<change>` does not exist, it SHALL create it from the current commit of the main checkout.
+
+#### Scenario: First run
+- **WHEN** the stories are valid and no epic branch exists
+- **THEN** branch `bobbin/<change>` exists and the conductor lists the stories and their order
+
+#### Scenario: Invalid stories
+- **WHEN** story validation fails
+- **THEN** nothing is created, the problems are shown, and the run offers its planning step (see change-planning)
+
+### Requirement: State comes from tasks.md and git
+The conductor SHALL read the stories from `tasks.md` on the epic branch. A story SHALL count as done when all its checkboxes are ticked there, as running when its worktree exists, and as to do otherwise. Bobbin SHALL keep no other record of story state.
+
+#### Scenario: Done story
+- **WHEN** every checkbox of story `parser` is ticked on `bobbin/add-upload`
+- **THEN** the conductor treats `add-upload.parser` as done and does not dispatch it
+
+### Requirement: Epic worktree and story worktrees
+The conductor SHALL keep the epic branch checked out in `.bobbin/epics/<change>` and create one worktree per story at `.bobbin/worktrees/<story-id>` on branch `bobbin-story/<story-id>` from the current epic tip. Story branches SHALL NOT be nested under the epic branch name, because git cannot hold `bobbin/<change>` and `bobbin/<change>/<key>` at once. The user's main checkout SHALL stay untouched.
+
+#### Scenario: Story starts
+- **WHEN** a story is dispatched
+- **THEN** its worktree is created from the epic tip and the main checkout's branch and files are unchanged
+
+#### Scenario: Single-story change
+- **WHEN** change `fix-login` has one story, so its story ID is `fix-login`
+- **THEN** the epic is in `.bobbin/epics/fix-login` on `bobbin/fix-login` and the story in `.bobbin/worktrees/fix-login` on `bobbin-story/fix-login`, without clashing
+
+### Requirement: Dispatch rules
+The conductor SHALL dispatch only stories that are to do and whose `Depends` stories are done, and SHALL NOT run two stories at once when their allowed paths overlap. Each worker SHALL receive the story text, its story ID, the absolute worktree path, the allowed paths, the project and component notes, the test-tagging instruction with the story ID filled in, and notes from earlier failed attempts.
+
+#### Scenario: Overlapping stories
+- **WHEN** two ready stories have overlapping `Paths`
+- **THEN** one runs and the other waits until the first is merged or has failed
+
+#### Scenario: Dependent story
+- **WHEN** story B depends on story A
+- **THEN** B is dispatched only after A is done, and B's worktree contains A's merged work
+
+### Requirement: Workers do not merge
+Workers SHALL edit files only, run the story steps, and finish with a result block of `STORY: <id>`, `RESULT: done | blocked | failed` and a reason. Only the conductor SHALL commit, rebase, merge and edit `tasks.md`.
+
+#### Scenario: Worker finished
+- **WHEN** a worker returns `RESULT: done`
+- **THEN** the conductor commits its work in the story worktree and queues the story for integration
+
+### Requirement: Merge queue
+The conductor SHALL integrate finished stories one at a time: rebase on the current epic tip, check the diff against the story's allowed paths and that it adds or changes a test containing the story ID, run the component tier, tick the story's checkboxes in `tasks.md` in the same commit, then fast-forward the epic branch and remove the story worktree. The commit message SHALL carry a `Story: <id>` trailer.
+
+#### Scenario: Clean integration
+- **WHEN** a queued story rebases cleanly and its component tier passes
+- **THEN** one commit with the code, the ticked checkboxes and the `Story:` trailer reaches the epic branch, and the worktree is removed
+
+#### Scenario: Rebase conflict
+- **WHEN** the rebase conflicts
+- **THEN** the story counts a failed attempt and is retried from the new epic tip
+
+#### Scenario: Path violation
+- **WHEN** the diff contains files outside the allowed paths
+- **THEN** nothing is merged and the conductor asks the human
+
+#### Scenario: Story discarded
+- **WHEN** a story fails and is discarded
+- **THEN** none of its checkboxes is ticked on the epic branch
+
+### Requirement: Model choice per story
+The conductor SHALL take a story's worker and escalator models from the components its `Paths` fall in, using each component's `models` with the top-level `models` as fallback. When the components give different models, it SHALL use the strongest of them. Fix stories SHALL use the top-level `fixer` model. The conductor SHALL pass the model to each worker it starts and say which model it chose.
+
+#### Scenario: Story in one component
+- **WHEN** a story's paths lie in `core` and `core` sets `models: { worker: opus }`
+- **THEN** its worker starts with `opus`
+
+#### Scenario: Story across components
+- **WHEN** a story's paths lie in `web` (worker `haiku`) and `api` (worker `sonnet`)
+- **THEN** its worker starts with `sonnet`
+
+### Requirement: Retries and escalation
+After a failed attempt the conductor SHALL start a fresh worktree and retry with the story's worker model until `retries.worker` attempts are used, then run `retries.escalator` attempts with the story's escalator model, passing the failure notes. After that the story fails. Attempt counts SHALL live in the session; a new session starts them again.
+
+#### Scenario: Escalation
+- **WHEN** the worker's attempts are used and the story is still red
+- **THEN** a fresh worker starts with the story's escalator model and the full failure notes
+
+### Requirement: Resuming a run
+Running `/bobbin:run <change>` when the epic branch exists SHALL continue from it: done stories stay done, a leftover story worktree is inspected and reported before it is resumed or discarded, and the full tier SHALL run on the epic branch before anything is merged.
+
+#### Scenario: Interrupted session
+- **WHEN** a previous session died while a story was running and the user runs the command again
+- **THEN** the conductor inspects the story's worktree, tells the user what it found, runs the full tier, and continues
+
+### Requirement: Review readiness
+When every story is done and the last full run is green, the conductor SHALL tell the human the epic branch is ready for review and suggest opening a pull request into the main branch.
+
+#### Scenario: Epic complete
+- **WHEN** the last story is merged and the full tier passes
+- **THEN** the conductor reports the branch and the story count and suggests `/bobbin:report <change>`
+
+### Requirement: Headless runs
+In a headless session the conductor SHALL stop at the first point it would otherwise ask the human, leave the epic branch and worktrees as they are, and exit with a summary.
+
+#### Scenario: Failure in headless mode
+- **WHEN** a story fails after all attempts in `claude -p`
+- **THEN** the session ends with a summary naming the story, the stage and the reason

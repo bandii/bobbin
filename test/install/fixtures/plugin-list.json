@@ -1,0 +1,38 @@
+[
+  {
+    "id": "compound-engineering@compound-engineering-plugin",
+    "version": "3.32.2",
+    "scope": "user",
+    "enabled": true,
+    "installPath": "<path>",
+    "installedAt": "2026-10-26T15:02:38.997Z",
+    "lastUpdated": "2026-10-26T15:02:38.997Z",
+    "notes": [
+      "The packages it lists were not installed, because it needs bun, which is not installed on this computer"
+    ],
+    "noteDetails": [
+      {
+        "type": "dependencies-refused",
+        "plugin": "compound-engineering"
+      }
+    ],
+    "projectEnabled": false
+  },
+  {
+    "id": "memsearch@memsearch-plugins",
+    "version": "0.4.21",
+    "scope": "user",
+    "enabled": true,
+    "installPath": "<path>",
+    "installedAt": "2026-10-26T15:04:16.071Z",
+    "lastUpdated": "2026-10-26T15:04:16.071Z",
+    "projectEnabled": false
+  },
+  {
+    "id": "engineering@synced",
+    "version": "1.2.1",
+    "scope": "synced",
+    "enabled": true,
+    "installPath": "<path>"
+  }
+]

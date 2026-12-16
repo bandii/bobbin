@@ -1,0 +1,88 @@
+# change-planning Specification
+
+## Purpose
+
+Defines how the stories of a Bobbin run live inside the OpenSpec change itself: each `##` group of the change's `tasks.md` is one story. OpenSpec's own skills write those groups (guided by a rule from setup); when they are missing or invalid, `/bobbin:run` offers to fix them with its planning step, the human reviews the edit with `git diff`, and no separate plan file or plan command exists.
+
+## Requirements
+
+### Requirement: Story format in tasks.md
+Each `##` group of a change's `tasks.md` SHALL be one story. Directly under the group heading, a story SHALL have a `Story: <key>` line and a `Paths: <glob>, <glob>` line, and MAY have a `Depends: <key>, <key>` line and an `Acceptance: <text>` line. The group's checkbox lines are the story's work. The key SHALL use lowercase letters, digits and hyphens and be unique within the change. The story ID SHALL be `<change>.<key>`. When `tasks.md` has exactly one group, the `Story` line MAY be left out; the story ID is then the change name.
+
+#### Scenario: Valid story
+- **WHEN** change `add-upload` has a group `## 2. Parser` with `Story: parser` and `Paths: src/Upload/**`
+- **THEN** the group is story `add-upload.parser` with those allowed paths
+
+#### Scenario: Single-story change
+- **WHEN** change `fix-login` has exactly one `##` group with a `Paths` line and no `Story` line
+- **THEN** the group is story `fix-login`, and its tests are tagged with `fix-login`
+
+#### Scenario: OpenSpec still reads it
+- **WHEN** OpenSpec lists the change's tasks
+- **THEN** it counts the checkbox lines as usual and ignores the story lines
+
+### Requirement: Story validator
+A shared validator SHALL check a change's stories and report problems in plain language. It SHALL fail when a group lacks `Paths`, a change with more than one group has a group without `Story`, a key repeats, a `Depends` key is unknown, dependencies form a cycle, a path matches no component in `bobbin.yaml`, or a checkbox line sits outside any group. The planning step, the conductor and the hooks SHALL use this validator.
+
+#### Scenario: Missing paths
+- **WHEN** a group has a `Story` line but no `Paths` line
+- **THEN** validation fails and names the group
+
+#### Scenario: Missing story key in a multi-story change
+- **WHEN** a change has two groups and one of them has no `Story` line
+- **THEN** validation fails and names that group
+
+#### Scenario: Cycle
+- **WHEN** story `a` depends on `b` and `b` depends on `a`
+- **THEN** validation fails and lists the cycle
+
+#### Scenario: Path outside every component
+- **WHEN** a story's path matches no component in `bobbin.yaml`
+- **THEN** validation fails and names the story and the path
+
+### Requirement: Planning step inside the run
+There SHALL be no separate plan command. When `/bobbin:run <change>` finds the change's stories missing or invalid, it SHALL show the validator's problems and offer to fix them. After the human accepts, the planning step SHALL read the change's proposal, spec deltas, design, `tasks.md` and `bobbin.yaml`, and rewrite `tasks.md` into valid stories: add story lines, split oversized groups, and order groups by dependency. It SHALL keep every existing task line, SHALL change no other file and no code, and SHALL NOT commit.
+
+#### Scenario: Stories fixed
+- **WHEN** the user runs `/bobbin:run add-upload`, the groups have no story lines, and the user accepts the offer
+- **THEN** `tasks.md` passes the story validator and every task line from before is still present
+
+#### Scenario: Offer declined
+- **WHEN** the user declines the offer
+- **THEN** the run stops, `tasks.md` is unchanged, and the problems stay listed
+
+#### Scenario: Already valid
+- **WHEN** `tasks.md` already passes the validator and the change folder is committed
+- **THEN** the run starts without a planning step
+
+### Requirement: Review with git
+After the planning step, the run SHALL show the `tasks.md` diff and ask the human to review and commit it, and SHALL start only after the commit. `/bobbin:run` SHALL NOT start while the change folder has uncommitted changes, so every run works from a plan recorded in git.
+
+#### Scenario: Planning edit committed
+- **WHEN** the planning step has rewritten `tasks.md` and the human commits it
+- **THEN** the run continues from that commit
+
+#### Scenario: Uncommitted plan
+- **WHEN** the user runs `/bobbin:run add-upload` and `tasks.md` has uncommitted edits
+- **THEN** the run stops and asks the user to review and commit the change folder first
+
+### Requirement: Real dependencies only
+The planning step SHALL declare `Depends` only where one story needs the result of another.
+
+#### Scenario: Independent stories
+- **WHEN** two stories have no dependency and no overlapping paths
+- **THEN** neither lists the other in `Depends`, so they can run in parallel
+
+### Requirement: Bounded story size
+Each story SHALL be sized for one worker attempt in a fresh context. The planning step SHALL split a group that spans several components or several independent behaviors.
+
+#### Scenario: Oversized group
+- **WHEN** a group's tasks touch three components
+- **THEN** the planning step splits it into stories with dependencies and explains the split in chat
+
+### Requirement: New components are proposed, not assumed
+When the change introduces a project that matches no component, the planning step SHALL propose the component in chat, and the validator SHALL fail until the human has added it to `bobbin.yaml`.
+
+#### Scenario: New project in a change
+- **WHEN** the change adds a new service folder with no component
+- **THEN** the planning step proposes a component and the run cannot start until `bobbin.yaml` contains it
