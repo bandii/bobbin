@@ -2,14 +2,25 @@
 // Finds git commands a worker must not run in a Bash command line. This is a best-effort reader
 // of shell text, not a shell: it splits compound commands, follows $(...), backticks and
 // `bash -c` strings, skips heredoc bodies and common wrappers, and then looks at the git
-// subcommand. Behavior: openspec/specs/worker-guard/spec.md.
+// subcommand against an allow-list. Behavior: openspec/specs/worker-guard/spec.md.
 
-const BLOCKED = new Set([
-  'commit', 'push', 'pull', 'merge', 'rebase', 'reset', 'cherry-pick', 'revert', 'am', 'stash',
-  'update-ref', 'tag', 'switch', 'worktree',
+// The only git subcommands a worker may run. Everything else is blocked (worker-guard spec,
+// "Allowed git commands"); `checkout` and `branch` have extra rules in checkGit.
+const ALLOWED = new Set([
+  'status', 'diff', 'log', 'show', 'blame', 'grep', 'ls-files', 'ls-tree', 'cat-file', 'rev-parse',
+  'rev-list', 'describe', 'shortlog', 'merge-base', 'name-rev', 'for-each-ref', 'show-ref',
+  'check-ignore', 'check-attr', 'version', 'help', 'restore', 'checkout', 'branch',
 ]);
-const GIT_OPTS_WITH_VALUE = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env', '--exec-path']);
-const BRANCH_WRITE_LONG = new Set(['--delete', '--move', '--copy', '--force']);
+// Global options that can make git start other programs (pager, aliases, external diff).
+const RUNS_PROGRAMS = new Set(['-c', '--config-env', '--exec-path']);
+const GIT_OPTS_WITH_VALUE = new Set(['-C', '--git-dir', '--work-tree', '--namespace']);
+// `git branch` may only list or show branches: these flags, and values for the ones that take one.
+const BRANCH_LIST_FLAGS = new Set([
+  '--show-current', '--list', '-l', '-a', '--all', '-r', '--remotes', '-v', '-vv', '--verbose',
+  '--color', '--no-color', '--column', '--no-column', '--ignore-case', '-i', '--omit-empty',
+]);
+const BRANCH_LIST_WITH_VALUE = new Set(['--contains', '--no-contains', '--merged', '--no-merged', '--points-at', '--sort', '--format']);
+const SUBST = '\u0000subst\u0000';
 const SHELLS = /^(bash|sh|zsh|dash|ksh)(\.exe)?$/i;
 const MAX_DEPTH = 8;
 
@@ -204,24 +215,38 @@ function unwrap(words) {
   return w;
 }
 
+// Returns what blocks a git call (the subcommand or option), or null when it is allowed.
 function checkGit(args) {
   let i = 0;
   while (i < args.length && args[i].startsWith('-')) {
     const opt = args[i];
+    const name = opt.split('=')[0];
+    if (RUNS_PROGRAMS.has(name) && (name !== '--exec-path' || opt.includes('='))) return name;
     i += GIT_OPTS_WITH_VALUE.has(opt) ? 2 : 1;
   }
   const sub = args[i];
-  if (!sub) return null;
+  if (sub === undefined) return null; // `git`, `git --version`, `git -C x`
+  // A subcommand from a variable or a substitution cannot be read, so it is not allowed.
+  if (sub.includes(SUBST) || sub.includes('$') || !ALLOWED.has(sub)) return sub.replace(new RegExp(SUBST, 'g'), '$(...)');
   const rest = args.slice(i + 1);
-  if (BLOCKED.has(sub)) return sub;
   if (sub === 'checkout') {
     if (rest.some((a) => ['-b', '-B', '--orphan', '--detach'].includes(a))) return sub;
     return rest.includes('--') ? null : sub;
   }
   if (sub === 'branch') {
-    const writes = rest.some((a) =>
-      BRANCH_WRITE_LONG.has(a.split('=')[0]) || (/^-[A-Za-z]+$/.test(a) && /[dDmMcCf]/.test(a)));
-    return writes ? sub : null;
+    for (let k = 0; k < rest.length; k++) {
+      const a = rest[k];
+      const name = a.split('=')[0];
+      if (BRANCH_LIST_WITH_VALUE.has(name)) {
+        if (!a.includes('=')) k++;
+        continue;
+      }
+      if (BRANCH_LIST_FLAGS.has(name)) continue;
+      // with --list, the remaining words are name patterns
+      if (!a.startsWith('-') && rest.some((x) => x === '--list' || x === '-l')) continue;
+      return sub;
+    }
+    return null;
   }
   return null;
 }
@@ -256,4 +281,4 @@ function findBlockedGit(command, depth = 0) {
   return null;
 }
 
-module.exports = { parseCommands, unwrap, findBlockedGit, BLOCKED };
+module.exports = { parseCommands, unwrap, findBlockedGit, ALLOWED };

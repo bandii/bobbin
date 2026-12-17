@@ -29,8 +29,10 @@ components:
       - { name: test, cmd: ["node", "--test", "test/install/*.test.js"] }
   openspec:
     paths: ["openspec/**"]
+    tests: none                   # specs and changes: checked by openspec validate, not by tests
   repo:
     paths: ["*", "docs/**"]
+    tests: none                   # root files and docs
 
 full:
   - { name: all, cmd: ["node", "--test"], timeout_minutes: 15 }

@@ -22,7 +22,7 @@ Each `##` group of a change's `tasks.md` SHALL be one story. Directly under the 
 - **THEN** it counts the checkbox lines as usual and ignores the story lines
 
 ### Requirement: Story validator
-A shared validator SHALL check a change's stories and report problems in plain language. It SHALL fail when a group lacks `Paths`, a change with more than one group has a group without `Story`, a key repeats, a `Depends` key is unknown, dependencies form a cycle, a path matches no component in `bobbin.yaml`, or a checkbox line sits outside any group. The planning step, the conductor and the hooks SHALL use this validator.
+A shared validator SHALL check a change's stories and report problems in plain language. It SHALL fail when a group lacks `Paths`, a change with more than one group has a group without `Story`, a key repeats, a key has the form `fix-<n>` (reserved for the conductor's fix stories), a `Depends` key is unknown, dependencies form a cycle, a path matches no component in `bobbin.yaml`, or a checkbox line sits outside any group. The planning step, the conductor and the hooks SHALL use this validator.
 
 #### Scenario: Missing paths
 - **WHEN** a group has a `Story` line but no `Paths` line
@@ -39,6 +39,10 @@ A shared validator SHALL check a change's stories and report problems in plain l
 #### Scenario: Path outside every component
 - **WHEN** a story's path matches no component in `bobbin.yaml`
 - **THEN** validation fails and names the story and the path
+
+#### Scenario: Reserved key
+- **WHEN** a group has `Story: fix-1`
+- **THEN** validation fails and says that `fix-<n>` keys are reserved for fix stories
 
 ### Requirement: Planning step inside the run
 There SHALL be no separate plan command. When `/bobbin:run <change>` finds the change's stories missing or invalid, it SHALL show the validator's problems and offer to fix them. After the human accepts, the planning step SHALL read the change's proposal, spec deltas, design, `tasks.md` and `bobbin.yaml`, and rewrite `tasks.md` into valid stories: add story lines, split oversized groups, and order groups by dependency. It SHALL keep every existing task line, SHALL change no other file and no code, and SHALL NOT commit.

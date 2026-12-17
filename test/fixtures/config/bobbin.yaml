@@ -34,10 +34,11 @@ components:
       - { name: test, cmd: ["npm", "test", "--prefix", "web"], windows: ["npm.cmd", "test", "--prefix", "web"] }
   repo:                          # root files; no verification steps
     paths: ["*", ".github/**", "docs/**"]
+    tests: none                  # docs and config: no tests of their own
     models: { worker: haiku }    # simple component: docs and config
 full:                            # tier 3: runs on the epic branch
   - { name: all, cmd: ["dotnet", "test", "--nologo"], timeout_minutes: 30 }
   - { name: web, cmd: ["npm", "test", "--prefix", "web"], windows: ["npm.cmd", "test", "--prefix", "web"] }
 retries: { worker: 2, escalator: 1, max_failed_verifications: 3 }
 models: { worker: sonnet, escalator: opus, fixer: opus }
-parallel: { max_workers: 3, full_every_merges: 5 }
+parallel: { max_workers: 3 }

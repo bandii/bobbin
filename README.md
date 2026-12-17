@@ -32,8 +32,8 @@ Then run `/bobbin:setup` in your repository.
 
 Bobbin's hooks run inside your Claude Code session and check what agents do. They catch mistakes. They do not contain a hostile agent:
 
-- **`worker-guard`** blocks a worker's git commands that write history or switch branches (`commit`, `push`, `merge`, `rebase`, `reset`, `stash`, `checkout <branch>`, ...). It reads the command text, including `cd x && ...`, `bash -c "..."` and `$(...)`. It cannot stop git run through another program, a script file or an alias.
-- **`archive-gate`** checks only archive prompts you type (`/openspec-archive-change <change>`, `/opsx:archive <change>`). If the model starts the archive skill on its own, or someone runs `openspec archive` directly, the gate does not see it.
+- **`worker-guard`** lets a worker run only read-only git commands (`status`, `diff`, `log`, `show`, `blame`, `grep`, `ls-files`, `rev-parse`, ...), plus `git restore` and `git checkout -- <files>`. Every other git command is blocked, including `commit`, `push`, `fetch`, `stash`, `checkout <branch>`, `branch <name>` and a subcommand it cannot read (`git $CMD`), and so is `git -c`, which can start other programs. It reads the command text, including `cd x && ...`, `bash -c "..."` and `$(...)`. It cannot stop git run through another program, a script file or an alias.
+- **`archive-gate`** treats every change as a Bobbin change. It blocks an archive while the change has no `tasks.md` or no valid stories, a story is unticked, a story or fix-story worktree is left over, or `bobbin/<change>` is not merged. For an epic branch merged by squash, it tells you to remove the epic worktree and delete the branch. It checks only archive prompts you type (`/openspec-archive-change <change>`, `/opsx:archive <change>`). If the model starts the archive skill on its own, or someone runs `openspec archive` directly, the gate does not see it.
 
 The real boundary is your own account on your own machine, and the conductor's check of each story's diff against its allowed paths before it merges.
 

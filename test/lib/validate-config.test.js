@@ -17,7 +17,7 @@ const TRACKED = [
 ];
 const opts = (extra = {}) => ({ trackedFiles: TRACKED, fileExists: () => true, ...extra });
 const codes = (list) => list.map((p) => p.code);
-const minimal = (extra = {}) => ({ components: { app: { paths: ['**'] } }, ...extra });
+const minimal = (extra = {}) => ({ components: { app: { paths: ['**'], tests: 'none' } }, ...extra });
 
 // --- 2.1 the example and defaults -----------------------------------------------------------
 
@@ -33,14 +33,14 @@ test('the design.md example validates with no errors', () => {
 test('defaults apply when retries, models and parallel are absent', () => {
   const r = validateConfig(minimal(), opts({ trackedFiles: null }));
   assert.equal(r.ok, true);
-  assert.deepEqual(r.config.parallel, { max_workers: 3, full_every_merges: 5 });
+  assert.deepEqual(r.config.parallel, { max_workers: 3 });
   assert.deepEqual(r.config.retries, { worker: 2, escalator: 1, max_failed_verifications: 3 });
   assert.deepEqual(r.config.models, { worker: 'sonnet', escalator: 'opus', fixer: 'opus' });
 });
 
 test('a partial limits map keeps the other defaults', () => {
   const r = validateConfig(minimal({ parallel: { max_workers: 1 } }), opts({ trackedFiles: null }));
-  assert.deepEqual(r.config.parallel, { max_workers: 1, full_every_merges: 5 });
+  assert.deepEqual(r.config.parallel, { max_workers: 1 });
 });
 
 test('a non-map config is rejected', () => {
@@ -88,8 +88,8 @@ test('paths are required, relative and use /', () => {
   const r = validateConfig({
     components: {
       a: { tests: ['x/**'] },
-      b: { paths: ['src\\B\\**'] },
-      c: { paths: ['/abs/**', 'C:/x/**', '../up/**', 'src/{a,b}/**'] },
+      b: { paths: ['src\\B\\**'], tests: 'none' },
+      c: { paths: ['/abs/**', 'C:/x/**', '../up/**', 'src/{a,b}/**'], tests: 'none' },
     },
   }, opts({ trackedFiles: null }));
   assert.deepEqual(codes(r.errors), ['component-paths', 'bad-path', 'bad-path', 'bad-path', 'bad-path', 'bad-path']);
@@ -106,6 +106,42 @@ test('unknown keys are warnings, not errors', () => {
   assert.equal(r.ok, true);
   assert.deepEqual(codes(r.warnings), ['unknown-key']);
   assert.match(r.warnings[0].message, /paralel/);
+});
+
+// --- tests are required (gate-and-tier-rules) --------------------------------------------------
+
+test('@gate-and-tier-rules.config tests left out fails and offers globs or none', () => {
+  const r = validateConfig({ components: { web: { paths: ['web/**'], story: [{ name: 't', cmd: ['t', '@{id}'] }] } } }, opts({ trackedFiles: null }));
+  assert.deepEqual(codes(r.errors), ['missing-tests']);
+  assert.match(r.errors[0].message, /Component "web" needs "tests"/);
+  assert.match(r.errors[0].message, /"none"/);
+});
+
+test('@gate-and-tier-rules.config tests: [] fails like tests left out', () => {
+  const r = validateConfig({ components: { web: { paths: ['web/**'], tests: [] } } }, opts({ trackedFiles: null }));
+  assert.deepEqual(codes(r.errors), ['missing-tests']);
+});
+
+test('@gate-and-tier-rules.config tests: none validates and is marked noTests', () => {
+  const r = validateConfig({ components: { docs: { paths: ['docs/**'], tests: 'none' }, app: { paths: ['src/**'], tests: ['test/**'] } } }, opts({ trackedFiles: null }));
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.config.components.docs.tests, []);
+  assert.equal(r.config.components.docs.noTests, true);
+  assert.deepEqual(r.config.components.app.tests, ['test/**']);
+  assert.equal(r.config.components.app.noTests, false);
+});
+
+test('@gate-and-tier-rules.config tests with another string or a non-list fails', () => {
+  const r = validateConfig({ components: { a: { paths: ['a/**'], tests: 'test/**' }, b: { paths: ['b/**'], tests: [1] } } }, opts({ trackedFiles: null }));
+  assert.deepEqual(codes(r.errors), ['bad-tests', 'bad-tests']);
+});
+
+test('@gate-and-tier-rules.config parallel.full_every_merges is an unknown setting', () => {
+  const r = validateConfig(minimal({ parallel: { max_workers: 2, full_every_merges: 5 } }), opts({ trackedFiles: null }));
+  assert.equal(r.ok, true);
+  assert.deepEqual(codes(r.warnings), ['unknown-key']);
+  assert.match(r.warnings[0].message, /parallel\.full_every_merges/);
+  assert.deepEqual(r.config.parallel, { max_workers: 2 });
 });
 
 // --- 2.3 steps ------------------------------------------------------------------------------
@@ -246,7 +282,7 @@ test('checkConfig: YAML syntax error reports its line', (t) => {
 });
 
 test('checkConfig: owned tracked files pass, a tracked file outside every component fails', (t) => {
-  const yaml = 'notes: { file: docs/notes.md }\ncomponents:\n  app:\n    paths: ["src/**"]\n  repo:\n    paths: ["*", "docs/**"]\n';
+  const yaml = 'notes: { file: docs/notes.md }\ncomponents:\n  app:\n    paths: ["src/**"]\n    tests: none\n  repo:\n    paths: ["*", "docs/**"]\n    tests: none\n';
   const repo = tempRepo({ 'bobbin.yaml': yaml, 'src/a.js': '', 'docs/notes.md': '', 'README.md': '' });
   t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
   // an untracked file outside every component does not count

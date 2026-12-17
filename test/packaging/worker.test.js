@@ -32,3 +32,9 @@ test('@hooks.worker body defines the result block the gate reads', () => {
   assert.match(body, /cd <worktree> &&/);
   assert.match(body, /Never write to git/);
 });
+
+test('@gate-and-tier-rules.guard the worker is told that only read-only git and git restore are allowed', () => {
+  const { body } = split(fs.readFileSync(FILE, 'utf8'));
+  assert.match(body, /Only read-only git is allowed/);
+  assert.match(body, /git restore <file>/);
+});

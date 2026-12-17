@@ -54,10 +54,10 @@ function epicWithCommit(repo, change) {
 const cleanup = (t, repo) => t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
 
 test('@hooks.archive-gate parseArchivePrompt recognizes the archive entry points', () => {
-  assert.deepEqual(parseArchivePrompt('/openspec-archive-change add-upload'), { change: 'add-upload' });
-  assert.deepEqual(parseArchivePrompt('  /opsx:archive demo  please'), { change: 'demo' });
-  assert.deepEqual(parseArchivePrompt('/opsx-archive'), { change: null });
-  assert.deepEqual(parseArchivePrompt('/openspec-archive-change'), { change: null });
+  assert.deepEqual(parseArchivePrompt('/openspec-archive-change add-upload'), { change: 'add-upload', command: '/openspec-archive-change' });
+  assert.deepEqual(parseArchivePrompt('  /opsx:archive demo  please'), { change: 'demo', command: '/opsx:archive' });
+  assert.deepEqual(parseArchivePrompt('/opsx-archive'), { change: null, command: '/opsx-archive' });
+  assert.deepEqual(parseArchivePrompt('/openspec-archive-change'), { change: null, command: '/openspec-archive-change' });
   assert.equal(parseArchivePrompt('hello'), null);
   assert.equal(parseArchivePrompt('please run /openspec-archive-change demo'), null);
   assert.equal(parseArchivePrompt('/openspec-archive-changes demo'), null);
@@ -72,6 +72,7 @@ test('@hooks.archive-gate Unmerged epic branch blocks with the merge-or-delete m
   assert.equal(r.block, true);
   assert.match(r.reason, /branch bobbin\/demo is not merged/);
   assert.match(r.reason, /git branch -D bobbin\/demo/);
+  assert.match(r.reason, /git worktree remove \.bobbin\/epics\/demo/);
 });
 
 test('@hooks.archive-gate Running story: an existing story worktree blocks and is named', (t) => {
@@ -97,10 +98,46 @@ test('@hooks.archive-gate Finished run: merged epic and all ticked passes', (t) 
   assert.deepEqual(decideArchive('/openspec-archive-change demo', repo), { allow: true });
 });
 
-test('@hooks.archive-gate Change not run by Bobbin passes even with unticked boxes', (t) => {
-  const repo = repoWith({ plain: '# Tasks\n\n## 1. Work\n\n- [ ] 1.1 do it\n' });
+test('@gate-and-tier-rules.archive No Bobbin stories: groups without Paths block and point to /bobbin:go', (t) => {
+  const repo = repoWith({ plain: '# Tasks\n\n## 1. Work\n\n- [x] 1.1 do it\n' });
   cleanup(t, repo);
-  assert.deepEqual(decideArchive('/openspec-archive-change plain', repo), { allow: true });
+  const r = decideArchive('/openspec-archive-change plain', repo);
+  assert.equal(r.block, true);
+  assert.match(r.reason, /does not have valid Bobbin stories/);
+  assert.match(r.reason, /no "Paths:" line/);
+  assert.match(r.reason, /\/bobbin:go plain/);
+});
+
+test('@gate-and-tier-rules.archive No tasks.md: blocked as not planned yet', (t) => {
+  const repo = repoWith({ draft: null });
+  cleanup(t, repo);
+  const r = decideArchive('/openspec-archive-change draft', repo);
+  assert.equal(r.block, true);
+  assert.match(r.reason, /has no tasks\.md, so it is not planned yet; run \/bobbin:go draft/);
+});
+
+test('@gate-and-tier-rules.archive Leftover fix story: its worktree blocks and is named', (t) => {
+  const repo = repoWith({ demo: TWO_STORIES(true) });
+  cleanup(t, repo);
+  fs.mkdirSync(path.join(repo, '.bobbin', 'worktrees', 'demo.fix-1'), { recursive: true });
+  const r = decideArchive('/openspec-archive-change demo', repo);
+  assert.equal(r.block, true);
+  assert.match(r.reason, /story demo\.fix-1 still has a worktree/);
+});
+
+test('@gate-and-tier-rules.archive a worktree of another change with the same prefix does not count', (t) => {
+  const repo = repoWith({ add: '## 1. A\nPaths: src/**\n\n- [x] 1.1 x\n' });
+  cleanup(t, repo);
+  fs.mkdirSync(path.join(repo, '.bobbin', 'worktrees', 'add-upload.parser'), { recursive: true });
+  assert.deepEqual(checkArchive(repo, 'add'), []);
+  fs.mkdirSync(path.join(repo, '.bobbin', 'worktrees', 'add'), { recursive: true });
+  assert.match(checkArchive(repo, 'add').join('\n'), /story add still has a worktree/);
+});
+
+test('@gate-and-tier-rules.archive Finished without an epic branch: all ticked passes', (t) => {
+  const repo = repoWith({ demo: TWO_STORIES(true) });
+  cleanup(t, repo);
+  assert.deepEqual(decideArchive('/openspec-archive-change demo', repo), { allow: true });
 });
 
 test('@hooks.archive-gate Single-story change with Paths but no Story line is checked', (t) => {
@@ -111,30 +148,42 @@ test('@hooks.archive-gate Single-story change with Paths but no Story line is ch
   assert.match(r.reason, /story fix-login has unticked tasks/);
 });
 
-test('@hooks.archive-gate No name, one unfinished run: blocked and listed', (t) => {
-  const repo = repoWith({ 'add-upload': TWO_STORIES(true), plain: '## 1. W\n\n- [ ] 1.1 x\n' });
+test('@gate-and-tier-rules.archive No name, one unfinished run: the only active change is checked', (t) => {
+  const repo = repoWith({ 'add-upload': TWO_STORIES(true) });
   cleanup(t, repo);
   epicWithCommit(repo, 'add-upload');
   const r = decideArchive('/openspec-archive-change', repo);
   assert.equal(r.block, true);
-  assert.match(r.reason, /- add-upload: branch bobbin\/add-upload is not merged/);
-  assert.doesNotMatch(r.reason, /plain/);
-  assert.match(r.reason, /\/openspec-archive-change <change>/);
+  assert.deepEqual(r, decideArchive('/openspec-archive-change add-upload', repo));
+  assert.match(r.reason, /branch bobbin\/add-upload is not merged/);
 });
 
-test('@hooks.archive-gate No name, nothing unfinished: passes', (t) => {
-  const repo = repoWith({ done: TWO_STORIES(true), plain: '## 1. W\n\n- [ ] 1.1 x\n' });
+test('@gate-and-tier-rules.archive No name, nothing unfinished: the only active change is finished', (t) => {
+  const repo = repoWith({ done: TWO_STORIES(true) });
   cleanup(t, repo);
   assert.deepEqual(decideArchive('/opsx:archive', repo), { allow: true });
 });
 
-test('@hooks.archive-gate errors: a missing change, a missing tasks.md with an epic branch, and no repository throw', (t) => {
+test('@gate-and-tier-rules.archive No name, several active changes: blocked, listed, with the typed command', (t) => {
+  const repo = repoWith({ done: TWO_STORIES(true), other: TWO_STORIES(true) });
+  cleanup(t, repo);
+  const r = decideArchive('/opsx:archive', repo);
+  assert.equal(r.block, true);
+  assert.match(r.reason, /- done\n- other/);
+  assert.match(r.reason, /\/opsx:archive <change>/);
+});
+
+test('@gate-and-tier-rules.archive No name, no active change: passes', (t) => {
+  const repo = repoWith({});
+  cleanup(t, repo);
+  assert.deepEqual(decideArchive('/openspec-archive-change', repo), { allow: true });
+});
+
+test('@hooks.archive-gate errors: a missing change and no repository throw; a missing tasks.md is a problem', (t) => {
   const repo = repoWith({ notasks: null });
   cleanup(t, repo);
   assert.throws(() => checkArchive(repo, 'nope'), /change "nope" not found/);
-  assert.deepEqual(checkArchive(repo, 'notasks'), []);
-  git(['branch', 'bobbin/notasks'], repo);
-  assert.throws(() => checkArchive(repo, 'notasks'), /no tasks\.md/);
+  assert.match(checkArchive(repo, 'notasks').join('\n'), /no tasks\.md/);
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-arch-out-'));
   t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
   assert.throws(() => decideArchive('/openspec-archive-change demo', outside), /not a git repository/i);

@@ -12,6 +12,8 @@ const { findCycle } = require('./graph.js');
 const { pathProblem, checkConfig } = require('./validate-config.js');
 
 const KEY = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+// Fix stories get IDs `<change>.fix-<n>` (epic-lock), so planned stories may not use that key.
+const RESERVED_KEY = /^fix-\d+$/;
 
 function groupName(g) {
   return `"## ${g.heading}" (line ${g.line})`;
@@ -53,6 +55,8 @@ function validateStories(parsed, opts = {}) {
       }
     } else if (!KEY.test(g.key)) {
       error('bad-key', `Group ${name}: story key "${g.key}" may only use lowercase letters, digits and single hyphens`, name);
+    } else if (RESERVED_KEY.test(g.key)) {
+      error('reserved-key', `Group ${name}: story key "${g.key}" is reserved for the conductor's fix stories; choose another key`, name);
     } else if (seen.has(g.key)) {
       error('duplicate-key', `Group ${name} repeats story key "${g.key}" from ${groupName(seen.get(g.key))}`, name);
     } else {

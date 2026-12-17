@@ -14,7 +14,7 @@ The guard SHALL act on `Bash` tool calls only when the hook input identifies the
 - **THEN** the guard allows it
 
 ### Requirement: Block git writes
-The guard SHALL block the git subcommands listed under "Blocked git subcommands" when issued by a worker, including with `-C <dir>` or other global options and inside `cd <dir> && ...` compound commands. The block reason SHALL tell the worker that the conductor commits.
+The guard SHALL block every git command issued by a worker that is not on the list under "Allowed git commands", including with `-C <dir>` or other global options and inside `cd <dir> && ...` compound commands. A git command whose subcommand cannot be read from the command text, for example because it comes from a variable or a substitution, SHALL be blocked. The block reason SHALL tell the worker that the conductor commits.
 
 #### Scenario: Worker commits
 - **WHEN** a worker runs `cd <worktree> && git add -A && git commit -m x`
@@ -36,6 +36,14 @@ The guard SHALL block the git subcommands listed under "Blocked git subcommands"
 - **WHEN** a worker runs `git checkout main` or `git checkout -b other`
 - **THEN** the call is blocked and the reason suggests `git restore` for files
 
+#### Scenario: Unlisted command
+- **WHEN** a worker runs `git symbolic-ref HEAD refs/heads/main`, `git clean -fd` or `git fetch`
+- **THEN** the call is blocked
+
+#### Scenario: Subcommand from a variable
+- **WHEN** a worker runs `git $CMD` or `git $(echo commit)`
+- **THEN** the call is blocked
+
 ### Requirement: Declared limits
 The guard SHALL be documented as a guard and not a security boundary: it matches command text and cannot stop a worker that runs git through another program.
 
@@ -43,23 +51,8 @@ The guard SHALL be documented as a guard and not a security boundary: it matches
 - **WHEN** a user reads the plugin README
 - **THEN** it states this limit and that the boundary is the user's own account and the conductor's diff check
 
-### Requirement: Blocked git subcommands
-The blocked subcommands SHALL be `commit`, `push`, `pull`, `merge`, `rebase`, `reset`, `cherry-pick`, `revert`, `am`, `stash`, `update-ref`, `tag`, `switch` and `worktree`, plus `checkout` in any form other than restoring paths after `--`, and `branch` with a delete, move, copy or force flag. Every other git subcommand SHALL be allowed.
-
-#### Scenario: Stash hides work
-- **WHEN** a worker runs `git stash`
-- **THEN** the call is blocked, because the conductor commits what is in the worktree
-
-#### Scenario: Branch listing
-- **WHEN** a worker runs `git branch --show-current`
-- **THEN** the call is allowed
-
-#### Scenario: Branch delete
-- **WHEN** a worker runs `git branch -D bobbin-story/x`
-- **THEN** the call is blocked
-
 ### Requirement: Nested and wrapped commands
-The guard SHALL find blocked git commands in every part of a compound command (`&&`, `||`, `;`, `|`, newlines), inside `bash -c`, `sh -c` and `cmd /c` strings, inside `$(...)` and backticks, and after the wrappers `env`, `command`, `exec`, `time`, `nohup` and `xargs`. Git named in an argument of another program, such as `echo "git commit"`, SHALL NOT be blocked.
+The guard SHALL find git commands in every part of a compound command (`&&`, `||`, `;`, `|`, `&`, newlines), in `-c` strings of `bash`, `sh`, `zsh`, `dash` and `ksh`, in `cmd /c` and `/k` strings, in `$(...)` and backticks, and after `VAR=value` and the wrappers `env`, `command`, `builtin`, `exec`, `time`, `nohup`, `sudo` and `xargs`. Git in another program's argument, such as `echo "git commit"`, or in a heredoc body SHALL NOT count as a command.
 
 #### Scenario: Nested shell
 - **WHEN** a worker runs `bash -c "git push origin HEAD"`
@@ -67,4 +60,38 @@ The guard SHALL find blocked git commands in every part of a compound command (`
 
 #### Scenario: Text mentioning git
 - **WHEN** a worker runs `grep -n "git commit" docs/design.md`
+- **THEN** the call is allowed
+
+#### Scenario: Wrapper
+- **WHEN** a worker runs `env GIT_X=1 git commit -m x` or `sudo git push`
+- **THEN** the call is blocked
+
+### Requirement: Allowed git commands
+A worker SHALL be allowed only these git commands: `status`, `diff`, `log`, `show`, `blame`, `grep`, `ls-files`, `ls-tree`, `cat-file`, `rev-parse`, `rev-list`, `describe`, `shortlog`, `merge-base`, `name-rev`, `for-each-ref`, `show-ref`, `check-ignore`, `check-attr`, `version`, `help`, `restore`, `checkout` only with `--` before paths and without a branch option, `branch` only to list or show branches, and `git` with no subcommand.
+
+#### Scenario: Branch listing
+- **WHEN** a worker runs `git branch --show-current` or `git branch -a`
+- **THEN** the call is allowed
+
+#### Scenario: Branch created
+- **WHEN** a worker runs `git branch new-name` or `git branch -D bobbin-story/x`
+- **THEN** the call is blocked
+
+#### Scenario: Stash hides work
+- **WHEN** a worker runs `git stash`
+- **THEN** the call is blocked, because the conductor commits what is in the worktree
+
+#### Scenario: Version check
+- **WHEN** a worker runs `git --version`
+- **THEN** the call is allowed
+
+### Requirement: Global options that start programs
+The guard SHALL block a worker's git command that uses the global options `-c`, `--config-env` or `--exec-path=<dir>`, even with an allowed subcommand, because these options can make git run other programs.
+
+#### Scenario: Config option with a read command
+- **WHEN** a worker runs `git -c core.pager=less log`
+- **THEN** the call is blocked
+
+#### Scenario: Directory option
+- **WHEN** a worker runs `git -C /repo/.bobbin/worktrees/a.b status`
 - **THEN** the call is allowed
