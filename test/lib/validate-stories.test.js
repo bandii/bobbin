@@ -57,6 +57,21 @@ test('bad and duplicate keys', () => {
   assert.match(r.errors[1].message, /"## 3\. C".*"b".*"## 2\. B"/);
 });
 
+test('@gate-and-tier-rules.story-keys fix-<n> keys are reserved for fix stories', () => {
+  const md = (key) => `## 1. A\nStory: ${key}\nPaths: src/Core/**\n- [ ] t\n\n## 2. B\nStory: other\nPaths: src/Api/**\n- [ ] t\n`;
+  const r = check(md('fix-1'));
+  assert.deepEqual(codes(r), ['reserved-key']);
+  assert.match(r.errors[0].message, /"fix-1" is reserved for the conductor's fix stories/);
+  assert.deepEqual(codes(check(md('fix-12'))), ['reserved-key']);
+  assert.deepEqual(codes(check(md('fix-login'))), []);
+  assert.deepEqual(codes(check(md('fixes'))), []);
+});
+
+test('@gate-and-tier-rules.story-keys a single-story change named fix-1 stays valid', () => {
+  const r = validateStories(parseStories('fix-1', '## 1. Fix\nPaths: src/Core/**\n- [ ] t\n'), { components: exampleComponents });
+  assert.deepEqual(r.errors, []);
+});
+
 test('unknown Depends key fails', () => {
   const r = check('## 1. A\nStory: a\nPaths: web/**\nDepends: model\n- [ ] t\n## 2. B\nStory: b\nPaths: web/**\n- [ ] t\n');
   assert.deepEqual(codes(r), ['unknown-depends']);
@@ -117,7 +132,7 @@ function tempRepo(files) {
   return repo;
 }
 
-const CONFIG = 'components:\n  app:\n    paths: ["src/**"]\n  repo:\n    paths: ["*", "openspec/**"]\n';
+const CONFIG = 'components:\n  app:\n    paths: ["src/**"]\n    tests: none\n  repo:\n    paths: ["*", "openspec/**"]\n    tests: none\n';
 const VALID = '## 1. A\nStory: a\nPaths: src/a/**\n- [ ] 1.1 t\n\n## 2. B\nStory: b\nPaths: src/b/**\nDepends: a\n- [ ] 2.1 t\n';
 
 test('checkChange: a missing change', (t) => {

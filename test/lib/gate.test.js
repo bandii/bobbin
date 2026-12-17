@@ -25,7 +25,7 @@ const BASE = {
       story: [{ name: 'test', cmd: ['run', '{id}'] }],
       component: [{ name: 'all', cmd: ['run-all'] }],
     },
-    docs: { paths: ['docs/**', '*'] },
+    docs: { paths: ['docs/**', '*'], tests: 'none' },
   },
   retries: { max_failed_verifications: 3 },
 };
@@ -202,6 +202,78 @@ test('@hooks.verify-gate Pass after failures removes the counter', async () => {
   const deps = { ...green.deps, readCounter: w.deps.readCounter, writeCounter: w.deps.writeCounter, clearCounter: w.deps.clearCounter };
   assert.deepEqual(await decide(done(), deps), { allow: true });
   assert.equal(w.counters.has('agent-1'), false);
+});
+
+// --- gate-and-tier-rules ----------------------------------------------------------------------
+
+const MIXED = {
+  components: {
+    core: {
+      paths: ['src/**', 'test/**'],
+      tests: ['test/**'],
+      story: [{ name: 'test', cmd: ['run', '{id}'] }],
+    },
+    api: {
+      paths: ['api/**'],
+      tests: ['api/test/**'],
+      depends_on: ['core'],
+      story: [{ name: 'api-test', cmd: ['run-api', '{id}'] }],
+    },
+    docs: {
+      paths: ['docs/**', '*'],
+      tests: 'none',
+      story: [{ name: 'links', cmd: ['check-links'] }],
+    },
+  },
+  retries: { max_failed_verifications: 3 },
+};
+
+test('@gate-and-tier-rules.gate Component without tests: story steps run, no tagged test needed', async () => {
+  const w = world({ config: MIXED, files: { 'docs/guide.md': 'text' } });
+  assert.deepEqual(await decide(done(), w.deps), { allow: true });
+  assert.deepEqual(w.calls.steps[0].names, ['links']);
+});
+
+test('@gate-and-tier-rules.gate Component without tests: a failing story step still blocks', async () => {
+  const w = world({ config: MIXED, files: { 'docs/guide.md': 'text' }, failStep: 'links' });
+  const r = await decide(done(), w.deps);
+  assert.equal(r.block, true);
+  assert.match(r.reason, /step "links"/);
+});
+
+test('@gate-and-tier-rules.gate Mixed components: a tests: none part does not excuse the tested part', async () => {
+  const w = world({ config: MIXED, files: { 'docs/guide.md': 'mentions demo.parser', 'src/a.js': 'code' } });
+  const r = await decide(done(), w.deps);
+  assert.equal(r.block, true);
+  assert.match(r.reason, /no tagged tests for demo\.parser/);
+  assert.match(r.reason, /test\/\*\*/);
+});
+
+test('@gate-and-tier-rules.gate Docs-only story: tests: none and no steps passes without checks', async () => {
+  const w = world({ files: { 'docs/guide.md': 'text', 'README.md': 'x' } });
+  assert.deepEqual(await decide(done(), w.deps), { allow: true });
+  assert.equal(w.calls.steps.length, 0);
+});
+
+test('@gate-and-tier-rules.gate Dependent component not run: only the owning component runs', async () => {
+  const w = world({ config: MIXED, files: { 'src/a.js': 'code', 'test/a.test.js': "test('@demo.parser x')" } });
+  assert.deepEqual(await decide(done(), w.deps), { allow: true });
+  assert.deepEqual(w.calls.steps[0].names, ['test']);
+});
+
+test('@gate-and-tier-rules.gate Worker ignores the final instruction: exhausted counter allows done, file stays, no steps', async () => {
+  const w = world();
+  w.counters.set('agent-1', { failures: 3, exhausted: true, story: 'demo.parser', last: 'step "test" failed' });
+  assert.deepEqual(await decide(done(), w.deps), { allow: true });
+  assert.equal(w.calls.steps.length, 0);
+  assert.equal(w.counters.get('agent-1').exhausted, true);
+});
+
+test('@gate-and-tier-rules.gate Format problem counts toward the budget', async () => {
+  const w = world();
+  const r = await decide(stop('All done.\nRESULT: done'), w.deps);
+  assert.match(r.reason, /no STORY: line/);
+  assert.equal(w.counters.get('agent-1').failures, 1);
 });
 
 test('@hooks.verify-gate the budget comes from bobbin.yaml', async () => {

@@ -79,7 +79,7 @@ When every story is done and the epic branch is not merged into the current bran
 - **THEN** `/bobbin:go` points to the branch and stops
 
 ### Requirement: Archive step
-When the epic branch is merged, or the change has no Bobbin stories and all its tasks are ticked, `/bobbin:go` SHALL offer to save the report into the change folder, then call OpenSpec's archive skill and ask the human to commit the result. `archive-gate` sees only typed prompts, so `/bobbin:go` SHALL first run the same archive check as the gate and SHALL NOT archive while it reports a problem.
+When every story is ticked and the epic branch is merged or does not exist, `/bobbin:go` SHALL offer to save the report into the change folder, then call OpenSpec's archive skill and ask the human to commit the result. A change without valid Bobbin stories SHALL go to the story check, not to the archive. `archive-gate` sees only typed prompts, so `/bobbin:go` SHALL first run the same archive check as the gate and SHALL NOT archive while it reports a problem.
 
 #### Scenario: Finished change
 - **WHEN** the epic branch is merged and every story is ticked
@@ -88,6 +88,10 @@ When the epic branch is merged, or the change has no Bobbin stories and all its 
 #### Scenario: Archive check fails
 - **WHEN** a story worktree of the change still exists
 - **THEN** `/bobbin:go` shows the gate's problem and does not archive
+
+#### Scenario: Ticked change without stories
+- **WHEN** every task of a change is ticked but its `tasks.md` has no `Paths:` lines
+- **THEN** `/bobbin:go` shows the story problems and offers the planning step instead of archiving
 
 ### Requirement: Calls what exists
 `/bobbin:go` SHALL do its steps by calling OpenSpec's skills and Bobbin's commands, and SHALL NOT copy their logic. It SHALL find OpenSpec's propose and archive skills by the names the tested OpenSpec version installs, and SHALL stop with a clear message when one is missing.

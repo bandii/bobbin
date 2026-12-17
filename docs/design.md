@@ -134,25 +134,27 @@ components:
       - { name: test, cmd: ["npm", "test", "--prefix", "web"], windows: ["npm.cmd", "test", "--prefix", "web"] }
   repo:                          # root files; no verification steps
     paths: ["*", ".github/**", "docs/**"]
+    tests: none                  # docs and config have no tests of their own
     models: { worker: haiku }    # simple component: docs and config
-full:                            # tier 3: runs on the epic branch
+full:                            # tier 3: integration, UI and end-to-end; runs on the epic branch after every merge
   - { name: all, cmd: ["dotnet", "test", "--nologo"], timeout_minutes: 30 }
   - { name: web, cmd: ["npm", "test", "--prefix", "web"], windows: ["npm.cmd", "test", "--prefix", "web"] }
 retries: { worker: 2, escalator: 1, max_failed_verifications: 3 }
 models: { worker: sonnet, escalator: opus, fixer: opus }
-parallel: { max_workers: 3, full_every_merges: 5 }
+parallel: { max_workers: 3 }
 ```
 
 Rules:
 - Verify commands are argument arrays, run without a shell. A `windows` or `macos` key overrides the default. Paths use `/`.
 - `{id}` is the story ID, `{id_safe}` the same ID with every non-alphanumeric character replaced by `_`, for runners that need identifiers (pytest). Name-pattern filters (`-t`, `-k`) are regular expressions or substrings, so avoid `[` `]` around the ID; use `@{id}`.
 - Every verify step has `timeout_minutes` (default 10). A step that exceeds it counts as failed. Long suites (tier 3) set a larger value, and the conductor runs them in the background.
-- A component's `component` steps also run when a component it depends on changes.
+- A component's `component` steps also run when a component it depends on changes. Tier 1 runs only the components that own a changed file.
+- **Every component declares its tests**: `tests` is a list of test globs, or `tests: none` for a part without tests of its own, such as docs or root config. Validation fails when `tests` is left out or empty, so a component with test steps can never lack the globs the zero-test guard needs. Stories in a `tests: none` component need no tagged test.
 - **Models per component.** Top-level `models` set the worker, escalator and fixer models for the whole repo. A component can override any of them with its own `models`, so complex parts of a monorepo start on a stronger model and simple parts on a cheaper one. A story uses the models of the components its `Paths` fall in; when they differ, the strongest wins. Fix stories use the top-level `fixer`. Values are Claude Code model aliases from the plugin's `models.json`, which lists them from weakest to strongest together with their prices for the report. Validation warns when a component's escalator is not stronger than its worker, because escalation would then only retry. `bobbin-scan` does not guess component models; you add them.
 - `notes` and `test_tagging` are either a small free text or a pointer `{ file: <path> }`, on the top level and per component. They are read by the agents, never parsed. Everything else is read by the hooks and the conductor. Secrets never go in this file.
 - The human owns `bobbin.yaml`. Agents propose changes in chat; they do not edit it.
-- **Defaults** for missing values: `retries: { worker: 2, escalator: 1, max_failed_verifications: 3 }`, `models: { worker: sonnet, escalator: opus, fixer: opus }`, `parallel: { max_workers: 3, full_every_merges: 5 }`, and `timeout_minutes: 10` per step. Limits are whole numbers of at least 1, except `retries.escalator`, which may be 0 (no escalation).
-- **Validation.** `plugin/lib/validate-config.js` checks the file. `checkConfig(repoRoot)` loads `bobbin.yaml`, lists tracked files with `git ls-files` and returns `{ ok, errors, warnings, config }`, where every problem has a `code`, a plain-language `message` and a `where`, and `config` has the defaults and each component's effective `models` filled in. `validateConfig(data, { trackedFiles, fileExists, models })` is the same check without I/O; `trackedFiles: null` skips the ownership check. Errors: missing file (run `/bobbin:setup`), YAML errors with the line, a tracked file in no component, unknown or cyclic `depends_on`, paths that are absolute, use `\` or `..`, or use braces or `[ ]` (globs support only `*`, `**` and `?`), steps whose `cmd`, `windows` or `macos` is not an argument array, placeholders other than `{id}` and `{id_safe}`, bad limits or timeouts, unknown model aliases or roles, and `notes`/`test_tagging` pointers to missing files. Warnings: unknown keys, a weak escalator, and `{id}` outside `story` steps.
+- **Defaults** for missing values: `retries: { worker: 2, escalator: 1, max_failed_verifications: 3 }`, `models: { worker: sonnet, escalator: opus, fixer: opus }`, `parallel: { max_workers: 3 }`, and `timeout_minutes: 10` per step. Limits are whole numbers of at least 1, except `retries.escalator`, which may be 0 (no escalation).
+- **Validation.** `plugin/lib/validate-config.js` checks the file. `checkConfig(repoRoot)` loads `bobbin.yaml`, lists tracked files with `git ls-files` and returns `{ ok, errors, warnings, config }`, where every problem has a `code`, a plain-language `message` and a `where`, and `config` has the defaults and each component's effective `models` filled in. `validateConfig(data, { trackedFiles, fileExists, models })` is the same check without I/O; `trackedFiles: null` skips the ownership check. Errors: missing file (run `/bobbin:setup`), YAML errors with the line, a tracked file in no component, a component without `tests` globs or `tests: none`, unknown or cyclic `depends_on`, paths that are absolute, use `\` or `..`, or use braces or `[ ]` (globs support only `*`, `**` and `?`), steps whose `cmd`, `windows` or `macos` is not an argument array, placeholders other than `{id}` and `{id_safe}`, bad limits or timeouts, unknown model aliases or roles, and `notes`/`test_tagging` pointers to missing files. Warnings: unknown keys (including settings that were removed, such as the old full-run interval under `parallel`), a weak escalator, and `{id}` outside `story` steps.
 
 ### 5.2 `bobbin-scan` skill
 
@@ -205,8 +207,8 @@ A separate `/bobbin:plan` command was dropped: with the setup rule writing stori
 | `/bobbin:report <change>` | Command | Progress and numbers from `tasks.md`, git and transcripts (§14) |
 | `bobbin-worker` | Subagent | Implements one story in its worktree. Also used, with another prompt and model, as escalator and fixer. Reports `done`, `blocked` or `failed` with a reason. |
 | `verify-gate` | Hook, `SubagentStop` | For `RESULT: done`, runs the `story` steps. Blocks the worker until they pass or its failed-verification budget is used. Registered with a 3600-second hook time limit, because Claude Code's default would cut off a normal test run; each step still stops at its own `timeout_minutes`. |
-| `worker-guard` | Hook, `PreToolUse` on `Bash` | For worker subagents only: blocks git writes (`commit`, `merge`, `rebase`, `push`, `reset`, branch switches, `worktree`) |
-| `archive-gate` | Hook, `UserPromptSubmit` | Blocks `/openspec-archive-change <change>` (and `/opsx:archive`) while the run is unfinished or unmerged. A change counts as run by Bobbin when its `tasks.md` has `Story:` or `Paths:` lines or `bobbin/<change>` exists. An archive prompt without a change name is checked against every active change. An epic branch merged by squash is not an ancestor of your branch, so the message says to delete it (`git branch -D bobbin/<change>`). The hook sees only typed prompts: an archive the model starts itself (the skill, or `openspec archive`) is not checked. |
+| `worker-guard` | Hook, `PreToolUse` on `Bash` | For worker subagents only: an allow-list. Read-only git (`status`, `diff`, `log`, `show`, `blame`, `grep`, `ls-files`, `rev-parse`, ...), `git restore`, `git checkout -- <files>` and branch listing pass; every other git command is blocked, as are `-c`, `--config-env` and `--exec-path=<dir>`, which can start other programs, and a subcommand the guard cannot read (`git $CMD`). An allow-list fails closed when git gains a new write command. |
+| `archive-gate` | Hook, `UserPromptSubmit` | Blocks `/openspec-archive-change <change>` (and `/opsx:archive`) until the run is finished and merged. Every change is a Bobbin change: it is blocked when it has no `tasks.md` ("not planned yet"), when `tasks.md` fails the story format check, when a story is unticked in the checkout where you type the prompt, when a worktree `.bobbin/worktrees/<change>` or `<change>.*` is left over (stories and fix stories), and when `bobbin/<change>` exists and is not merged into your branch. An epic branch merged by squash is not an ancestor of your branch, so the message says to remove the epic worktree (`git worktree remove .bobbin/epics/<change>`) and delete the branch (`git branch -D bobbin/<change>`). A prompt without a change name checks the only active change; with several it is blocked and asks for a name with the command you typed. The hook sees only typed prompts: an archive the model starts itself (the skill, or `openspec archive`) is not checked. |
 
 The conductor is the main session itself, following the run skill. It must be the main session so it can talk to you; a subagent cannot ask you anything.
 
@@ -228,10 +230,10 @@ These are the steps by hand. `/bobbin:go` can drive them for you (§8.2).
    - **Work.** The worker implements the story, adds tagged tests, and runs the `story` steps. `verify-gate` runs them again when the worker tries to finish.
    - **Integrate.** Finished stories wait in the merge queue. The conductor integrates one story at a time (§10).
    - Only the conductor commits, merges and edits `tasks.md`.
-4. **Full run.** After every `full_every_merges` merges and when all stories are merged, the conductor runs the `full` steps on the epic branch (§9).
+4. **Full run.** After every merge the conductor runs the `full` steps (integration, UI and end-to-end tests) on the epic branch (§9). While they run the epic is busy: nothing merges and no new worker starts, so heavy suites do not compete with new work. Workers already running continue, and their finished stories wait in the queue.
 5. **Review.** When all stories are done and the epic is green, the conductor tells you. You review the diff, open a PR from `bobbin/<change>` to your main branch, and merge.
 6. **Report.** `/bobbin:report <change>` shows the numbers; `--save` stores them with the change.
-7. **Archive.** `/openspec-archive-change <change>`. `archive-gate` allows it once the epic branch is merged and every story is ticked.
+7. **Archive.** `/openspec-archive-change <change>`. `archive-gate` allows it once the epic branch is merged (or never existed), every story is ticked and no story worktree is left.
 
 ### 8.1 How many workers
 
@@ -264,14 +266,15 @@ It calls the existing skills and commands and copies none of their logic, so eve
 |---|---|---|---|
 | 1. Story | Story worktree | Tests tagged with the story ID | Worker, and `verify-gate` when the worker finishes |
 | 2. Component | Story worktree, rebased on the epic tip | All `component` steps of the changed components and the components that depend on them | Conductor, during integration |
-| 3. Full | Epic worktree | `full` steps | Conductor, periodically, at the end, and when a run resumes |
+| 3. Full | Epic worktree | `full` steps: integration, UI and end-to-end tests across components | Conductor, after every merge and when a run resumes; the epic is busy meanwhile (no merges, no new workers) |
 
-**Zero-test guard.** Many runners exit 0 when a filter matches nothing. So the gate and the conductor also check that the story's diff adds or changes a file matching the component's `tests` globs that contains the story ID. If not, the story fails with "no tagged tests". The `{id_safe}` form (`add_upload_parser`) counts too, for runners such as pytest. Fix stories (§11) are exempt and run their `component` steps instead. The gate recognizes a fix story by its ID ending in `.fix-<n>`, so `fix-<n>` is reserved and should not be used as a story key in `tasks.md`.
+**Zero-test guard.** Many runners exit 0 when a filter matches nothing. So the gate and the conductor also check that the story's diff adds or changes a file matching the component's `tests` globs that contains the story ID. Components with `tests: none` are skipped by this check; when a story touches only such components, its story steps alone decide. If not, the story fails with "no tagged tests". The `{id_safe}` form (`add_upload_parser`) counts too, for runners such as pytest. Fix stories (§11) are exempt and run their `component` steps instead. The gate recognizes a fix story by its ID ending in `.fix-<n>`, so `fix-<n>` is reserved and should not be used as a story key in `tasks.md`.
 
 **What the gate checks** (`plugin/lib/gate.js`, called by `hooks/verify-gate.js`):
 - It reads `bobbin.yaml` from the main checkout, not the worktree, so a worker cannot loosen its own checks by editing its copy.
 - The story's changed files are the worktree's uncommitted changes against `HEAD` plus untracked files git does not ignore. Workers never commit, so nothing else is needed.
-- A story whose components have no steps for its tier and no `tests` globs, such as a docs-only story, passes without checks. A `done` with no changed files is blocked, and the worker is told to report `RESULT: blocked` if there is nothing to change.
+- It runs only the components that own a changed file. A component that merely depends on one is left to tier 2 and the full run.
+- A story whose components all have `tests: none` and no steps for its tier, such as a docs-only story, passes without checks. A `done` with no changed files is blocked, and the worker is told to report `RESULT: blocked` if there is nothing to change.
 - Steps are run by `plugin/lib/steps.js`, which the conductor reuses for tiers 2 and 3. It runs argument arrays without a shell, and a timeout kills the whole process tree. On Windows a `.cmd` or `.bat` program runs through `cmd.exe /d /s /c` with quoted arguments, because Node refuses to start it otherwise. Arguments with `%` or `!` are refused there, because cmd expands them even inside quotes.
 - Any unexpected error blocks the worker with the error, so a bug never lets an unverified `done` through.
 
@@ -279,16 +282,17 @@ It calls the existing skills and commands and copies none of their logic, so eve
 
 **Flaky steps.** A failed tier 2 or tier 3 step is rerun once before it counts. The conductor tells you when a rerun passed.
 
-**Failed-verification budget.** The gate counts its failed checks per worker in `.bobbin/gate/<agent_id>.json`, independent of Claude Code's stop-retry flag. When the count reaches `max_failed_verifications`, it tells the worker to finish with `RESULT: failed` and then lets it go. The file stays, marked `exhausted`, and the conductor counts that as a failed attempt. A passing check deletes the file.
+**Failed-verification budget.** The gate counts its failed checks per worker in `.bobbin/gate/<agent_id>.json`, independent of Claude Code's stop-retry flag. When the count reaches `max_failed_verifications`, it tells the worker to finish with `RESULT: failed` and then lets it go. The file stays, marked `exhausted`, and the conductor counts that as a failed attempt. The gate's verdict is final: if the worker ignores the instruction and still reports `RESULT: done`, the gate lets it stop (blocking forever would only burn tokens), but the conductor reads the file and counts the attempt as failed anyway. Every block counts, including a missing `STORY:` line, an invalid config or a missing worktree. A passing check deletes the file.
 
 ## 10. Merge queue
 
 Workers never merge. The conductor integrates one finished story at a time:
 1. Commit the worker's changes in the story worktree and rebase on the current epic tip. A conflict fails the attempt; it retries from the new tip.
-2. Check the diff against the story's allowed paths, and for a tagged test. A path violation stops and asks you.
+2. Check the diff against the story's allowed paths, and for a tagged test in the components that have `tests` globs (`tests: none` components need none). A path violation stops and asks you.
 3. Run tier 2. A failure counts as a failed attempt of that story.
 4. Tick the story's checkboxes in `tasks.md` and fold the edit into the story's commit, with a `Story: <id>` trailer. Because this happens one story at a time, there are no conflicts, the tick reaches the epic branch together with the code, and a discarded story leaves nothing ticked.
 5. Fast-forward the epic branch and remove the story worktree.
+6. Run tier 3 (`full`) on the epic branch. Until it passes, nothing else merges and no new worker starts. If it fails after its rerun, the epic locks (§11).
 
 Because every story passes tier 2 on top of the current tip before it merges, the epic branch is green by construction. One integration at a time is the mutex. Your main checkout stays on whatever branch you were using.
 
@@ -397,10 +401,11 @@ Learned: on the retry stop `stop_hook_active` is `true`, so the gate needs its o
 - Linking worker transcripts to stories reliably, and the transcript retention default.
 - Merge conflicts on shared files (lock files, solution files) that path overlap does not catch; the current answer is to retry from the new tip.
 - The conductor's context size on a large change.
-- Start values for `max_workers`, `full_every_merges`, retries and the failed-verification budget are placeholders until real runs.
+- Start values for `max_workers`, retries and the failed-verification budget are placeholders until real runs.
 
 **Parked ideas** (not designed yet):
 - [Ingesting work from external trackers](ideas/external-trackers.md), such as Confluence PRDs and Jira epics and stories. It would become a source for `/bobbin:go` (§8.2).
+- [User-defined agents](ideas/user-agents.md), such as a docs writer with its own checks for `tests: none` components, started instead of `bobbin-worker` (§5.1, §7).
 
 ## 19. References
 

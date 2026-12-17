@@ -184,15 +184,16 @@ async function decide(input, overrides = {}) {
     return fail(`${tier} step "${f.name}" ${what} for ${id}. Output tail:\n${f.tail}\nFix the problem and finish again with the same result block.`);
   }
 
-  if (!isFix) {
+  // Zero-test guard. Owning components with `tests: none` contribute no globs; when none of
+  // them has globs there is nothing to tag, and the story steps alone decide.
+  if (!isFix && testGlobs.length) {
     const safe = steps.idSafe(id);
     const tagged = files.some((f) => testGlobs.some((g) => matchGlob(g, f)) && (() => {
       const text = deps.readFile(worktree, f);
       return text.includes(id) || text.includes(safe);
     })());
     if (!tagged) {
-      const where = testGlobs.length ? `files matching ${testGlobs.join(', ')}` : 'test files (no component of this story has `tests` globs in bobbin.yaml)';
-      return fail(`no tagged tests for ${id}: none of the changed ${where} contains "${id}" or "${safe}". Tag the tests you add or change as the test-tagging instruction says.`);
+      return fail(`no tagged tests for ${id}: none of the changed files matching ${testGlobs.join(', ')} contains "${id}" or "${safe}". Tag the tests you add or change as the test-tagging instruction says.`);
     }
   }
 

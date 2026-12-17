@@ -34,7 +34,7 @@ const run = (prompt, cwd) => spawnSync(process.execPath, [SCRIPT], {
   encoding: 'utf8',
 });
 
-test('@hooks.archive-gate blocked, finished and unmanaged changes', (t) => {
+test('@hooks.archive-gate blocked, finished and story-less changes', (t) => {
   const repo = setup();
   t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
   let r = run('/openspec-archive-change blocked', repo);
@@ -43,8 +43,10 @@ test('@hooks.archive-gate blocked, finished and unmanaged changes', (t) => {
   r = run('/openspec-archive-change finished', repo);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stderr, '');
+  // gate-and-tier-rules: every change is Bobbin's, so a change without stories is blocked
   r = run('/openspec-archive-change plain', repo);
-  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /does not have valid Bobbin stories/);
 });
 
 test('@hooks.archive-gate an archive prompt outside a git repository blocks with the error', (t) => {

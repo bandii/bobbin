@@ -16,7 +16,7 @@ const modelsLib = require('./models.js');
 const DEFAULTS = Object.freeze({
   retries: { worker: 2, escalator: 1, max_failed_verifications: 3 },
   models: { worker: 'sonnet', escalator: 'opus', fixer: 'opus' },
-  parallel: { max_workers: 3, full_every_merges: 5 },
+  parallel: { max_workers: 3 },
 });
 const DEFAULT_TIMEOUT_MINUTES = 10;
 // Smallest allowed value per limit; everything else must be an integer >= 1.
@@ -208,14 +208,21 @@ function validateConfig(data, opts = {}) {
       for (const key of Object.keys(c)) {
         if (!COMPONENT_KEYS.includes(key)) warn('unknown-key', `Component "${name}": unknown key "${key}" (typo?); it is ignored`, where);
       }
-      const out = { paths: [], tests: [], depends_on: [] };
+      const out = { paths: [], tests: [], noTests: false, depends_on: [] };
       if (!isStringList(c.paths) || c.paths.length === 0) {
         error('component-paths', `Component "${name}" needs "paths": a list of globs`, `${where}.paths`);
       } else out.paths = c.paths;
-      for (const key of ['tests', 'depends_on']) {
-        if (c[key] === undefined || c[key] === null) continue;
-        if (!isStringList(c[key])) error(`bad-${key.replace('_', '-')}`, `Component "${name}": ${key} must be a list of names or globs`, `${where}.${key}`);
-        else out[key] = c[key];
+      // tests: a non-empty glob list, or "none" for a component without tests of its own
+      if (c.tests === 'none') {
+        out.noTests = true;
+      } else if (c.tests === undefined || c.tests === null || (Array.isArray(c.tests) && c.tests.length === 0)) {
+        error('missing-tests', `Component "${name}" needs "tests": a list of test globs, or "none" if it has no tests (docs, config)`, `${where}.tests`);
+      } else if (!isStringList(c.tests)) {
+        error('bad-tests', `Component "${name}": tests must be a list of globs, or "none"`, `${where}.tests`);
+      } else out.tests = c.tests;
+      if (c.depends_on !== undefined && c.depends_on !== null) {
+        if (!isStringList(c.depends_on)) error('bad-depends-on', `Component "${name}": depends_on must be a list of names or globs`, `${where}.depends_on`);
+        else out.depends_on = c.depends_on;
       }
       for (const p of [...out.paths, ...out.tests]) {
         const problem = pathProblem(p);

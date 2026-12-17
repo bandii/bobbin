@@ -12,7 +12,7 @@ This page explains the main ideas and walks through one change. For the full des
 4. **Three test tiers.**
    - Tier 1: the story's own tagged tests, while the worker works.
    - Tier 2: the affected components, before merge.
-   - Tier 3: the full suite, on the epic branch.
+   - Tier 3: the full suite (integration, UI, end-to-end), on the epic branch after every merge. Nothing else merges and no new worker starts while it runs.
 5. **Merges happen one at a time, and only when green.** That keeps the epic branch green. If it still turns red, merges stop until a fix story repairs it.
 6. **Strict rules, enforced by hooks.**
    - A worker can't finish until its tests pass.
@@ -97,17 +97,18 @@ components:
       - { name: test, cmd: ["npm", "test", "--prefix", "web"], windows: ["npm.cmd", "test", "--prefix", "web"] }
   repo:
     paths: ["*", "docs/**"]
+    tests: none                # docs and config: no tests of their own
     models: { worker: haiku }  # simple component: docs and config
 
-full:           # tier 3: everything, on the epic branch
+full:           # tier 3: everything, on the epic branch after every merge
   - { name: all, cmd: ["dotnet", "test"], timeout_minutes: 30 }
 
 retries:  { worker: 2, escalator: 1, max_failed_verifications: 3 }
 models:   { worker: sonnet, escalator: opus, fixer: opus }
-parallel: { max_workers: 3, full_every_merges: 5 }
+parallel: { max_workers: 3 }
 ```
 
-Commands are argument arrays, not shell strings. `{id}` is replaced with the story ID.
+Commands are argument arrays, not shell strings. `{id}` is replaced with the story ID. Every component needs `tests`: the globs of its test files, or `tests: none` for parts without tests, such as docs.
 
 **Models.** The top-level `models` apply to the whole repo: stories start on `worker`, move to `escalator` after failed attempts, and `fixer` repairs a red epic branch. A component can override any of them, so a complex part of a monorepo starts on a stronger model and a simple part on a cheaper one. A story that spans several components uses the strongest model among them. Setup does not guess these overrides; add them where you know a component is hard or easy, and use `/bobbin:report` to see whether they pay off.
 
