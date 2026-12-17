@@ -1,0 +1,36 @@
+# Bobbin's own configuration. Owned by the human; agents propose changes in chat.
+notes: |
+  Plain Node.js, no npm dependencies anywhere: no package.json, no node_modules.
+  Hook scripts and plugin/lib must run with only Node's standard library (bundle anything else
+  under plugin/lib/vendor/). No .sh or .ps1 files inside plugin/. Tests use node:test.
+
+test_tagging: |
+  Every test a story adds or changes carries the story ID in its name as "@<story-id>",
+  for example test('@config-and-stories.helpers * matches root files only', ...).
+  Story steps select tests with --test-name-pattern "@{id}".
+
+components:
+  plugin:
+    notes: "The shipped plugin, its packaging tests and the marketplace file."
+    paths: ["plugin/**", ".claude-plugin/**", "test/lib/**", "test/packaging/**", "test/fixtures/**"]
+    tests: ["test/lib/**", "test/packaging/**"]
+    story:
+      - { name: test, cmd: ["node", "--test", "--test-name-pattern", "@{id}", "test/lib/*.test.js", "test/packaging/*.test.js"] }
+    component:
+      - { name: test, cmd: ["node", "--test", "test/lib/*.test.js", "test/packaging/*.test.js"] }
+  install:
+    notes: "The installer. install.ps1 and install.sh are the only shell scripts in the repo."
+    paths: ["install/**", "test/install/**"]
+    tests: ["test/install/**"]
+    depends_on: [plugin]          # install.js reads plugin/tested-versions.json
+    story:
+      - { name: test, cmd: ["node", "--test", "--test-name-pattern", "@{id}", "test/install/*.test.js"] }
+    component:
+      - { name: test, cmd: ["node", "--test", "test/install/*.test.js"] }
+  openspec:
+    paths: ["openspec/**"]
+  repo:
+    paths: ["*", "docs/**"]
+
+full:
+  - { name: all, cmd: ["node", "--test"], timeout_minutes: 15 }

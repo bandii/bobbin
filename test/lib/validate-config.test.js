@@ -1,0 +1,263 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const { parseConfig } = require('../../plugin/lib/config.js');
+const { validateConfig, checkConfig } = require('../../plugin/lib/validate-config.js');
+
+const FIXTURE = path.join(__dirname, '..', 'fixtures', 'config', 'bobbin.yaml');
+const example = () => parseConfig(fs.readFileSync(FIXTURE, 'utf8')).data;
+const TRACKED = [
+  'README.md', '.gitignore', '.github/workflows/ci.yml', 'docs/agents.md',
+  'src/Core/Order.cs', 'test/Core/OrderTests.cs', 'src/Api/Program.cs', 'test/Api/ApiTests.cs',
+  'web/src/orders/page.ts', 'web/src/orders/page.test.ts',
+];
+const opts = (extra = {}) => ({ trackedFiles: TRACKED, fileExists: () => true, ...extra });
+const codes = (list) => list.map((p) => p.code);
+const minimal = (extra = {}) => ({ components: { app: { paths: ['**'] } }, ...extra });
+
+// --- 2.1 the example and defaults -----------------------------------------------------------
+
+test('the design.md example validates with no errors', () => {
+  const r = validateConfig(example(), opts());
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.ok, true);
+  // core starts on opus and escalates to opus: allowed, but warned about
+  assert.deepEqual(codes(r.warnings), ['weak-escalator']);
+  assert.match(r.warnings[0].message, /Component "core"/);
+});
+
+test('defaults apply when retries, models and parallel are absent', () => {
+  const r = validateConfig(minimal(), opts({ trackedFiles: null }));
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.config.parallel, { max_workers: 3, full_every_merges: 5 });
+  assert.deepEqual(r.config.retries, { worker: 2, escalator: 1, max_failed_verifications: 3 });
+  assert.deepEqual(r.config.models, { worker: 'sonnet', escalator: 'opus', fixer: 'opus' });
+});
+
+test('a partial limits map keeps the other defaults', () => {
+  const r = validateConfig(minimal({ parallel: { max_workers: 1 } }), opts({ trackedFiles: null }));
+  assert.deepEqual(r.config.parallel, { max_workers: 1, full_every_merges: 5 });
+});
+
+test('a non-map config is rejected', () => {
+  assert.deepEqual(codes(validateConfig(['a'], opts()).errors), ['not-a-map']);
+});
+
+// --- 2.2 components ---------------------------------------------------------------------------
+
+test('unowned tracked file fails and is named', () => {
+  const r = validateConfig(example(), opts({ trackedFiles: [...TRACKED, 'tools/gen/main.go'] }));
+  assert.deepEqual(codes(r.errors), ['unowned-file']);
+  assert.match(r.errors[0].message, /tools\/gen\/main\.go/);
+});
+
+test('unowned list is capped at 20 with a count', () => {
+  const extra = Array.from({ length: 25 }, (_, i) => `tools/f${i}.txt`);
+  const r = validateConfig(example(), opts({ trackedFiles: [...TRACKED, ...extra] }));
+  assert.match(r.errors[0].message, /^25 tracked file/);
+  assert.match(r.errors[0].message, /and 5 more/);
+  assert.doesNotMatch(r.errors[0].message, /f20\.txt/);
+});
+
+test('trackedFiles null skips the ownership check', () => {
+  const r = validateConfig(example(), opts({ trackedFiles: null }));
+  assert.equal(r.ok, true);
+});
+
+test('unknown dependency names the component and the name', () => {
+  const data = example();
+  data.components.api.depends_on = ['core', 'domain'];
+  const r = validateConfig(data, opts());
+  assert.deepEqual(codes(r.errors), ['unknown-dependency']);
+  assert.match(r.errors[0].message, /"api".*"domain"/);
+});
+
+test('dependency cycle lists the components', () => {
+  const data = example();
+  data.components.core.depends_on = ['api'];
+  const r = validateConfig(data, opts());
+  assert.deepEqual(codes(r.errors), ['dependency-cycle']);
+  assert.match(r.errors[0].message, /core -> api -> core/);
+});
+
+test('paths are required, relative and use /', () => {
+  const r = validateConfig({
+    components: {
+      a: { tests: ['x/**'] },
+      b: { paths: ['src\\B\\**'] },
+      c: { paths: ['/abs/**', 'C:/x/**', '../up/**', 'src/{a,b}/**'] },
+    },
+  }, opts({ trackedFiles: null }));
+  assert.deepEqual(codes(r.errors), ['component-paths', 'bad-path', 'bad-path', 'bad-path', 'bad-path', 'bad-path']);
+  assert.match(r.errors[1].message, /uses "\\"/);
+  assert.match(r.errors[5].message, /unsupported pattern/);
+});
+
+test('missing components fails', () => {
+  assert.deepEqual(codes(validateConfig({}, opts()).errors), ['no-components']);
+});
+
+test('unknown keys are warnings, not errors', () => {
+  const r = validateConfig({ ...minimal(), paralel: { max_workers: 1 } }, opts({ trackedFiles: null }));
+  assert.equal(r.ok, true);
+  assert.deepEqual(codes(r.warnings), ['unknown-key']);
+  assert.match(r.warnings[0].message, /paralel/);
+});
+
+// --- 2.3 steps ------------------------------------------------------------------------------
+
+test('a shell string cmd is rejected', () => {
+  const data = minimal({ full: [{ name: 'all', cmd: 'npm test' }] });
+  const r = validateConfig(data, opts({ trackedFiles: null }));
+  assert.deepEqual(codes(r.errors), ['shell-string']);
+  assert.match(r.errors[0].message, /must be an argument array/);
+});
+
+test('windows and macos overrides follow the same rule', () => {
+  const data = minimal({ full: [{ name: 'all', cmd: ['npm', 'test'], windows: 'npm.cmd test', macos: [] }] });
+  assert.deepEqual(codes(validateConfig(data, opts({ trackedFiles: null })).errors), ['shell-string', 'bad-cmd']);
+});
+
+test('unknown placeholder is named; {id} and {id_safe} are accepted', () => {
+  const data = minimal();
+  data.components.app.story = [
+    { name: 'ok', cmd: ['pytest', '-k', '{id_safe}', '--tag', '@{id}'] },
+    { name: 'bad', cmd: ['run', '{story}'] },
+  ];
+  const r = validateConfig(data, opts({ trackedFiles: null }));
+  assert.deepEqual(codes(r.errors), ['unknown-placeholder']);
+  assert.match(r.errors[0].message, /\{story\}/);
+});
+
+test('{id} outside story steps is a warning', () => {
+  const data = minimal({ full: [{ name: 'all', cmd: ['t', '{id}'] }] });
+  const r = validateConfig(data, opts({ trackedFiles: null }));
+  assert.equal(r.ok, true);
+  assert.deepEqual(codes(r.warnings), ['id-outside-story']);
+});
+
+test('timeout defaults to 10 and must be positive; name is required', () => {
+  const data = minimal({ full: [{ name: 'a', cmd: ['x'] }, { name: 'b', cmd: ['x'], timeout_minutes: 30 }] });
+  const r = validateConfig(data, opts({ trackedFiles: null }));
+  assert.deepEqual(r.config.full.map((s) => s.timeout_minutes), [10, 30]);
+  const bad = minimal({ full: [{ cmd: ['x'], timeout_minutes: 0 }] });
+  assert.deepEqual(codes(validateConfig(bad, opts({ trackedFiles: null })).errors), ['step-name', 'bad-timeout']);
+});
+
+// --- 2.4 limits and models -------------------------------------------------------------------
+
+test('max_workers zero or negative fails', () => {
+  for (const v of [0, -1, 1.5, '3']) {
+    const r = validateConfig(minimal({ parallel: { max_workers: v } }), opts({ trackedFiles: null }));
+    assert.deepEqual(codes(r.errors), ['bad-limit'], String(v));
+  }
+});
+
+test('retries.escalator may be zero; retries.worker may not', () => {
+  assert.equal(validateConfig(minimal({ retries: { escalator: 0 } }), opts({ trackedFiles: null })).ok, true);
+  assert.deepEqual(codes(validateConfig(minimal({ retries: { worker: 0 } }), opts({ trackedFiles: null })).errors), ['bad-limit']);
+});
+
+test('unknown alias names the component and the value', () => {
+  const data = example();
+  data.components.web.models = { worker: 'gpt-4' };
+  const r = validateConfig(data, opts());
+  assert.deepEqual(codes(r.errors), ['unknown-model']);
+  assert.match(r.errors[0].message, /components\.web\.models\.worker: "gpt-4"/);
+});
+
+test('unknown model role is an error', () => {
+  const r = validateConfig(minimal({ models: { reviewer: 'opus' } }), opts({ trackedFiles: null }));
+  assert.deepEqual(codes(r.errors), ['unknown-model-role']);
+});
+
+test('complex component starts on opus, others on sonnet', () => {
+  const r = validateConfig(example(), opts());
+  assert.equal(r.config.components.core.models.worker, 'opus');
+  assert.equal(r.config.components.api.models.worker, 'sonnet');
+  assert.equal(r.config.components.web.models.worker, 'sonnet');
+});
+
+test('partial override keeps the top-level escalator', () => {
+  const data = minimal();
+  data.components.docs = { paths: ['docs/**'], models: { worker: 'haiku' } };
+  const r = validateConfig(data, opts({ trackedFiles: null }));
+  assert.deepEqual(r.config.components.docs.models, { worker: 'haiku', escalator: 'opus', fixer: 'opus' });
+  assert.deepEqual(r.warnings, []);
+});
+
+test('escalator not stronger than worker warns', () => {
+  const r = validateConfig(minimal({ models: { worker: 'opus', escalator: 'sonnet' } }), opts({ trackedFiles: null }));
+  assert.equal(r.ok, true);
+  assert.deepEqual(codes(r.warnings), ['weak-escalator']);
+  assert.match(r.warnings[0].message, /only retries with the same or a weaker model/);
+});
+
+// --- 2.5 notes and checkConfig ---------------------------------------------------------------
+
+test('notes pointer to a missing file fails and names the file', () => {
+  const r = validateConfig(example(), opts({ fileExists: (f) => f !== 'docs/agents.md' }));
+  assert.deepEqual(codes(r.errors), ['missing-notes-file']);
+  assert.match(r.errors[0].message, /docs\/agents\.md/);
+});
+
+test('inline notes text is kept unchanged; other shapes fail', () => {
+  const text = 'Line one.\n  Line two: keep "quotes".\n';
+  const r = validateConfig(minimal({ notes: text }), opts({ trackedFiles: null }));
+  assert.equal(r.config.notes, text);
+  const bad = minimal({ test_tagging: { path: 'x.md' } });
+  assert.deepEqual(codes(validateConfig(bad, opts({ trackedFiles: null })).errors), ['bad-notes']);
+});
+
+function git(cwd, ...args) {
+  const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+}
+
+function tempRepo(files) {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-config-'));
+  git(repo, 'init', '-q');
+  for (const [rel, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(repo, rel)), { recursive: true });
+    fs.writeFileSync(path.join(repo, rel), text);
+  }
+  git(repo, 'add', '-A');
+  return repo;
+}
+
+test('checkConfig: missing bobbin.yaml says to run /bobbin:setup', (t) => {
+  const repo = tempRepo({ 'a.txt': 'x' });
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const r = checkConfig(repo);
+  assert.deepEqual(codes(r.errors), ['config-missing']);
+  assert.match(r.errors[0].message, /run \/bobbin:setup/);
+});
+
+test('checkConfig: YAML syntax error reports its line', (t) => {
+  const repo = tempRepo({ 'bobbin.yaml': 'components:\n  app:\n    paths: [a, b\n' });
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const r = checkConfig(repo);
+  assert.deepEqual(codes(r.errors), ['config-invalid']);
+  assert.match(r.errors[0].message, /^bobbin\.yaml line \d+: /);
+});
+
+test('checkConfig: owned tracked files pass, a tracked file outside every component fails', (t) => {
+  const yaml = 'notes: { file: docs/notes.md }\ncomponents:\n  app:\n    paths: ["src/**"]\n  repo:\n    paths: ["*", "docs/**"]\n';
+  const repo = tempRepo({ 'bobbin.yaml': yaml, 'src/a.js': '', 'docs/notes.md': '', 'README.md': '' });
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  // an untracked file outside every component does not count
+  fs.mkdirSync(path.join(repo, 'tmp'));
+  fs.writeFileSync(path.join(repo, 'tmp', 'scratch.txt'), '');
+  assert.deepEqual(checkConfig(repo).errors, []);
+
+  fs.mkdirSync(path.join(repo, 'tools'));
+  fs.writeFileSync(path.join(repo, 'tools', 'gen.js'), '');
+  git(repo, 'add', 'tools/gen.js');
+  const r = checkConfig(repo);
+  assert.deepEqual(codes(r.errors), ['unowned-file']);
+  assert.match(r.errors[0].message, /tools\/gen\.js/);
+});
