@@ -1,0 +1,211 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const gate = require('../../plugin/lib/gate.js');
+const { validateConfig } = require('../../plugin/lib/validate-config.js');
+
+const { parseResult, decide } = gate;
+const WORKER = 'bobbin:bobbin-worker';
+const MAIN = '/main';
+
+function configOf(data) {
+  const r = validateConfig(data, { trackedFiles: null });
+  assert.deepEqual(r.errors, []);
+  return r.config;
+}
+
+const BASE = {
+  components: {
+    core: {
+      paths: ['src/**', 'test/**'],
+      tests: ['test/**'],
+      story: [{ name: 'test', cmd: ['run', '{id}'] }],
+      component: [{ name: 'all', cmd: ['run-all'] }],
+    },
+    docs: { paths: ['docs/**', '*'] },
+  },
+  retries: { max_failed_verifications: 3 },
+};
+
+// A stubbed world: files changed in the worktree, their contents, step outcomes, counters.
+function world(opts = {}) {
+  const counters = new Map();
+  const calls = { steps: [], loadConfig: [] };
+  const files = opts.files || { 'src/a.js': 'code', 'test/a.test.js': "test('@demo.parser works')" };
+  const deps = {
+    mainCheckout: () => MAIN,
+    readCounter: (main, id) => ({ failures: 0, exhausted: false, ...(counters.get(id) || {}) }),
+    writeCounter: (main, id, c) => counters.set(id, c),
+    clearCounter: (main, id) => counters.delete(id),
+    loadConfig: (main) => {
+      calls.loadConfig.push(main);
+      return opts.configError ? { ok: false, message: opts.configError } : { ok: true, config: configOf(opts.config || BASE) };
+    },
+    exists: (p) => opts.worktreeMissing !== true && p.replace(/\\/g, '/').startsWith(`${MAIN}/.bobbin/worktrees/`),
+    changedFiles: () => Object.keys(files),
+    readFile: (wt, f) => files[f] || '',
+    runSteps: async (list, o) => {
+      calls.steps.push({ names: list.map((s) => s.name), id: o.id, cwd: o.cwd });
+      const fail = opts.failStep && list.find((s) => s.name === opts.failStep);
+      if (fail) return { ok: false, failed: { name: fail.name, code: 1, timedOut: false, tail: 'AssertionError: boom' }, results: [] };
+      if (opts.timeout) return { ok: false, failed: { name: list[0].name, code: null, timedOut: true, tail: '(timed out after 10 minute(s))' }, results: [] };
+      return { ok: true, failed: null, results: [] };
+    },
+  };
+  return { deps, counters, calls };
+}
+
+const stop = (message, extra = {}) => ({
+  hook_event_name: 'SubagentStop', cwd: 'C:\\main', agent_id: 'agent-1', agent_type: WORKER,
+  last_assistant_message: message, ...extra,
+});
+const done = (id = 'demo.parser') => stop(`Implemented.\nSTORY: ${id}\nRESULT: done\nREASON: tests pass`);
+
+// --- 3.1 result block and counter -----------------------------------------------------------
+
+test('@hooks.verify-gate parseResult reads the last STORY/RESULT/REASON lines, case-insensitive', () => {
+  assert.deepEqual(parseResult('STORY: a.b\nRESULT: failed\nlater\nSTORY: a.c\nresult: Done.\nREASON: ok'), {
+    story: 'a.c', result: 'done', reason: 'ok',
+  });
+  assert.deepEqual(parseResult('**STORY:** `x.y`\n**RESULT:** blocked'), { story: 'x.y', result: 'blocked', reason: null });
+  assert.equal(parseResult('RESULT: done').story, null);
+  assert.equal(parseResult(undefined).result, null);
+});
+
+test('@hooks.verify-gate the counter file counts, marks exhausted and is removed by clearCounter', (t) => {
+  const main = fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-gate-'));
+  t.after(() => fs.rmSync(main, { recursive: true, force: true }));
+  assert.deepEqual(gate.readCounter(main, 'a/1'), { failures: 0, exhausted: false, story: null, last: null });
+  gate.writeCounter(main, 'a/1', { failures: 2, exhausted: true, story: 's', last: 'x' });
+  assert.equal(fs.readFileSync(path.join(main, '.bobbin', '.gitignore'), 'utf8'), '*\n');
+  assert.ok(fs.existsSync(path.join(main, '.bobbin', 'gate', 'a_1.json')));
+  assert.deepEqual(gate.readCounter(main, 'a/1'), { failures: 2, exhausted: true, story: 's', last: 'x' });
+  gate.clearCounter(main, 'a/1');
+  assert.equal(fs.existsSync(gate.counterFile(main, 'a/1')), false);
+});
+
+// --- 3.2 the decision -------------------------------------------------------------------------
+
+test('@hooks.verify-gate main session and other agents are allowed without effect', async () => {
+  const w = world();
+  assert.deepEqual(await decide(stop('bye', { agent_type: undefined, agent_id: undefined }), w.deps), { allow: true });
+  assert.deepEqual(await decide(stop('bye', { agent_type: 'other:agent' }), w.deps), { allow: true });
+  assert.equal(w.calls.steps.length, 0);
+});
+
+test('@hooks.verify-gate a missing STORY line blocks with the format and counts', async () => {
+  const w = world();
+  const r = await decide(stop('RESULT: done'), w.deps);
+  assert.equal(r.block, true);
+  assert.match(r.reason, /no STORY: line/);
+  assert.match(r.reason, /STORY: <story-id>/);
+  assert.equal(w.counters.get('agent-1').failures, 1);
+});
+
+test('@hooks.verify-gate blocked and failed results finish without running tests', async () => {
+  const w = world();
+  assert.deepEqual(await decide(stop('STORY: demo.parser\nRESULT: blocked\nREASON: need a decision'), w.deps), { allow: true });
+  assert.deepEqual(await decide(stop('STORY: demo.parser\nRESULT: failed\nREASON: cannot'), w.deps), { allow: true });
+  assert.equal(w.calls.steps.length, 0);
+});
+
+test('@hooks.verify-gate passing story steps in the worktree allow the finish', async () => {
+  const w = world();
+  assert.deepEqual(await decide(done(), w.deps), { allow: true });
+  assert.deepEqual(w.calls.steps, [{ names: ['test'], id: 'demo.parser', cwd: path.join(MAIN, '.bobbin', 'worktrees', 'demo.parser') }]);
+});
+
+test('@hooks.verify-gate a failing story step blocks with its name and output tail', async () => {
+  const w = world({ failStep: 'test' });
+  const r = await decide(done(), w.deps);
+  assert.equal(r.block, true);
+  assert.match(r.reason, /story step "test" failed \(exit 1\) for demo\.parser/);
+  assert.match(r.reason, /AssertionError: boom/);
+});
+
+test('@hooks.verify-gate a timed-out step blocks with "timed out"', async () => {
+  const r = await decide(done(), world({ timeout: true }).deps);
+  assert.match(r.reason, /step "test" timed out/);
+});
+
+test('@hooks.verify-gate Worker edits bobbin.yaml: the config comes from the main checkout', async () => {
+  const w = world();
+  await decide(done(), w.deps);
+  assert.deepEqual(w.calls.loadConfig, [MAIN]);
+});
+
+test('@hooks.verify-gate an invalid config blocks with the message and counts', async () => {
+  const w = world({ configError: 'bobbin.yaml line 3: bad indentation' });
+  const r = await decide(done(), w.deps);
+  assert.match(r.reason, /line 3: bad indentation/);
+  assert.equal(w.counters.get('agent-1').failures, 1);
+});
+
+test('@hooks.verify-gate a missing worktree blocks', async () => {
+  const r = await decide(done(), world({ worktreeMissing: true }).deps);
+  assert.match(r.reason, /No worktree for story demo\.parser/);
+});
+
+test('@hooks.verify-gate Filter matched nothing: green steps without a tagged test block', async () => {
+  const w = world({ files: { 'src/a.js': 'code', 'test/a.test.js': "test('untagged')" } });
+  const r = await decide(done(), w.deps);
+  assert.match(r.reason, /no tagged tests for demo\.parser/);
+});
+
+test('@hooks.verify-gate pytest-style tag: the {id_safe} form satisfies the guard', async () => {
+  const w = world({ files: { 'test/test_upload.py': 'def test_add_upload_parser_limit(): pass' } });
+  assert.deepEqual(await decide(done('add-upload.parser'), w.deps), { allow: true });
+});
+
+test('@hooks.verify-gate Fix story: component steps run and no tagged test is needed', async () => {
+  const w = world({ files: { 'src/a.js': 'fixed' } });
+  assert.deepEqual(await decide(done('demo.fix-2'), w.deps), { allow: true });
+  assert.deepEqual(w.calls.steps[0].names, ['all']);
+});
+
+test('@hooks.verify-gate Docs-only story passes without checks', async () => {
+  const w = world({ files: { 'docs/guide.md': 'text', 'README.md': 'x' } });
+  assert.deepEqual(await decide(done(), w.deps), { allow: true });
+  assert.equal(w.calls.steps.length, 0);
+});
+
+test('@hooks.verify-gate Nothing changed blocks and suggests RESULT: blocked', async () => {
+  const r = await decide(done(), world({ files: {} }).deps);
+  assert.match(r.reason, /No changed files/);
+  assert.match(r.reason, /RESULT: blocked/);
+});
+
+test('@hooks.verify-gate Retry stop counts again regardless of stop_hook_active, then the budget gives the final instruction', async () => {
+  const w = world({ failStep: 'test' });
+  const first = await decide(done(), w.deps);
+  assert.match(first.reason, /failed check 1 of 3/);
+  const second = await decide({ ...done(), stop_hook_active: true }, w.deps);
+  assert.match(second.reason, /failed check 2 of 3/);
+  const third = await decide({ ...done(), stop_hook_active: true }, w.deps);
+  assert.match(third.reason, /finish with RESULT: failed/);
+  assert.match(third.reason, /step "test"/);
+  assert.equal(w.counters.get('agent-1').exhausted, true);
+  // Stop after the final instruction: allowed, and the counter stays marked as used up.
+  assert.deepEqual(await decide(stop('STORY: demo.parser\nRESULT: failed\nREASON: test'), w.deps), { allow: true });
+  assert.deepEqual(await decide(done(), w.deps), { allow: true });
+  assert.equal(w.counters.get('agent-1').exhausted, true);
+});
+
+test('@hooks.verify-gate Pass after failures removes the counter', async () => {
+  const w = world({ failStep: 'test' });
+  await decide(done(), w.deps);
+  assert.equal(w.counters.get('agent-1').failures, 1);
+  const green = world();
+  const deps = { ...green.deps, readCounter: w.deps.readCounter, writeCounter: w.deps.writeCounter, clearCounter: w.deps.clearCounter };
+  assert.deepEqual(await decide(done(), deps), { allow: true });
+  assert.equal(w.counters.has('agent-1'), false);
+});
+
+test('@hooks.verify-gate the budget comes from bobbin.yaml', async () => {
+  const w = world({ failStep: 'test', config: { ...BASE, retries: { max_failed_verifications: 1 } } });
+  const r = await decide(done(), w.deps);
+  assert.match(r.reason, /budget \(1\) is used up/);
+});

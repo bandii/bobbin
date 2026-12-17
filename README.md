@@ -26,7 +26,16 @@ The installer adds this clone as the Claude Code marketplace `bobbin` and instal
 
 Then run `/bobbin:setup` in your repository.
 
-**Status:** version 0.1.0 is the bootstrap. The plugin installs and loads, and its commands, skills, agent and hooks are placeholders that say which spec will implement them.
+**Status:** version 0.1.0 is the bootstrap. The plugin installs and loads. The three hooks (`verify-gate`, `worker-guard`, `archive-gate`) and the worker agent are implemented. The commands and skills are still placeholders that say which spec will implement them.
+
+## Guards, not a security boundary
+
+Bobbin's hooks run inside your Claude Code session and check what agents do. They catch mistakes. They do not contain a hostile agent:
+
+- **`worker-guard`** blocks a worker's git commands that write history or switch branches (`commit`, `push`, `merge`, `rebase`, `reset`, `stash`, `checkout <branch>`, ...). It reads the command text, including `cd x && ...`, `bash -c "..."` and `$(...)`. It cannot stop git run through another program, a script file or an alias.
+- **`archive-gate`** checks only archive prompts you type (`/openspec-archive-change <change>`, `/opsx:archive <change>`). If the model starts the archive skill on its own, or someone runs `openspec archive` directly, the gate does not see it.
+
+The real boundary is your own account on your own machine, and the conductor's check of each story's diff against its allowed paths before it merges.
 
 ## Develop
 

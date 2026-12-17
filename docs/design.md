@@ -204,9 +204,9 @@ A separate `/bobbin:plan` command was dropped: with the setup rule writing stori
 | `/bobbin:run <change>` | Command + skill | Conductor: works through the change (§8 to §11, §13) |
 | `/bobbin:report <change>` | Command | Progress and numbers from `tasks.md`, git and transcripts (§14) |
 | `bobbin-worker` | Subagent | Implements one story in its worktree. Also used, with another prompt and model, as escalator and fixer. Reports `done`, `blocked` or `failed` with a reason. |
-| `verify-gate` | Hook, `SubagentStop` | For `RESULT: done`, runs the `story` steps. Blocks the worker until they pass or its failed-verification budget is used. |
+| `verify-gate` | Hook, `SubagentStop` | For `RESULT: done`, runs the `story` steps. Blocks the worker until they pass or its failed-verification budget is used. Registered with a 3600-second hook time limit, because Claude Code's default would cut off a normal test run; each step still stops at its own `timeout_minutes`. |
 | `worker-guard` | Hook, `PreToolUse` on `Bash` | For worker subagents only: blocks git writes (`commit`, `merge`, `rebase`, `push`, `reset`, branch switches, `worktree`) |
-| `archive-gate` | Hook, `UserPromptSubmit` | Blocks `/openspec-archive-change <change>` (and `/opsx:archive`) while the run is unfinished or unmerged |
+| `archive-gate` | Hook, `UserPromptSubmit` | Blocks `/openspec-archive-change <change>` (and `/opsx:archive`) while the run is unfinished or unmerged. A change counts as run by Bobbin when its `tasks.md` has `Story:` or `Paths:` lines or `bobbin/<change>` exists. An archive prompt without a change name is checked against every active change. An epic branch merged by squash is not an ancestor of your branch, so the message says to delete it (`git branch -D bobbin/<change>`). The hook sees only typed prompts: an archive the model starts itself (the skill, or `openspec archive`) is not checked. |
 
 The conductor is the main session itself, following the run skill. It must be the main session so it can talk to you; a subagent cannot ask you anything.
 
@@ -266,13 +266,20 @@ It calls the existing skills and commands and copies none of their logic, so eve
 | 2. Component | Story worktree, rebased on the epic tip | All `component` steps of the changed components and the components that depend on them | Conductor, during integration |
 | 3. Full | Epic worktree | `full` steps | Conductor, periodically, at the end, and when a run resumes |
 
-**Zero-test guard.** Many runners exit 0 when a filter matches nothing. So the gate and the conductor also check that the story's diff adds or changes a file matching the component's `tests` globs that contains the story ID. If not, the story fails with "no tagged tests". Fix stories (§11) are exempt and run their `component` steps instead.
+**Zero-test guard.** Many runners exit 0 when a filter matches nothing. So the gate and the conductor also check that the story's diff adds or changes a file matching the component's `tests` globs that contains the story ID. If not, the story fails with "no tagged tests". The `{id_safe}` form (`add_upload_parser`) counts too, for runners such as pytest. Fix stories (§11) are exempt and run their `component` steps instead. The gate recognizes a fix story by its ID ending in `.fix-<n>`, so `fix-<n>` is reserved and should not be used as a story key in `tasks.md`.
+
+**What the gate checks** (`plugin/lib/gate.js`, called by `hooks/verify-gate.js`):
+- It reads `bobbin.yaml` from the main checkout, not the worktree, so a worker cannot loosen its own checks by editing its copy.
+- The story's changed files are the worktree's uncommitted changes against `HEAD` plus untracked files git does not ignore. Workers never commit, so nothing else is needed.
+- A story whose components have no steps for its tier and no `tests` globs, such as a docs-only story, passes without checks. A `done` with no changed files is blocked, and the worker is told to report `RESULT: blocked` if there is nothing to change.
+- Steps are run by `plugin/lib/steps.js`, which the conductor reuses for tiers 2 and 3. It runs argument arrays without a shell, and a timeout kills the whole process tree. On Windows a `.cmd` or `.bat` program runs through `cmd.exe /d /s /c` with quoted arguments, because Node refuses to start it otherwise. Arguments with `%` or `!` are refused there, because cmd expands them even inside quotes.
+- Any unexpected error blocks the worker with the error, so a bug never lets an unverified `done` through.
 
 **Changed components** come from `git diff` of the story against the epic tip, not from the plan.
 
 **Flaky steps.** A failed tier 2 or tier 3 step is rerun once before it counts. The conductor tells you when a rerun passed.
 
-**Failed-verification budget.** The gate counts its failed checks per worker in `.bobbin/gate/<agent_id>.json`, independent of Claude Code's stop-retry flag. When the count reaches `max_failed_verifications`, it tells the worker to finish with `RESULT: failed` and then lets it go. The conductor counts that as a failed attempt.
+**Failed-verification budget.** The gate counts its failed checks per worker in `.bobbin/gate/<agent_id>.json`, independent of Claude Code's stop-retry flag. When the count reaches `max_failed_verifications`, it tells the worker to finish with `RESULT: failed` and then lets it go. The file stays, marked `exhausted`, and the conductor counts that as a failed attempt. A passing check deletes the file.
 
 ## 10. Merge queue
 

@@ -1,5 +1,6 @@
 'use strict';
-// Each hook script starts on a fresh machine (no node_modules anywhere) and lets the call through.
+// Each hook script starts on a fresh machine (no node_modules anywhere) and lets a call through
+// that it has no reason to block. Blocking behavior is tested per hook in <hook>.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -11,9 +12,9 @@ const PLUGIN = path.join(__dirname, '..', '..', 'plugin');
 
 const SAMPLES = {
   'verify-gate.js': {
+    // the main session stopping: no agent_type
     session_id: 's1', hook_event_name: 'SubagentStop', cwd: 'C:\\repo', stop_hook_active: false,
-    agent_id: 'a1', agent_type: 'bobbin:bobbin-worker',
-    last_assistant_message: 'RESULT: done\nSTORY: demo.parser', some_future_field: 1,
+    last_assistant_message: 'All done.', some_future_field: 1,
   },
   'worker-guard.js': {
     session_id: 's1', hook_event_name: 'PreToolUse', cwd: '/c/repo', tool_name: 'Bash',
@@ -21,7 +22,7 @@ const SAMPLES = {
   },
   'archive-gate.js': {
     session_id: 's1', hook_event_name: 'UserPromptSubmit', cwd: '/home/dev/repo',
-    prompt: '/openspec-archive-change demo',
+    prompt: 'hello',
   },
 };
 
