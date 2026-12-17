@@ -80,8 +80,8 @@ Running setup again SHALL report what is already in place, ask only about what i
 - **THEN** it reports everything as in place and makes no changes
 
 ### Requirement: Closing summary
-Setup SHALL end with a summary of what it did and the next steps: write a change with `/openspec-propose`, run it with `/bobbin:run <change>`, and see the numbers with `/bobbin:report <change>`.
+Setup SHALL end with a summary of what it did and the next steps: start a change with `/bobbin:go <description or file>` and call it again for each next step, or do the steps one by one with `/openspec-propose`, `/bobbin:run <change>` and `/bobbin:report <change>`.
 
 #### Scenario: Summary shown
 - **WHEN** setup completes
-- **THEN** the summary lists the actions taken and the three next steps
+- **THEN** the summary lists the actions taken and the next steps

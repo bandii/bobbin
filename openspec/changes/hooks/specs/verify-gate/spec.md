@@ -1,0 +1,81 @@
+## MODIFIED Requirements
+
+### Requirement: Story-tier steps decide
+For `RESULT: done` the gate SHALL run the `story` steps of every component selected by the files the story changed, in the story worktree, with `{id}` substituted. If any step fails or times out, the gate SHALL block the worker and return the step name and the tail of its output as the reason.
+
+#### Scenario: Tests fail
+- **WHEN** a story step exits non-zero
+- **THEN** the worker is blocked and the reason contains the failing step and its output tail
+
+#### Scenario: Tests pass
+- **WHEN** all selected story steps pass
+- **THEN** the worker may finish
+
+#### Scenario: Step times out
+- **WHEN** a story step runs longer than its `timeout_minutes`
+- **THEN** the step and the processes it started are stopped, and the worker is blocked with the step name and "timed out"
+
+### Requirement: Zero-test guard
+The gate SHALL fail a story whose diff adds or changes no file matching its components' `tests` globs that contains the story ID or its `{id_safe}` form, even if the runner reports success. Fix stories SHALL be exempt from this guard and SHALL run their components' `component` steps instead of `story` steps.
+
+#### Scenario: Filter matched nothing
+- **WHEN** the story step exits with success but no changed test file contains the story ID
+- **THEN** the gate blocks with the reason "no tagged tests for <id>"
+
+#### Scenario: pytest-style tag
+- **WHEN** story `add-upload.parser` changes a test file that contains `add_upload_parser` and its steps pass
+- **THEN** the guard is satisfied
+
+#### Scenario: Fix story
+- **WHEN** the story ID has the form `<change>.fix-<n>` and the selected components' `component` steps pass
+- **THEN** the worker may finish without a tagged test
+
+### Requirement: Failed-verification budget
+The gate SHALL count failed checks per worker instance, keyed by `agent_id`, independent of the hook input's stop-retry flag, and SHALL keep the count in `.bobbin/gate/<agent_id>.json` in the main checkout. When the count reaches `retries.max_failed_verifications`, the gate SHALL block once more with the instruction to finish with `RESULT: failed` and the last failing step, and then allow that finish. A passing check SHALL remove the worker's count file.
+
+#### Scenario: Retry stop
+- **WHEN** a worker is blocked once and finishes again with the retry flag set and the tests still failing
+- **THEN** the gate counts a second failure and blocks again
+
+#### Scenario: Budget used
+- **WHEN** the failure count reaches the budget
+- **THEN** the worker is told to report `RESULT: failed`, and the conductor counts the attempt as failed
+
+#### Scenario: Stop after the final instruction
+- **WHEN** a worker that has been told to report `RESULT: failed` finishes again
+- **THEN** the gate allows the finish and the count file stays, marked as used up
+
+#### Scenario: Pass after failures
+- **WHEN** a worker fails once and then passes
+- **THEN** the finish is allowed and `.bobbin/gate/<agent_id>.json` no longer exists
+
+## ADDED Requirements
+
+### Requirement: Configuration and changed files
+The gate SHALL read `bobbin.yaml` from the main checkout, not from the story worktree, so a worker cannot change its own checks. It SHALL take the story's changed files from the worktree's uncommitted changes against its `HEAD`, including untracked files that git does not ignore.
+
+#### Scenario: Worker edits bobbin.yaml
+- **WHEN** a worker removes a story step from the worktree's `bobbin.yaml` and finishes with `RESULT: done`
+- **THEN** the gate runs the steps from the main checkout's `bobbin.yaml`
+
+#### Scenario: New test file
+- **WHEN** the worker adds a new, untracked test file containing the story ID
+- **THEN** the file counts as changed and satisfies the zero-test guard
+
+### Requirement: Stories without checks or changes
+A story whose selected components have no steps for its tier and no `tests` globs SHALL pass without checks. A story with no changed files SHALL be blocked with the instruction to report `RESULT: blocked` with a reason if there is nothing to change.
+
+#### Scenario: Docs-only story
+- **WHEN** a story changes only files of a component with no story steps and no `tests` globs
+- **THEN** the worker may finish
+
+#### Scenario: Nothing changed
+- **WHEN** a worker reports `RESULT: done` and its worktree has no changes
+- **THEN** the worker is blocked and the reason says no changed files were found
+
+### Requirement: Time limit
+The gate's hook registration SHALL allow it enough time to run story steps of the default length, and the gate SHALL stop each step at the step's own `timeout_minutes`.
+
+#### Scenario: Long story step
+- **WHEN** a story step needs eight minutes
+- **THEN** Claude Code does not cancel the gate before the step finishes

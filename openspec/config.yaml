@@ -2,7 +2,7 @@ schema: spec-driven
 
 context: |
   Bobbin is a Claude Code plugin that wraps OpenSpec and adds stricter rules, retries and fallback
-  to a stronger model: skills, commands (setup, run, report), one worker subagent and Node hook
+  to a stronger model: skills, commands (setup, go, run, report), one worker subagent and Node hook
   scripts. It runs one OpenSpec change per Claude Code session, one git worktree per story.
   The full design is in docs/design.md and the main specs in openspec/specs/; read them before writing artifacts.
   Constraints:

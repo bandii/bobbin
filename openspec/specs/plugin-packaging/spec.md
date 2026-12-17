@@ -18,7 +18,7 @@ The repository SHALL provide a plugin marketplace file so that Bobbin installs w
 - **THEN** the plugin's commands, skills, agent and hooks are available without installing
 
 ### Requirement: Part inventory
-The plugin SHALL contain the commands `/bobbin:setup`, `/bobbin:run` and `/bobbin:report`, the skills `bobbin-scan`, planning (used by the run) and conductor, the agent `bobbin-worker`, and hook registrations for `verify-gate`, `worker-guard` and `archive-gate`. It SHALL NOT contain its own CLI, background runner, daemon or server. The plugin SHALL live in its own folder of the repository (`plugin/`), separate from the installer (`install/`) and from the OpenSpec files used to develop Bobbin.
+The plugin SHALL contain the commands `/bobbin:setup`, `/bobbin:go`, `/bobbin:run` and `/bobbin:report`, the skills `bobbin-scan`, planning (used by the run) and conductor, the agent `bobbin-worker`, and hook registrations for `verify-gate`, `worker-guard` and `archive-gate`. It SHALL NOT contain its own CLI, runner, daemon or server. It SHALL live in `plugin/`, separate from the installer (`install/`) and from the OpenSpec files used to develop Bobbin.
 
 #### Scenario: Parts are discoverable
 - **WHEN** the plugin is loaded in a session

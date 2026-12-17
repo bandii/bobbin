@@ -111,6 +111,26 @@ Commands are argument arrays, not shell strings. `{id}` is replaced with the sto
 
 **Models.** The top-level `models` apply to the whole repo: stories start on `worker`, move to `escalator` after failed attempts, and `fixer` repairs a red epic branch. A component can override any of them, so a complex part of a monorepo starts on a stronger model and a simple part on a cheaper one. A story that spans several components uses the strongest model among them. Setup does not guess these overrides; add them where you know a component is hard or easy, and use `/bobbin:report` to see whether they pay off.
 
+## The short way: `/bobbin:go`
+
+Sections 3 to 6 below walk through each step by hand. Or start with one command and call it again for each next step:
+
+```text
+/bobbin:go add CSV export for orders     a description, or a file such as docs/prd/export.md
+/bobbin:go add-csv-export                continue the change
+/bobbin:go                               continue the only open change
+```
+
+Each call reads where the change stands from OpenSpec, `tasks.md` and git, does the next step, and stops when it needs you:
+
+1. It proposes the change and checks the stories.
+2. It shows the diff and stops. You review and commit. Then call it again, best in a fresh session.
+3. It runs the stories with `/bobbin:run`.
+4. When all stories are done, it stops. You review and merge the epic branch.
+5. It offers to save the report, archives the change, and asks you to commit.
+
+It keeps no state of its own, so you can stop anywhere and call it again later.
+
 ## 3. Write a change
 
 Use OpenSpec as usual:

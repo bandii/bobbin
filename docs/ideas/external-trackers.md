@@ -2,7 +2,7 @@
 
 **Status:** Parked idea, not designed or specified
 **Date:** 2026-12-16
-**Related:** [A guided start from source to run](guided-start.md), where importing from a tracker would be the first step.
+**Related:** `/bobbin:go` (the `guided-flow` spec, [design §8.2](../design.md)), where a tracker would be one more source next to text and files.
 **Question to come back to:** How should features and tasks from the outside world (for example PRD pages in Confluence and epics and stories in Jira) get into OpenSpec and Bobbin?
 
 ## Mapping

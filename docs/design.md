@@ -7,7 +7,7 @@
 
 ## 1. Idea
 
-Bobbin is a lightweight Claude Code plugin that wraps OpenSpec and adds stricter rules, retries and fallback to a stronger model. It is made of skills, one worker subagent, three commands and three hooks.
+Bobbin is a lightweight Claude Code plugin that wraps OpenSpec and adds stricter rules, retries and fallback to a stronger model. It is made of skills, one worker subagent, four commands and three hooks.
 
 - Easy to install: one install script per platform prepares the machine and installs the plugin.
 - Easy to set up: `/bobbin:setup` runs inside Claude and does the work, including writing `bobbin.yaml`.
@@ -200,6 +200,7 @@ A separate `/bobbin:plan` command was dropped: with the setup rule writing stori
 | `/bobbin:setup` | Command + skill | Install check and repo setup (§4) |
 | `bobbin-scan` | Skill | Writes and updates `bobbin.yaml` (§5.2) |
 | planning | Skill | Used by `/bobbin:run` when stories are missing or invalid: turns `tasks.md` groups into valid stories (§6) |
+| `/bobbin:go [change \| file \| text]` | Command | Guided flow: does the next step of a change, from proposal to archive (§8.2) |
 | `/bobbin:run <change>` | Command + skill | Conductor: works through the change (§8 to §11, §13) |
 | `/bobbin:report <change>` | Command | Progress and numbers from `tasks.md`, git and transcripts (§14) |
 | `bobbin-worker` | Subagent | Implements one story in its worktree. Also used, with another prompt and model, as escalator and fixer. Reports `done`, `blocked` or `failed` with a reason. |
@@ -216,6 +217,8 @@ There is no scope hook. Each story's allowed paths are in `tasks.md`, the worker
 **Worker working directory.** A subagent starts in the main session's directory, and `cd` does not persist between tool calls. The conductor creates the worktree itself (the built-in `isolation: worktree` branches from the default branch, not from the epic tip) and gives the worker the absolute path. The worker uses absolute paths and `cd <worktree> && ...` within a single Bash call. Because the hook's `cwd` is therefore not the worktree, `verify-gate` finds the story ID from the worker's final result block (`STORY: <id>`), and the worktree path follows from `.bobbin/worktrees/<story-id>`.
 
 ## 8. Workflow
+
+These are the steps by hand. `/bobbin:go` can drive them for you (§8.2).
 
 1. **Author.** `/openspec-propose` with Claude, as usual.
 2. **Commit** the change folder.
@@ -237,6 +240,21 @@ There is no scope hook. Each story's allowed paths are in `tasks.md`, the worker
 | `/bobbin:run <change>` (default) | As many workers as there are ready, non-overlapping stories, up to the cap |
 | `/bobbin:run <change> sequential` | One worker at a time |
 | `/bobbin:run <change> 2` | At most 2 workers |
+
+### 8.2 The guided flow: `/bobbin:go`
+
+The steps above can be done by hand, or with one command that you call again and again. `/bobbin:go` works out where a change stands from OpenSpec, `tasks.md` and git, does the next step, and stops where it needs you. It keeps no state, so it works the same in a fresh session or after a crash.
+
+| The change is | `/bobbin:go` does |
+|---|---|
+| new (the argument is text or a file) | calls OpenSpec's propose skill with that source |
+| proposed, stories missing or invalid | shows the problems and offers the planning step (§6) |
+| uncommitted | shows the diff, asks you to commit, and stops. Call it again in a fresh session: the run needs the room |
+| committed, stories not all done | starts or resumes `/bobbin:run <change>` |
+| all done, epic branch not merged | says the epic is ready for review, and stops. You merge |
+| merged | offers `/bobbin:report <change> --save`, runs the archive gate's check itself (the hook sees only typed prompts), archives with OpenSpec's archive skill, and asks you to commit |
+
+It calls the existing skills and commands and copies none of their logic, so every gate applies unchanged. The first version takes typed text and local files as sources; trackers such as Jira stay a [parked idea](ideas/external-trackers.md). The spec is `guided-flow`.
 
 `parallel.max_workers` in `bobbin.yaml` is the ceiling, default 3. Your hint can lower it for one run but not raise it. What limits the real number is the shape of the change: dependencies and path overlap. After a usage-limit warning the conductor drops to one worker and tells you.
 
@@ -375,8 +393,7 @@ Learned: on the retry stop `stop_hook_active` is `true`, so the gate needs its o
 - Start values for `max_workers`, `full_every_merges`, retries and the failed-verification budget are placeholders until real runs.
 
 **Parked ideas** (not designed yet):
-- [Ingesting work from external trackers](ideas/external-trackers.md), such as Confluence PRDs and Jira epics and stories.
-- [A guided start from source to run](ideas/guided-start.md): a `/bobbin:new` skill that asks where the work comes from, proposes the change, validates it and hands over to `/bobbin:run`.
+- [Ingesting work from external trackers](ideas/external-trackers.md), such as Confluence PRDs and Jira epics and stories. It would become a source for `/bobbin:go` (§8.2).
 
 ## 19. References
 
