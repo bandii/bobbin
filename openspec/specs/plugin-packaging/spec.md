@@ -43,7 +43,7 @@ Bobbin SHALL keep everything it writes outside the OpenSpec change files and git
 - **THEN** the next `/bobbin:run` recreates it and continues from `tasks.md` and git
 
 ### Requirement: Node-only hook scripts
-Hook scripts SHALL be Node.js scripts invoked from the plugin's hook registration through `${CLAUDE_PLUGIN_ROOT}`. The plugin SHALL NOT contain `.sh` or `.ps1` files, and hook scripts SHALL NOT require any npm install at runtime.
+Hook scripts and other plugin scripts SHALL be Node.js scripts started through `${CLAUDE_PLUGIN_ROOT}` or the plugin's absolute path. The plugin SHALL NOT contain `.sh` or `.ps1` files, and its scripts SHALL NOT require any npm install at runtime.
 
 #### Scenario: No shell scripts
 - **WHEN** the plugin folder is scanned for `.sh` and `.ps1` files
@@ -52,6 +52,10 @@ Hook scripts SHALL be Node.js scripts invoked from the plugin's hook registratio
 #### Scenario: Runs on a fresh machine
 - **WHEN** a hook script runs on a machine that has Node.js but has never run `npm install` for the plugin
 - **THEN** the script starts and reads its input without a missing-module error
+
+#### Scenario: Tier script on a fresh machine
+- **WHEN** the tier script is started on a machine that has Node.js but has never run `npm install` for the plugin
+- **THEN** it starts without a missing-module error
 
 ### Requirement: Path and input normalization
 The shared hook library SHALL accept paths in both Windows (backslash) and POSIX (`/`, `/c/...`, `/tmp/...`) forms and SHALL compare and return them in one normalized form. It SHALL parse hook input JSON and tolerate fields it does not know.
@@ -84,3 +88,21 @@ The plugin SHALL ship a `tested-versions.json` that names the OpenSpec version i
 #### Scenario: Versions are readable
 - **WHEN** the installer or `/bobbin:setup` reads `tested-versions.json`
 - **THEN** it obtains one version string for `openspec` and a minimum version for `node`
+
+### Requirement: Internal plugin scripts
+The plugin SHALL contain a tier script that the conductor calls for tiers 2 and 3. It and any other plugin script that is not a hook SHALL be started only by the plugin's own skills, SHALL run once and exit, and SHALL keep no state between calls, except the planning step's copy of `tasks.md` in `.bobbin/`. Such scripts are helpers of the conductor, not the CLI or runner the part inventory rules out.
+
+#### Scenario: Tier script is internal
+- **WHEN** the tier script finishes a tier 3 run
+- **THEN** it has printed its result and exited, and no Bobbin process is left running
+
+### Requirement: Stories script
+The plugin SHALL contain a stories script that the planning step and the conductor call to check a change's stories. It SHALL report the problems of the story validator, the stories it found, the change folder's uncommitted files and, when a planning copy exists, the kept-lines result. Its check SHALL change no file.
+
+#### Scenario: Stories check result
+- **WHEN** the stories script checks a change whose `tasks.md` has a group without `Paths`
+- **THEN** it prints one result naming that group, exits with a failure code, and changes no file
+
+#### Scenario: Uncommitted change folder reported
+- **WHEN** the stories script checks a change whose `tasks.md` has uncommitted edits
+- **THEN** its result lists `tasks.md` as uncommitted

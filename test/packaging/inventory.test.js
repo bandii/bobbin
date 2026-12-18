@@ -30,7 +30,7 @@ test('every inventory part is present', () => {
     'skills/bobbin-scan/SKILL.md', 'skills/planning/SKILL.md', 'skills/conductor/SKILL.md',
     'agents/bobbin-worker.md',
     'hooks/hooks.json', 'hooks/verify-gate.js', 'hooks/worker-guard.js', 'hooks/archive-gate.js',
-    'scripts/tier.js',
+    'scripts/tier.js', 'scripts/stories.js',
     'models.json', 'tested-versions.json',
   ];
   assert.deepEqual(required.filter((f) => !files.includes(f)), []);

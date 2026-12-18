@@ -18,11 +18,27 @@ Tier 1 SHALL run the `story` steps of the components that own a file the story c
 - **THEN** tier 1 runs the story steps of `core` only
 
 ### Requirement: Tier 2 component verification before merge
-Tier 2 SHALL run, in the story worktree rebased on the current epic tip, the `component` steps of every component the story changed and every component that depends on one of them. A failure SHALL count as a failed attempt of that story.
+Tier 2 SHALL run, in the story worktree rebased on the current epic tip, the `component` steps of every component that owns a file the story changed and every component that directly depends on one of them, in config order. The changed files SHALL be the story's committed changes against the epic tip, including deleted files and both paths of a rename. A failure SHALL count as a failed attempt of that story.
 
 #### Scenario: Dependent breakage
 - **WHEN** a story changes `core` and breaks a test in `api`
 - **THEN** tier 2 fails the story and nothing is merged
+
+#### Scenario: Indirect dependent left to tier 3
+- **WHEN** `web` depends on `api`, `api` depends on `core`, and a story changes only files of `core`
+- **THEN** tier 2 runs the component steps of `core` and `api`, and not of `web`
+
+#### Scenario: Moved file
+- **WHEN** a story moves a file from a path owned by `core` to a path owned by `api`
+- **THEN** tier 2 runs the component steps of both `core` and `api`
+
+#### Scenario: Story not rebased
+- **WHEN** tier 2 is asked to run for a story whose branch does not contain the current epic tip
+- **THEN** it runs no step and reports that the story must be rebased first
+
+#### Scenario: Nothing to run
+- **WHEN** a story changes only files of components that have no `component` steps
+- **THEN** tier 2 passes and reports that no step ran
 
 ### Requirement: Tier 3 full verification on the epic branch
 Tier 3 SHALL run the config's `full` steps, the integration, UI and end-to-end tests that cross components, in the epic worktree after every merge into the epic branch and once when a run resumes.
@@ -36,14 +52,18 @@ Tier 3 SHALL run the config's `full` steps, the integration, UI and end-to-end t
 - **THEN** the full steps run before the epic is reported ready
 
 ### Requirement: Long-running steps
-The conductor SHALL run steps that can exceed a foreground command's time limit in the background and wait for the result, and SHALL apply each step's `timeout_minutes`.
+The conductor SHALL run steps that can exceed a foreground command's time limit in the background and wait for the result, and SHALL apply each step's `timeout_minutes`. A tier 2 or tier 3 run SHALL also stop itself, and report which step it cut off, before the shell tool's background time limit, so that it always ends with a result and leaves no process running.
 
 #### Scenario: Long suite
 - **WHEN** a full step has `timeout_minutes: 30`
 - **THEN** it is not cut off by the shell tool's default time limit and is stopped only at its own timeout
 
+#### Scenario: Run longer than the background limit
+- **WHEN** the full steps together would run longer than the shell tool's background time limit
+- **THEN** the run stops the step that reaches its overall limit, together with its child processes, and reports the run as failed with that step marked as cut off
+
 ### Requirement: Flaky step rerun
-A failed tier 2 or tier 3 step SHALL be rerun once before the failure is counted, and the conductor SHALL tell the human when a rerun passed.
+A failed tier 2 or tier 3 step SHALL be rerun once before the failure is counted, and the conductor SHALL tell the human when a rerun passed. A step that could not be started, such as a missing program, SHALL NOT be rerun.
 
 #### Scenario: Flaky pass
 - **WHEN** a step fails and passes on rerun
@@ -52,6 +72,10 @@ A failed tier 2 or tier 3 step SHALL be rerun once before the failure is counted
 #### Scenario: Consistent failure
 - **WHEN** a step fails twice
 - **THEN** the failure is counted
+
+#### Scenario: Missing program
+- **WHEN** a step's program does not exist
+- **THEN** the step fails once with "command not found" and is not rerun
 
 ### Requirement: Epic busy during a full run
 While a full run is in progress, the conductor SHALL merge no story and SHALL start no new worker. Workers already running SHALL continue, and stories that finish SHALL wait in the merge queue. When the full run passes, merging and dispatch SHALL resume; when it fails, the epic lock applies.
@@ -67,3 +91,21 @@ While a full run is in progress, the conductor SHALL merge no story and SHALL st
 #### Scenario: Full run fails
 - **WHEN** the full steps fail after their rerun
 - **THEN** the epic is locked as described in epic-lock, and waiting stories stay queued
+
+### Requirement: Tier result
+A tier 2 or tier 3 run SHALL end with one machine-readable result for the conductor that gives the tier, the selected components, each step run with its outcome and number of attempts, the failing step with the tail of its output, the steps that passed only on rerun, and whether the run was cut off. A run that cannot start, such as with an invalid `bobbin.yaml` or a missing worktree, SHALL report that as an error, distinct from a failing step.
+
+#### Scenario: Failed step reported
+- **WHEN** the `test` step of `api` fails twice in tier 2
+- **THEN** the result marks the run as failed and names `api`, `test`, its exit code and its output tail
+
+#### Scenario: Run cannot start
+- **WHEN** tier 3 is asked to run and the epic worktree does not exist
+- **THEN** the result is an error that names the missing worktree, and no step runs
+
+### Requirement: Configuration read from the main checkout
+Tiers 2 and 3 SHALL read `bobbin.yaml` from the main checkout, not from the story or epic worktree, so that a story cannot change the checks it is held to.
+
+#### Scenario: Story edits bobbin.yaml
+- **WHEN** a story's commits remove the `component` steps of `core` from the worktree's `bobbin.yaml`
+- **THEN** tier 2 still runs the `component` steps of `core` as configured in the main checkout

@@ -126,4 +126,44 @@ function checkChange(repoRoot, change, opts = {}) {
   };
 }
 
-module.exports = { validateStories, checkChange, insideComponents };
+const IGNORED_LINE = /^(#{1,2}\s|(Story|Paths|Depends|Acceptance):)/i;
+const BOX_LINE = /^[-*+]\s+\[([^\]]*)\]\s?(.*)$/;
+const NUMBER_PREFIX = /^\d+(?:\.\d+)*\.?\s+/;
+
+// Lines of a tasks.md that the kept-lines check protects, as { key, line, text }: `key` is the
+// normalized form that is compared, `text` the trimmed line as written.
+function protectedLines(markdown) {
+  const out = [];
+  String(markdown).split(/\r?\n/).forEach((raw, i) => {
+    const text = raw.trim();
+    if (!text || IGNORED_LINE.test(text)) return;
+    const box = BOX_LINE.exec(text);
+    const key = box
+      ? `[${box[1].trim().toLowerCase() === 'x' ? 'x' : ' '}] ${box[2].trim().replace(NUMBER_PREFIX, '')}`
+      : text;
+    out.push({ key, line: i + 1, text });
+  });
+  return out;
+}
+
+// Which content lines of the old tasks.md survive in the new one (multiset comparison, see
+// change-planning design Decision 3). `missing` fails the check; `added` is only reported.
+function compareTaskLines(beforeMd, afterMd) {
+  const before = protectedLines(beforeMd);
+  const after = protectedLines(afterMd);
+  const diff = (from, against) => {
+    const left = new Map();
+    for (const l of against) left.set(l.key, (left.get(l.key) || 0) + 1);
+    const rest = [];
+    for (const l of from) {
+      const n = left.get(l.key) || 0;
+      if (n > 0) left.set(l.key, n - 1);
+      else rest.push({ line: l.line, text: l.text });
+    }
+    return rest;
+  };
+  const missing = diff(before, after);
+  return { ok: missing.length === 0, missing, added: diff(after, before) };
+}
+
+module.exports = { validateStories, checkChange, insideComponents, compareTaskLines };

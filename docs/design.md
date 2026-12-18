@@ -49,7 +49,7 @@ Bobbin relies on agents following instructions. Hooks add a few hard guards. The
 | Node.js | Already required by OpenSpec (22.20 or newer for current OpenSpec). Runs the hook scripts and the shared installer logic, so the plugin has no `.sh` or `.ps1` files. |
 | Bobbin plugin | Skills, commands, `bobbin-worker` subagent, hooks |
 
-The scripts in `plugin/scripts/` other than the hooks, such as `tier.js`, are internal helpers for the conductor, not a command line for users.
+The scripts in `plugin/scripts/` other than the hooks, such as `tier.js` and `stories.js`, are internal helpers for the conductor, not a command line for users.
 
 ### 3.1 Why no ticket store
 
@@ -91,7 +91,7 @@ Two steps: the installer prepares the machine once, `/bobbin:setup` prepares eac
 
 ### 4.1 The `.bobbin/` folder
 
-Bobbin keeps its scratch data in `.bobbin/` in the repo root: story worktrees under `.bobbin/worktrees/`, epic worktrees under `.bobbin/epics/`, and the verify gate's retry counters under `.bobbin/gate/`. **The folder must be ignored by git.** Bobbin never edits your `.gitignore`. Instead it writes `.bobbin/.gitignore` containing `*` when it creates the folder, the same way tools like pytest keep their cache folders out of git. Nothing in `.bobbin/` is needed to know the state of a run; deleting it between runs loses only scratch data.
+Bobbin keeps its scratch data in `.bobbin/` in the repo root: story worktrees under `.bobbin/worktrees/`, epic worktrees under `.bobbin/epics/`, the verify gate's retry counters under `.bobbin/gate/`, and the planning step's copy of `tasks.md` under `.bobbin/planning/` (§6). **The folder must be ignored by git.** Bobbin never edits your `.gitignore`. Instead it writes `.bobbin/.gitignore` containing `*` when it creates the folder, the same way tools like pytest keep their cache folders out of git. Nothing in `.bobbin/` is needed to know the state of a run; deleting it between runs loses only scratch data.
 
 ## 5. `bobbin.yaml`
 
@@ -197,6 +197,17 @@ The validator is `plugin/lib/validate-stories.js`. `checkChange(repoRoot, change
 
 **Who writes the stories.** Normally `/openspec-propose` does, guided by the `tasks` rule that setup adds to `openspec/config.yaml`. There is no plan command. When `/bobbin:run` finds stories missing or invalid (a change written without the rule, or someone else's), it lists the problems and offers a **planning step**: it reads the proposal, spec deltas, design, `tasks.md` and `bobbin.yaml` and edits `tasks.md` only. It adds story lines, splits groups too large for one worker attempt, and orders groups by dependency. It keeps every task line, changes no code and does not commit. The run then shows the `git diff`, asks you to review and commit, and starts from that commit.
 
+**The stories script** (`plugin/scripts/stories.js`, logic in `plugin/lib/validate-stories.js`) gives the planning step and the conductor one JSON line on stdout. It takes the change name only:
+- `node stories.js check <change>` runs the validator and prints `ok`, `change`, `config` (`ok` or `invalid`), `errors`, `warnings`, `stories` (each with `id`, `key`, `heading`, `paths`, `depends`, `tasks`, `done`), `uncommitted` (files of the change folder that differ from the last commit) and `kept` (see below). When `bobbin.yaml` is invalid, `config` is `invalid`, the config errors are listed and `stories` is empty.
+- `node stories.js snapshot <change>` copies `tasks.md` to `.bobbin/planning/<change>/tasks.md`. An existing copy is kept, not overwritten, and the answer says `existing: true`, so an interrupted planning step keeps its original. `snapshot <change> --remove` deletes the copy and succeeds when there is none.
+- Exit code 0 means everything passed, 1 problems were found, 2 the check cannot run: bad arguments, an unknown change, no `tasks.md`, or no git repository. Then it prints `{"ok": false, "error": "..."}`.
+
+**Kept lines.** While the copy exists, `check` compares it with the current `tasks.md` and reports `kept: { ok, missing, added }`; without a copy `kept` is null. The compared lines are all lines except blank ones, `#` and `##` headings, and `Story`, `Paths`, `Depends` and `Acceptance` lines. Checkbox lines are compared by tick and text without their number, with indentation ignored, so renumbering and moving a task to another group pass. It is a multiset: a line that was there twice must still be there twice. A `missing` line (reworded, unticked, dropped, including indented verify text) makes the check fail. An `added` line, such as a note explaining a split, is listed and does not fail.
+
+**The copy** lives only while a planning step runs. The skill removes it after `check` passes with the kept lines intact, or when you decline the fix. If the lines do not match it stays at `.bobbin/planning/<change>/tasks.md`, the skill names the missing lines, and `snapshot <change> --remove` discards it. The folder `.bobbin/planning/` stays, empty.
+
+The planning skill goes: check; stop when valid, or list the problems and ask; snapshot; read the change and `bobbin.yaml`; rewrite `tasks.md` (story lines, splits, dependencies, order, `Acceptance` where a spec scenario states it); recheck up to three rounds; remove the copy; show the `git diff` for you to review and commit. It edits only `tasks.md`, never `bobbin.yaml`; for files no component owns it proposes a component in chat and the check keeps reporting `path-outside-components` until you add it.
+
 A separate `/bobbin:plan` command was dropped: with the setup rule writing stories and the validator checking them, what was left of it fits into the run as a step you approve.
 
 ## 7. Plugin contents
@@ -205,7 +216,7 @@ A separate `/bobbin:plan` command was dropped: with the setup rule writing stori
 |---|---|---|
 | `/bobbin:setup` | Command + skill | Install check and repo setup (§4) |
 | `bobbin-scan` | Skill | Writes and updates `bobbin.yaml` (§5.2) |
-| planning | Skill | Used by `/bobbin:run` when stories are missing or invalid: turns `tasks.md` groups into valid stories (§6) |
+| planning | Skill | Used by `/bobbin:run` when stories are missing or invalid: turns `tasks.md` groups into valid stories, checking and copying with `plugin/scripts/stories.js` (§6) |
 | `/bobbin:go [change \| file \| text]` | Command | Guided flow: does the next step of a change, from proposal to archive (§8.2) |
 | `/bobbin:run <change>` | Command + skill | Conductor: works through the change (§8 to §11, §13) |
 | `/bobbin:report <change>` | Command | Progress and numbers from `tasks.md`, git and transcripts (§14) |
@@ -426,6 +437,14 @@ Learned: on the retry stop `stop_hook_active` is `true`, so the gate needs its o
 - A plugin command file containing `node "${CLAUDE_PLUGIN_ROOT}/scripts/tier.js" full demo` reached the model with the plugin's real path filled in. Skills and commands can call plugin scripts this way.
 - `--allowedTools` takes several values, so a prompt placed after it is read as a tool rule. Put the prompt first, or after `--`.
 - Auto mode can refuse such a check. Starting a worker that would run a nested `claude -p` with permission checks turned off was refused by the auto-mode classifier. The check ran after the human allowed it, without bypassing permissions (§12).
+
+**Observed in a headless test (2026-12-18, `change-planning`, Claude Code 2.1.329, Windows).** Planning skill from a stable plugin copy (`--plugin-dir`) in a scratch git repo. `bobbin.yaml` had components `core`, `api`, `openspec` and `repo` (the last two `tests: none`, so every tracked file had an owner). The change `demo` was committed with three groups and no story lines. Tools allowed: `Skill Read Glob Grep Edit Write "Bash(node:*)" "Bash(git:*)"`, prompt first:
+- `${CLAUDE_PLUGIN_ROOT}` is expanded inside a skill body, so the skill calls `node "${CLAUDE_PLUGIN_ROOT}/scripts/stories.js"` as written and needs no base-directory fallback.
+- Run 1: the skill turned the three groups into four stories, split the group that touched `core/` and `api/`, and gave each `Depends` a reason. `stories.js check demo` then exited 0. `git status` listed only `tasks.md`, there was no new commit, no copy was left for `demo`, and the diff removed only headings and renumbered task lines.
+- Run 2: a task named `worker/**`, which no component owns and nothing committed. `bobbin.yaml` stayed byte-identical, the answer proposed a `worker` component, and `check` still exited 1 with `path-outside-components` for it. No copy was left, because the kept-lines check had passed.
+- The skill added an `Acceptance:` line taken from a task's verify text, not from a spec scenario. The diff shows it, and the human reviews it.
+- Left behind: `.bobbin/planning/` stays as an empty, self-ignored folder after `snapshot --remove`.
+- A first attempt hit the account's 5-hour usage limit and did not start. Plan for this in longer headless runs.
 
 **Parked ideas** (not designed yet):
 - [Ingesting work from external trackers](ideas/external-trackers.md), such as Confluence PRDs and Jira epics and stories. It would become a source for `/bobbin:go` (§8.2).

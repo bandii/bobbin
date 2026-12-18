@@ -8,7 +8,7 @@ const { spawnSync } = require('child_process');
 const { parseConfig } = require('../../plugin/lib/config.js');
 const { parseStories } = require('../../plugin/lib/stories.js');
 const { validateConfig, checkConfig } = require('../../plugin/lib/validate-config.js');
-const { validateStories, checkChange } = require('../../plugin/lib/validate-stories.js');
+const { validateStories, checkChange, compareTaskLines } = require('../../plugin/lib/validate-stories.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const FIXTURES = path.join(__dirname, '..', 'fixtures');
@@ -172,3 +172,77 @@ test('this change\'s own tasks.md passes against this repository\'s bobbin.yaml'
   assert.deepEqual(r.errors, []);
   assert.deepEqual(r.stories.map((s) => s.key), ['helpers', 'config-validator', 'story-validator', 'integration']);
 });
+
+// --- change-planning: kept task lines ----------------------------------------------------------
+
+const BEFORE = [
+  '# Tasks',
+  '',
+  '## 2. Parser',
+  '- [ ] 2.3 Add the parser',
+  '  Verify with `node --test test/parser.test.js`.',
+  '- [x] 2.4 Done thing',
+  '',
+].join('\n');
+
+test('@change-planning.check split and renumbered task lines pass', () => {
+  const after = [
+    '# Tasks',
+    '## 3. Parsing',
+    'Story: parsing',
+    'Paths: src/**',
+    '',
+    '* [ ] 3.1 Add the parser',
+    '    Verify with `node --test test/parser.test.js`.',
+    '',
+    '## 4. Other',
+    'Story: other',
+    'Paths: src/**',
+    '- [x] 4.1 Done thing',
+  ].join('\r\n');
+  const r = compareTaskLines(BEFORE, after);
+  assert.deepEqual(r, { ok: true, missing: [], added: [] });
+});
+
+test('@change-planning.check a reworded task fails and names the old line', () => {
+  const r = compareTaskLines(BEFORE, BEFORE.replace('Add the parser', 'Add a parser'));
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.missing, [{ line: 4, text: '- [ ] 2.3 Add the parser' }]);
+  assert.deepEqual(r.added.map((a) => a.text), ['- [ ] 2.3 Add a parser']);
+});
+
+test('@change-planning.check a changed tick fails', () => {
+  const r = compareTaskLines(BEFORE, BEFORE.replace('- [x] 2.4', '- [ ] 2.4'));
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.missing.map((m) => m.text), ['- [x] 2.4 Done thing']);
+});
+
+test('@change-planning.check dropped verify text fails and names the line', () => {
+  const r = compareTaskLines(BEFORE, BEFORE.replace(/  Verify with.*\n/, ''));
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.missing, [{ line: 5, text: 'Verify with `node --test test/parser.test.js`.' }]);
+});
+
+test('@change-planning.check a duplicated task line dropped once fails', () => {
+  const before = '## 1. A\n- [ ] 1.1 Same\n- [ ] 1.2 Same\n';
+  const r = compareTaskLines(before, '## 1. A\n- [ ] 1.1 Same\n');
+  assert.equal(r.ok, false);
+  assert.equal(r.missing.length, 1);
+  assert.equal(r.missing[0].line, 3);
+  assert.equal(compareTaskLines(before, before).ok, true);
+});
+
+test('@change-planning.check an added explanation line is listed and ok stays true', () => {
+  const r = compareTaskLines(BEFORE, `${BEFORE}Split because it spans two components.\n### Notes\n`);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.missing, []);
+  assert.deepEqual(r.added.map((a) => a.text), ['Split because it spans two components.', '### Notes']);
+});
+
+test('@change-planning.check ### headings and fenced lines are content lines', () => {
+  const before = '## 1. A\n### Sub\n```\nrun the thing\n```\n- [ ] 1.1 t\n';
+  assert.equal(compareTaskLines(before, before).ok, true);
+  const r = compareTaskLines(before, '## 1. A\n```\n```\n- [ ] 1.1 t\n');
+  assert.deepEqual(r.missing.map((m) => m.text), ['### Sub', 'run the thing']);
+});
+
