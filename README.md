@@ -33,9 +33,17 @@ Then run `/bobbin:setup` in your repository.
 Bobbin's hooks run inside your Claude Code session and check what agents do. They catch mistakes. They do not contain a hostile agent:
 
 - **`worker-guard`** lets a worker run only read-only git commands (`status`, `diff`, `log`, `show`, `blame`, `grep`, `ls-files`, `rev-parse`, ...), plus `git restore` and `git checkout -- <files>`. Every other git command is blocked, including `commit`, `push`, `fetch`, `stash`, `checkout <branch>`, `branch <name>` and a subcommand it cannot read (`git $CMD`), and so is `git -c`, which can start other programs. It reads the command text, including `cd x && ...`, `bash -c "..."` and `$(...)`. It cannot stop git run through another program, a script file or an alias.
+- **`worker-guard` and MCP tools.** A worker may call only the MCP servers and tools listed under `mcp` in `bobbin.yaml` (read from the main checkout). Any other MCP call is blocked, and the reason tells the worker to finish with `RESULT: blocked`. This check fails closed: if `bobbin.yaml` cannot be read or is invalid, the call is blocked (the git check above fails open). It limits which tools are called, not what they do. Bobbin never edits Claude Code settings: you add the permission rules and the MCP servers yourself, and `/bobbin:setup` shows you the rules.
 - **`archive-gate`** treats every change as a Bobbin change. It blocks an archive while the change has no `tasks.md` or no valid stories, a story is unticked, a story or fix-story worktree is left over, or `bobbin/<change>` is not merged. For an epic branch merged by squash, it tells you to remove the epic worktree and delete the branch. It checks only archive prompts you type (`/openspec-archive-change <change>`, `/opsx:archive <change>`). If the model starts the archive skill on its own, or someone runs `openspec archive` directly, the gate does not see it.
 
-The real boundary is your own account on your own machine, and the conductor's check of each story's diff against its allowed paths before it merges.
+**Known gaps, on purpose.** Workers need a shell to run tests and builds, and they need file tools to write code, so Bobbin does not take those away. That leaves holes a hook cannot close:
+
+- `worker-guard` reads only `Bash` command text. A worker's other shell tool, `PowerShell`, is not checked, so git written through it is not stopped.
+- Git can be run through a script file, an alias or another program, and disguised commands such as `Invoke-Expression "git commit"` are not caught.
+- The `mcp` list limits which MCP tools a worker calls, not what an allowed tool does.
+- Workers also inherit Claude Code tools that cannot change git or files (for example `ListAgents`, `SendMessage`, the `Cron*` tools).
+
+That is why Bobbin has guards and not strict limits. They stop honest mistakes cheaply. The real boundary is your own account on your own machine, and the conductor's check of each story's diff against its allowed paths before it merges.
 
 ## Develop
 

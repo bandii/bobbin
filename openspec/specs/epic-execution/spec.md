@@ -137,3 +137,14 @@ In a headless session the conductor SHALL stop at the first point it would other
 #### Scenario: Failure in headless mode
 - **WHEN** a story fails after all attempts in `claude -p`
 - **THEN** the session ends with a summary naming the story, the stage and the reason
+
+### Requirement: MCP entries in worker instructions
+The conductor SHALL list the entries of the top-level `mcp` list (see project-config) in every worker's instructions, or say that workers may use no MCP tools, so a worker does not try tools the guard will block.
+
+#### Scenario: MCP entries passed
+- **WHEN** `bobbin.yaml` sets `mcp: [context7, playwright]`
+- **THEN** each worker's instructions name `context7` and `playwright` as the only MCP servers it may use
+
+#### Scenario: No MCP
+- **WHEN** `bobbin.yaml` has no `mcp` list
+- **THEN** each worker's instructions say it may use no MCP tools

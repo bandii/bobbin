@@ -22,7 +22,7 @@ const DEFAULT_TIMEOUT_MINUTES = 10;
 // Smallest allowed value per limit; everything else must be an integer >= 1.
 const LIMIT_MIN = { retries: { escalator: 0 } };
 
-const TOP_KEYS = ['notes', 'test_tagging', 'components', 'full', 'retries', 'models', 'parallel'];
+const TOP_KEYS = ['notes', 'test_tagging', 'components', 'full', 'retries', 'models', 'parallel', 'mcp'];
 const COMPONENT_KEYS = ['paths', 'tests', 'depends_on', 'models', 'notes', 'test_tagging', 'story', 'component'];
 const STEP_KEYS = ['name', 'cmd', 'windows', 'macos', 'timeout_minutes'];
 const COMMAND_KEYS = ['cmd', 'windows', 'macos'];
@@ -105,6 +105,39 @@ function validateConfig(data, opts = {}) {
         continue;
       }
       config[group][key] = value;
+    }
+  }
+
+  // --- mcp ----------------------------------------------------------------------------------
+  config.mcp = [];
+  if (data.mcp !== undefined && data.mcp !== null) {
+    const form = 'mcp must be a list such as [context7, github/get_file_contents]';
+    if (!Array.isArray(data.mcp)) {
+      error('bad-mcp', `${form}, not ${JSON.stringify(data.mcp)}`, 'mcp');
+    } else {
+      data.mcp.forEach((entry, i) => {
+        const where = `mcp[${i}]`;
+        if (typeof entry !== 'string' || entry.trim() === '') {
+          error('bad-mcp', `${where} must be non-empty text such as "context7" or "github/get_file_contents"`, where);
+          return;
+        }
+        if (entry.startsWith('mcp__')) {
+          const [server, ...rest] = entry.slice(5).split('__');
+          const short = rest.length ? `${server}/${rest.join('__')}` : server;
+          error('bad-mcp', `${where}: "${entry}" is a full tool name; write "${short}" instead`, where);
+          return;
+        }
+        const parts = entry.split('/');
+        if (parts.length > 2) {
+          error('bad-mcp', `${where}: "${entry}" has more than one "/"; use "<server>" or "<server>/<tool>"`, where);
+        } else if (parts.some((p) => p === '')) {
+          error('bad-mcp', `${where}: "${entry}" has an empty server or tool part; use "<server>" or "<server>/<tool>"`, where);
+        } else if (parts.some((p) => !/^[A-Za-z0-9_.-]+$/.test(p))) {
+          error('bad-mcp', `${where}: "${entry}" may only use letters, digits, "-", "_" and "."`, where);
+        } else {
+          config.mcp.push({ server: parts[0], tool: parts.length === 2 ? parts[1] : null });
+        }
+      });
     }
   }
 
@@ -206,7 +239,9 @@ function validateConfig(data, opts = {}) {
         continue;
       }
       for (const key of Object.keys(c)) {
-        if (!COMPONENT_KEYS.includes(key)) warn('unknown-key', `Component "${name}": unknown key "${key}" (typo?); it is ignored`, where);
+        if (key === 'mcp') {
+          warn('component-mcp', `Component "${name}": mcp is a top-level setting for all workers; the component's list is ignored`, `${where}.mcp`);
+        } else if (!COMPONENT_KEYS.includes(key)) warn('unknown-key', `Component "${name}": unknown key "${key}" (typo?); it is ignored`, where);
       }
       const out = { paths: [], tests: [], noTests: false, depends_on: [] };
       if (!isStringList(c.paths) || c.paths.length === 0) {

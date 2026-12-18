@@ -2,16 +2,20 @@
 
 ## Purpose
 
-Keeps worker subagents from changing git history, which only the conductor may do, without restricting the conductor or the human's own sessions (`PreToolUse` hook on `Bash`).
+Keeps worker subagents from changing git history, which only the conductor may do, and limits their MCP calls to the entries `bobbin.yaml` allows, without restricting the conductor or the human's own sessions (`PreToolUse` hook on `Bash` and MCP tools).
 
 ## Requirements
 
 ### Requirement: Applies to workers only
-The guard SHALL act on `Bash` tool calls only when the hook input identifies the Bobbin worker through `agent_type`. Calls from the main session SHALL always be allowed.
+The guard SHALL act on `Bash` tool calls and on MCP tool calls (`mcp__<server>__<tool>`) only when the hook input identifies the Bobbin worker through `agent_type`. Calls from the main session SHALL always be allowed.
 
 #### Scenario: Conductor commits
 - **WHEN** the main session runs `git commit`
 - **THEN** the guard allows it
+
+#### Scenario: Conductor uses any MCP server
+- **WHEN** the main session calls `mcp__slack__send_message`
+- **THEN** the guard allows it, whatever `bobbin.yaml` lists
 
 ### Requirement: Block git writes
 The guard SHALL block every git command issued by a worker that is not on the list under "Allowed git commands", including with `-C <dir>` or other global options and inside `cd <dir> && ...` compound commands. A git command whose subcommand cannot be read from the command text, for example because it comes from a variable or a substitution, SHALL be blocked. The block reason SHALL tell the worker that the conductor commits.
@@ -45,11 +49,11 @@ The guard SHALL block every git command issued by a worker that is not on the li
 - **THEN** the call is blocked
 
 ### Requirement: Declared limits
-The guard SHALL be documented as a guard and not a security boundary: it matches command text and cannot stop a worker that runs git through another program.
+The guard SHALL be documented as a guard and not a security boundary: it matches the command text of `Bash` calls and cannot stop a worker that runs git through another program, a script, another shell tool such as `PowerShell`, or a disguised command, and it limits which MCP tools a worker calls, not what an allowed tool does. The documentation SHALL say these gaps are accepted because workers need a shell and file tools to do their work.
 
 #### Scenario: Documentation
 - **WHEN** a user reads the plugin README
-- **THEN** it states this limit and that the boundary is the user's own account and the conductor's diff check
+- **THEN** it lists these gaps, says why they are accepted, and says the boundary is the user's own account and the conductor's diff check
 
 ### Requirement: Nested and wrapped commands
 The guard SHALL find git commands in every part of a compound command (`&&`, `||`, `;`, `|`, `&`, newlines), in `-c` strings of `bash`, `sh`, `zsh`, `dash` and `ksh`, in `cmd /c` and `/k` strings, in `$(...)` and backticks, and after `VAR=value` and the wrappers `env`, `command`, `builtin`, `exec`, `time`, `nohup`, `sudo` and `xargs`. Git in another program's argument, such as `echo "git commit"`, or in a heredoc body SHALL NOT count as a command.
@@ -95,3 +99,29 @@ The guard SHALL block a worker's git command that uses the global options `-c`, 
 #### Scenario: Directory option
 - **WHEN** a worker runs `git -C /repo/.bobbin/worktrees/a.b status`
 - **THEN** the call is allowed
+
+### Requirement: MCP calls limited to the allow-list
+The guard SHALL allow a worker's MCP call only when it matches an entry of the top-level `mcp` list in the main checkout's `bobbin.yaml` (see project-config). Every other MCP call from a worker SHALL be blocked with a reason that names the tool, lists the allowed entries, and tells the worker to finish with `RESULT: blocked` if it needs the tool.
+
+#### Scenario: Allowed server
+- **WHEN** the list is `[context7]` and a worker calls `mcp__context7__query-docs`
+- **THEN** the call is allowed
+
+#### Scenario: Server not listed
+- **WHEN** the list is `[context7]` and a worker calls `mcp__slack__send_message`
+- **THEN** the call is blocked and the reason lists `context7`
+
+#### Scenario: Other tool of a listed server
+- **WHEN** the only entry is `github/get_file_contents` and a worker calls `mcp__github__create_pull_request`
+- **THEN** the call is blocked
+
+### Requirement: MCP check fails closed
+When the MCP check itself fails, for example because `bobbin.yaml` cannot be read or is invalid, the guard SHALL block the worker's MCP call and show the error. The git check keeps failing open.
+
+#### Scenario: Invalid config
+- **WHEN** `bobbin.yaml` in the main checkout does not parse and a worker calls any MCP tool
+- **THEN** the call is blocked and the reason shows the parse error
+
+#### Scenario: Git check error
+- **WHEN** the git check throws on an unusual command
+- **THEN** that `Bash` call is allowed, as before

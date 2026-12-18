@@ -57,3 +57,87 @@ test('@gate-and-tier-rules.guard a blocked global option is named in the reason'
   assert.equal(r.status, 2);
   assert.match(r.stderr, /`git -c <\.\.\.>`/);
 });
+
+// --- worker-mcp: MCP calls are checked against the mcp list of the main checkout's bobbin.yaml ---
+
+const fs = require('fs');
+const os = require('os');
+
+function mcpRepo(yaml) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-guard-'));
+  spawnSync('git', ['init', '-q'], { cwd: dir });
+  if (yaml !== null) fs.writeFileSync(path.join(dir, 'bobbin.yaml'), yaml);
+  return dir;
+}
+const BASE = 'components:\n  app:\n    paths: ["**"]\n    tests: none\n';
+
+function runMcp(yaml, tool, extra = {}) {
+  const dir = mcpRepo(yaml);
+  try {
+    return run('', { cwd: dir, tool_name: tool, tool_input: {}, ...extra });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+const WITH_MCP = `${BASE}mcp: [context7, github/get_file_contents]\n`;
+
+test('@worker-mcp.guard a worker may call a listed server', () => {
+  const r = runMcp(WITH_MCP, 'mcp__context7__query-docs');
+  assert.equal(r.status, 0);
+  assert.equal(r.stderr, '');
+});
+
+test('@worker-mcp.guard a worker call to an unlisted server is blocked and the reason lists the entries', () => {
+  const r = runMcp(WITH_MCP, 'mcp__slack__send_message');
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /mcp__slack__send_message/);
+  assert.match(r.stderr, /context7/);
+  assert.match(r.stderr, /github\/get_file_contents/);
+  assert.match(r.stderr, /RESULT: blocked/);
+});
+
+test('@worker-mcp.guard a tool entry allows only that tool', () => {
+  assert.equal(runMcp(WITH_MCP, 'mcp__github__get_file_contents').status, 0);
+  assert.equal(runMcp(WITH_MCP, 'mcp__github__create_pull_request').status, 2);
+});
+
+test('@worker-mcp.guard the main session may call any MCP tool', () => {
+  const r = runMcp(WITH_MCP, 'mcp__slack__send_message', { agent_type: undefined, agent_id: undefined });
+  assert.equal(r.status, 0);
+  assert.equal(r.stderr, '');
+  // no file is read: a repo without bobbin.yaml does not matter
+  assert.equal(runMcp(null, 'mcp__slack__send_message', { agent_type: undefined, agent_id: undefined }).status, 0);
+});
+
+test('@worker-mcp.guard an invalid bobbin.yaml blocks the worker MCP call with the error', () => {
+  const r = runMcp('components: [unclosed\n  x: : :\n', 'mcp__context7__query-docs');
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /bobbin\.yaml/);
+});
+
+test('@worker-mcp.guard a missing bobbin.yaml blocks the worker MCP call', () => {
+  const r = runMcp(null, 'mcp__context7__query-docs');
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /bobbin\.yaml not found/);
+});
+
+test('@worker-mcp.guard without an mcp list every worker MCP call is blocked', () => {
+  const r = runMcp(BASE, 'mcp__context7__query-docs');
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /allows no MCP tools/);
+});
+
+test('@worker-mcp.guard a worker outside any git repo fails closed on an MCP call', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-nogit-'));
+  try {
+    const r = run('', { cwd: dir, tool_name: 'mcp__context7__query-docs', tool_input: {} });
+    assert.equal(r.status, 2);
+    assert.notEqual(r.stderr, '');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('@worker-mcp.guard the git check still fails open on a non-repo cwd', () => {
+  assert.equal(run('git status').status, 0);
+});

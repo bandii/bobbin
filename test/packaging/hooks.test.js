@@ -30,7 +30,7 @@ test('hooks.json registers the three scripts in exec form', () => {
   const { hooks } = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'hooks', 'hooks.json'), 'utf8'));
   const entry = (event) => hooks[event][0].hooks[0];
   assert.deepEqual(entry('SubagentStop').args, ['${CLAUDE_PLUGIN_ROOT}/hooks/verify-gate.js']);
-  assert.equal(hooks.PreToolUse[0].matcher, 'Bash');
+  assert.equal(hooks.PreToolUse[0].matcher, 'Bash|mcp__.*');
   assert.deepEqual(entry('PreToolUse').args, ['${CLAUDE_PLUGIN_ROOT}/hooks/worker-guard.js']);
   assert.deepEqual(entry('UserPromptSubmit').args, ['${CLAUDE_PLUGIN_ROOT}/hooks/archive-gate.js']);
   for (const e of ['SubagentStop', 'PreToolUse', 'UserPromptSubmit']) assert.equal(entry(e).command, 'node');

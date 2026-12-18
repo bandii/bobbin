@@ -18,12 +18,29 @@ function split(text) {
   return { front, body: m[2] };
 }
 
-test('@hooks.worker frontmatter names the worker, lists its tools and sets no model', () => {
+test('@hooks.worker frontmatter names the worker, has no tools line and sets no model', () => {
   const { front } = split(fs.readFileSync(FILE, 'utf8'));
   assert.equal(front.name, 'bobbin-worker');
   assert.ok(!('model' in front), 'the conductor passes the model per call');
-  const tools = front.tools.split(',').map((s) => s.trim()).sort();
-  assert.deepEqual(tools, ['Bash', 'Edit', 'Glob', 'Grep', 'Read', 'Write']);
+  assert.ok(!('tools' in front), 'no tools allowlist, so MCP tools are inherited');
+});
+
+test('@worker-mcp.worker frontmatter has no tools line', () => {
+  const { front } = split(fs.readFileSync(FILE, 'utf8'));
+  assert.ok(!('tools' in front));
+});
+
+test('@worker-mcp.worker disallowedTools lists exactly the five tools', () => {
+  const { front } = split(fs.readFileSync(FILE, 'utf8'));
+  const list = front.disallowedTools.split(',').map((s) => s.trim()).sort();
+  assert.deepEqual(list, ['Agent', 'NotebookEdit', 'Skill', 'WebFetch', 'WebSearch']);
+});
+
+test('@worker-mcp.worker body has the MCP rule', () => {
+  const { body } = split(fs.readFileSync(FILE, 'utf8'));
+  assert.match(body, /MCP/);
+  assert.match(body, /RESULT: blocked/);
+  assert.match(body, /conductor/);
 });
 
 test('@hooks.worker body defines the result block the gate reads', () => {

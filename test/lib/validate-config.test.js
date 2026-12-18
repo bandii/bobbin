@@ -297,3 +297,56 @@ test('checkConfig: owned tracked files pass, a tracked file outside every compon
   assert.deepEqual(codes(r.errors), ['unowned-file']);
   assert.match(r.errors[0].message, /tools\/gen\.js/);
 });
+
+// --- worker-mcp: the mcp setting ----------------------------------------------------------------
+
+test('@worker-mcp.config server and tool entries validate and normalize', () => {
+  const r = validateConfig(minimal({ mcp: ['context7', 'github/get_file_contents'] }), opts({ trackedFiles: null }));
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.config.mcp, [{ server: 'context7', tool: null }, { server: 'github', tool: 'get_file_contents' }]);
+});
+
+test('@worker-mcp.config no mcp setting gives an empty list', () => {
+  const r = validateConfig(minimal(), opts({ trackedFiles: null }));
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.config.mcp, []);
+});
+
+test('@worker-mcp.config full tool name fails with the short form', () => {
+  const r = validateConfig(minimal({ mcp: ['mcp__github__get_issue'] }), opts({ trackedFiles: null }));
+  assert.deepEqual(codes(r.errors), ['bad-mcp']);
+  assert.match(r.errors[0].message, /github\/get_issue/);
+});
+
+test('@worker-mcp.config a value that is not a list fails and shows the list form', () => {
+  const r = validateConfig(minimal({ mcp: 'playwright' }), opts({ trackedFiles: null }));
+  assert.deepEqual(codes(r.errors), ['bad-mcp']);
+  assert.match(r.errors[0].message, /list such as \[context7/);
+});
+
+test('@worker-mcp.config bad entries fail', () => {
+  for (const bad of ['', '  ', 'a/b/c', '/tool', 'server/', 'bad name', 'a$b', 5, null]) {
+    const r = validateConfig(minimal({ mcp: [bad] }), opts({ trackedFiles: null }));
+    assert.deepEqual(codes(r.errors), ['bad-mcp'], JSON.stringify(bad));
+  }
+});
+
+test('@worker-mcp.config a component-level mcp is a warning, not an unknown key', () => {
+  const data = { components: { app: { paths: ['**'], tests: 'none', mcp: ['context7'] } } };
+  const r = validateConfig(data, opts({ trackedFiles: null }));
+  assert.equal(r.ok, true);
+  assert.deepEqual(codes(r.warnings), ['component-mcp']);
+  assert.match(r.warnings[0].message, /top-level/);
+  assert.deepEqual(r.config.mcp, []);
+});
+
+test('@worker-mcp.config the mcp examples in design.md and quick-start.md validate', () => {
+  const docs = [
+    'mcp: [context7, github/get_file_contents]\ncomponents:\n  app: { paths: ["**"], tests: none }\n',
+    'mcp:\n  - plugin_playwright_playwright\n  - github/get_file_contents\ncomponents:\n  app: { paths: ["**"], tests: none }\n',
+  ];
+  for (const text of docs) {
+    const r = validateConfig(parseConfig(text).data, opts({ trackedFiles: null }));
+    assert.deepEqual(r.errors, []);
+  }
+});

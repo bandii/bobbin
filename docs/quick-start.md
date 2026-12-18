@@ -110,6 +110,14 @@ parallel: { max_workers: 3 }
 
 Commands are argument arrays, not shell strings. `{id}` is replaced with the story ID. Every component needs `tests`: the globs of its test files, or `tests: none` for parts without tests, such as docs.
 
+**MCP for workers.** By default workers can call no MCP tools. To let them use some, add a top-level `mcp` list. A server name allows all its tools; `<server>/<tool>` allows one. The list applies to every worker.
+
+```yaml
+mcp:
+  - plugin_playwright_playwright   # every tool of this server
+  - github/get_file_contents       # one tool only
+```
+
 **Models.** The top-level `models` apply to the whole repo: stories start on `worker`, move to `escalator` after failed attempts, and `fixer` repairs a red epic branch. A component can override any of them, so a complex part of a monorepo starts on a stronger model and a simple part on a cheaper one. A story that spans several components uses the strongest model among them. Setup does not guess these overrides; add them where you know a component is hard or easy, and use `/bobbin:report` to see whether they pay off.
 
 ## The short way: `/bobbin:go`
@@ -258,6 +266,6 @@ Bobbin keeps its scratch data in `.bobbin/`: worktrees and the verify gate's ret
 
 ## Good to know
 
-- Hooks are guards against mistakes, not a security boundary. Use Bobbin on your own machine, under your own account.
+- Hooks are guards against mistakes, not a security boundary. Workers keep a shell and file tools so they can do their work, which leaves gaps (for example git through `PowerShell` is not checked); the README lists them. Use Bobbin on your own machine, under your own account.
 - Parallel stories that share a test database or ports can collide. Say so in `bobbin.yaml` notes, or lower `max_workers`.
 - Headless runs (`claude -p "/bobbin:run <change>"`) stop at the first point where the conductor would ask you.

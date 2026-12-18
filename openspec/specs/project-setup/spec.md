@@ -54,17 +54,6 @@ Setup SHALL NOT modify the repository's `.gitignore`. The working folder `.bobbi
 - **WHEN** setup finishes
 - **THEN** `git check-ignore .bobbin/worktrees` succeeds and the repository's `.gitignore` is unchanged
 
-### Requirement: Permission rules for workers
-After approval, setup SHALL write allow rules to the project's `.claude/settings.json` for file edits under `.bobbin/worktrees/**`, the verify commands named in `bobbin.yaml`, and read-only git commands, so that workers do not prompt for each call.
-
-#### Scenario: Rules written
-- **WHEN** the user approves the shown rules
-- **THEN** `.claude/settings.json` contains them and existing settings are preserved
-
-#### Scenario: Rules declined
-- **WHEN** the user declines
-- **THEN** setup states that workers will prompt for permissions and continues
-
 ### Requirement: Configuration through the scan
 Setup SHALL run `bobbin-scan` to propose `bobbin.yaml` and SHALL validate the result with the config validator.
 
@@ -85,3 +74,25 @@ Setup SHALL end with a summary of what it did and the next steps: start a change
 #### Scenario: Summary shown
 - **WHEN** setup completes
 - **THEN** the summary lists the actions taken and the next steps
+
+### Requirement: Permission rules shown, not written
+Setup SHALL NOT write Claude Code settings. It SHALL show the allow rules workers need, ready to paste, and say where they go (the project's `.claude/settings.json` or the user's own settings): file edits under `.bobbin/worktrees/**`, the verify commands named in `bobbin.yaml`, read-only git commands, and the `mcp` entries (`mcp__<server>` or `mcp__<server>__<tool>`). It SHALL report which rules are already present.
+
+#### Scenario: Rules shown
+- **WHEN** setup runs and the project has no allow rules for workers
+- **THEN** setup prints the rules and where to add them, and no settings file changes
+
+#### Scenario: Rules already present
+- **WHEN** the user has added the rules
+- **THEN** setup reports them as in place
+
+#### Scenario: MCP rules
+- **WHEN** `bobbin.yaml` lists `context7` and `github/get_file_contents`
+- **THEN** the shown rules include `mcp__context7` and `mcp__github__get_file_contents`
+
+### Requirement: MCP entries checked against configured servers
+Setup SHALL compare the servers named in `bobbin.yaml`'s `mcp` list with the MCP servers available to Claude Code in the repository, and SHALL warn about each entry whose server is not available, because workers can only use servers the session already has.
+
+#### Scenario: Server not configured
+- **WHEN** `bobbin.yaml` lists `playwright` and no `playwright` server is configured for the repository or the user
+- **THEN** setup warns that workers cannot use `playwright` until the server is added, and continues
