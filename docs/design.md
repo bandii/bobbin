@@ -49,6 +49,8 @@ Bobbin relies on agents following instructions. Hooks add a few hard guards. The
 | Node.js | Already required by OpenSpec (22.20 or newer for current OpenSpec). Runs the hook scripts and the shared installer logic, so the plugin has no `.sh` or `.ps1` files. |
 | Bobbin plugin | Skills, commands, `bobbin-worker` subagent, hooks |
 
+The scripts in `plugin/scripts/` other than the hooks, such as `tier.js`, are internal helpers for the conductor, not a command line for users.
+
 ### 3.1 Why no ticket store
 
 Draft v3 used Beads for tickets, dependencies and states. It was dropped because the plan already holds the ticket graph, and Beads only added a runtime store with its own install, single-writer rules, custom statuses and an upstream to track. With the plan in `tasks.md` and the results in git, nothing else needs storing:
@@ -284,6 +286,17 @@ It calls the existing skills and commands and copies none of their logic, so eve
 
 **Flaky steps.** A failed tier 2 or tier 3 step is rerun once before it counts. The conductor tells you when a rerun passed.
 
+**The tier script** (`plugin/scripts/tier.js`, logic in `plugin/lib/tiers.js`) runs tier 2 and tier 3 for the conductor. It is called with IDs only, never paths:
+- `node tier.js component <story-id> --change <change>` runs tier 2 in `.bobbin/worktrees/<story-id>`. `node tier.js full <change>` runs tier 3 in `.bobbin/epics/<change>`. `--deadline-minutes <n>` changes the time limit. `--change` is needed because a single-story change has an ID without a `.`.
+- Like the gate, it reads `bobbin.yaml` from the main checkout, so a story that edits the file changes nothing.
+- Tier 2 runs the `component` steps of the components that own a changed file and of the components that directly depend on them. A component that depends on a dependent is left to tier 3.
+- The changed files are the committed diff of the story worktree against the epic branch `bobbin/<change>`. A moved file counts on both sides, so both owners run, and a deleted file counts too.
+- It reports an error and runs no step when the worktree is missing, when the story has uncommitted changes (the conductor commits the worker's work first), or when `bobbin/<change>` is not an ancestor of the story's `HEAD` ("not rebased").
+- A failed step that started is rerun once; if the rerun passes, the step counts as passed and is listed under `flaky`. A step that could not start (missing program, refused `%` or `!` argument) is not rerun, because it would fail the same way. The first failure that remains stops the run.
+- It stops itself 110 minutes after it starts, under the 2-hour limit of a background Bash task. A step that is stopped or not started because of this is reported with `cutOff: true`, and its processes are killed.
+- It prints one JSON line on stdout: `tier`, `story`, `change`, `ok`, `error`, `cutOff`, `components`, `files`, `steps` (each with `component`, `name`, `ok`, `code`, `attempts`, `flaky`), `failed` (with the output tail) and `flaky`. Bad arguments and unexpected exceptions print `{"ok": false, "error": "..."}`. Exit code 0 means passed, 1 a failed or cut-off step, 2 an error with no step run.
+- The conductor will start it with `node "${CLAUDE_PLUGIN_ROOT}/scripts/tier.js" ...` through Bash with `run_in_background: true` and a `timeout` of 7200000, wait for the completion notification, and parse the JSON line. No state file is written.
+
 **Failed-verification budget.** The gate counts its failed checks per worker in `.bobbin/gate/<agent_id>.json`, independent of Claude Code's stop-retry flag. When the count reaches `max_failed_verifications`, it tells the worker to finish with `RESULT: failed` and then lets it go. The file stays, marked `exhausted`, and the conductor counts that as a failed attempt. The gate's verdict is final: if the worker ignores the instruction and still reports `RESULT: done`, the gate lets it stop (blocking forever would only burn tokens), but the conductor reads the file and counts the attempt as failed anyway. Every block counts, including a missing `STORY:` line, an invalid config or a missing worktree. A passing check deletes the file.
 
 ## 10. Merge queue
@@ -323,6 +336,7 @@ The conductor does not decide silently when something goes wrong.
 
 **Other situations where the conductor stops and asks:**
 - the worker reports `blocked`;
+- Claude Code's permission mode refused an action the work needs. In auto mode, for example, the classifier can refuse a step it judges risky, such as starting a nested `claude -p` session for a headless check. The worker then reports `blocked` with the refusal. The conductor shows it and lets you choose: allow it, do it another way, or skip the story. Bobbin never changes permission settings to get past a refusal;
 - a usage limit or session error interrupted the work;
 - a worktree or the repo is in an unexpected state;
 - the config is missing steps or a verify command does not exist;
@@ -406,6 +420,12 @@ Learned: on the retry stop `stop_hook_active` is `true`, so the gate needs its o
 - Start values for `max_workers`, retries and the failed-verification budget are placeholders until real runs.
 
 **Observed in a headless test (2026-12-18, `worker-mcp`).** `bobbin-worker` without a `tools` line and with `disallowedTools: Agent, WebFetch, WebSearch, NotebookEdit, Skill` had these tools: `Bash`, `Edit`, `Glob`, `Grep`, `Read`, `Write`, `PowerShell`, `ListAgents`, `ReportFindings`, `ToolSearch`, `advisor`, deferred ones such as `SendMessage`, `TaskStop`, `Cron*`, `Monitor`, `EnterWorktree` and `RemoteTrigger`, and every MCP tool of the session. An allowed MCP tool (`claude_ai_Excalidraw/read_me`) ran; another one (`mcp__claude_ai_Claude_Docs__guide`) was blocked with the guard's message. Accepted gap (decided 2026-12-18): the inherited `PowerShell` tool is not covered by `worker-guard`, which matches `Bash` only, so a worker can run git through it. Workers need a shell to run their tests (on Windows without Git Bash it is the only one), so it stays, and the conductor's diff check is the boundary.
+
+**Observed in a headless test (2026-12-18, `tiers`, Claude Code 2.1.329, Windows).** From a scratch repo with a stable plugin copy (`--plugin-dir`), only Bash allowed:
+- A headless `claude -p` session ran `tier.js full demo` with Bash `run_in_background`. The step took 150 s, past the 2-minute foreground limit. The session waited for the completion notification, read the JSON line and answered with `ok` and `steps`. A headless conductor can therefore start tier 3 in the background and wait for it.
+- A plugin command file containing `node "${CLAUDE_PLUGIN_ROOT}/scripts/tier.js" full demo` reached the model with the plugin's real path filled in. Skills and commands can call plugin scripts this way.
+- `--allowedTools` takes several values, so a prompt placed after it is read as a tool rule. Put the prompt first, or after `--`.
+- Auto mode can refuse such a check. Starting a worker that would run a nested `claude -p` with permission checks turned off was refused by the auto-mode classifier. The check ran after the human allowed it, without bypassing permissions (§12).
 
 **Parked ideas** (not designed yet):
 - [Ingesting work from external trackers](ideas/external-trackers.md), such as Confluence PRDs and Jira epics and stories. It would become a source for `/bobbin:go` (§8.2).

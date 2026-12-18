@@ -50,6 +50,13 @@ function changedFiles(worktree) {
   return [...new Set(files)];
 }
 
+// Files that differ between the trees of `base` and HEAD (committed changes only), as `/` paths
+// without duplicates. --no-renames turns a move into a delete plus an add, so both paths show.
+function diffFiles(worktree, base) {
+  const out = git(['diff', '--name-only', '--no-renames', '-z', base, 'HEAD', '--'], worktree);
+  return [...new Set(out.split('\0').filter(Boolean))];
+}
+
 function branchExists(name, cwd) {
   try {
     git(['rev-parse', '--verify', '--quiet', `refs/heads/${name}`], cwd);
@@ -71,4 +78,4 @@ function isMerged(branch, cwd, into = 'HEAD') {
   }
 }
 
-module.exports = { git, mainCheckout, topLevel, changedFiles, branchExists, isMerged };
+module.exports = { git, mainCheckout, topLevel, changedFiles, diffFiles, branchExists, isMerged };

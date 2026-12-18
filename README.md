@@ -26,7 +26,7 @@ The installer adds this clone as the Claude Code marketplace `bobbin` and instal
 
 Then run `/bobbin:setup` in your repository.
 
-**Status:** version 0.1.0 is the bootstrap. The plugin installs and loads. The three hooks (`verify-gate`, `worker-guard`, `archive-gate`) and the worker agent are implemented. The commands and skills are still placeholders that say which spec will implement them.
+**Status:** version 0.1.0 is the bootstrap. The plugin installs and loads. The three hooks (`verify-gate`, `worker-guard`, `archive-gate`) and the worker agent are implemented, and so is the tier script (`plugin/scripts/tier.js`), which runs the component and full test tiers for the conductor. The commands and skills are still placeholders that say which spec will implement them.
 
 ## Guards, not a security boundary
 

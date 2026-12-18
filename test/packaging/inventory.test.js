@@ -30,9 +30,32 @@ test('every inventory part is present', () => {
     'skills/bobbin-scan/SKILL.md', 'skills/planning/SKILL.md', 'skills/conductor/SKILL.md',
     'agents/bobbin-worker.md',
     'hooks/hooks.json', 'hooks/verify-gate.js', 'hooks/worker-guard.js', 'hooks/archive-gate.js',
+    'scripts/tier.js',
     'models.json', 'tested-versions.json',
   ];
   assert.deepEqual(required.filter((f) => !files.includes(f)), []);
+});
+
+test('scripts and hooks require only Node built-ins or relative paths inside plugin/', () => {
+  const builtins = new Set(require('module').builtinModules);
+  const bad = [];
+  for (const rel of files.filter((f) => /^(scripts|hooks)\/.*\.js$/.test(f))) {
+    const file = path.join(PLUGIN, rel);
+    const text = fs.readFileSync(file, 'utf8');
+    for (const m of text.matchAll(/\brequire\(\s*(['"`])([^'"`]*)\1\s*\)/g)) {
+      const spec = m[2];
+      let ok;
+      if (spec.startsWith('.')) {
+        const target = path.resolve(path.dirname(file), spec);
+        const rel2 = path.relative(PLUGIN, target);
+        ok = !rel2.startsWith('..') && !path.isAbsolute(rel2);
+      } else {
+        ok = builtins.has(spec.replace(/^node:/, ''));
+      }
+      if (!ok) bad.push(`${rel}: require('${spec}')`);
+    }
+  }
+  assert.deepEqual(bad, []);
 });
 
 test('plugin and marketplace names make the install id bobbin@bobbin', () => {

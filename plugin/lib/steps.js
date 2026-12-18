@@ -76,7 +76,9 @@ function killTree(child, platform = process.platform) {
   }
 }
 
-// Runs one step. Resolves to { name, ok, code, timedOut, tail, cmd }; never rejects.
+// Runs one step. Resolves to { name, ok, code, signal, started, timedOut, tail, cmd }; never rejects.
+// started is true once the program was launched (the child's spawn event); a step that could not
+// start (missing program, refused argument) has started: false.
 function runStep(step, opts = {}) {
   const platform = opts.platform || process.platform;
   const name = step.name || '(unnamed step)';
@@ -88,7 +90,7 @@ function runStep(step, opts = {}) {
       cmd = substitute(resolveCmd(step, platform), opts.id);
       spec = launchSpec(cmd, platform);
     } catch (err) {
-      resolve({ name, ok: false, code: null, timedOut: false, tail: err.message, cmd });
+      resolve({ name, ok: false, code: null, signal: null, started: false, timedOut: false, tail: err.message, cmd });
       return;
     }
 
@@ -98,12 +100,13 @@ function runStep(step, opts = {}) {
       if (output.length > KEEP_BYTES) output = output.slice(-KEEP_BYTES);
     };
     let timedOut = false;
+    let started = false;
     let done = false;
     const finish = (result) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
-      resolve({ name, cmd, timedOut, ...result });
+      resolve({ name, cmd, timedOut, signal: null, started, ...result });
     };
 
     let child;
@@ -126,13 +129,14 @@ function runStep(step, opts = {}) {
       killTree(child, platform);
     }, minutes * 60 * 1000);
 
+    child.on('spawn', () => { started = true; });
     child.stdout.on('data', keep);
     child.stderr.on('data', keep);
     child.on('error', (err) => finish({ ok: false, code: null, tail: startError(err, cmd) }));
-    child.on('close', (code) => {
+    child.on('close', (code, signal) => {
       const tail = tailOf(output);
-      if (timedOut) finish({ ok: false, code, tail: `${tail}\n(timed out after ${minutes} minute(s))`.trim() });
-      else finish({ ok: code === 0, code, tail });
+      if (timedOut) finish({ ok: false, code, signal, tail: `${tail}\n(timed out after ${minutes} minute(s))`.trim() });
+      else finish({ ok: code === 0, code, signal, tail });
     });
   });
 }
@@ -142,11 +146,44 @@ function startError(err, cmd) {
   return `could not start ${cmd ? cmd[0] : 'step'}: ${err && err.message}`;
 }
 
+// One step with the optional deadline: each attempt gets min(own timeout, time left). Adds cutOff
+// (the deadline, not the step's own timeout, stopped it or kept it from starting).
+async function attempt(step, opts) {
+  const own = typeof step.timeout_minutes === 'number' ? step.timeout_minutes : DEFAULT_TIMEOUT_MINUTES;
+  if (typeof opts.deadline !== 'number') return { ...(await runStep(step, opts)), cutOff: false };
+  const remaining = (opts.deadline - Date.now()) / 60000;
+  if (remaining <= 0) {
+    return {
+      name: step.name || '(unnamed step)', ok: false, code: null, signal: null, started: false, timedOut: false,
+      tail: 'not started: the run deadline was reached', cmd: undefined, cutOff: true,
+    };
+  }
+  const shortened = remaining < own;
+  const r = await runStep(shortened ? { ...step, timeout_minutes: remaining } : step, opts);
+  return { ...r, cutOff: shortened && r.timedOut };
+}
+
 // Runs steps in order and stops at the first failure. Resolves to { ok, results, failed }.
+// Options: rerun (rerun a failed, started step once; adds flaky when the second run passes) and
+// deadline (epoch ms; a step stopped or not started because of it gets cutOff: true, no rerun).
+// Each result carries attempts (0 when never started) and flaky.
 async function runSteps(steps, opts = {}) {
   const results = [];
   for (const step of steps) {
-    const r = await runStep(step, opts);
+    let r = await attempt(step, opts);
+    let attempts = r.started || !r.cutOff ? 1 : 0;
+    let flaky = false;
+    if (opts.rerun && !r.ok && r.started && !r.cutOff) {
+      const second = await attempt(step, opts);
+      if (second.started || !second.cutOff) {
+        attempts = 2;
+        flaky = second.ok;
+        r = second;
+      } else {
+        r = { ...r, cutOff: true }; // no time left for the second attempt
+      }
+    }
+    r = { ...r, attempts, flaky };
     results.push(r);
     if (!r.ok) return { ok: false, results, failed: r };
   }

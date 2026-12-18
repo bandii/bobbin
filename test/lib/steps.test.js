@@ -138,3 +138,95 @@ test('@hooks.runner a .cmd step on Windows receives its arguments intact', { ski
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-rerun-')));
+// Fails the first time (creates the marker), then passes.
+const flakyCode = (marker, failWith) => `
+  const fs = require('fs'); const m = ${JSON.stringify(marker)};
+  if (fs.existsSync(m)) process.exit(0);
+  fs.writeFileSync(m, 'x'); ${failWith}`;
+
+test('@tiers.rerun a step that fails once and then passes is ok, flaky, with two attempts', async () => {
+  const dir = tmp();
+  try {
+    const r = await runSteps([nodeStep('flaky', flakyCode(path.join(dir, 'm'), 'process.exit(1)'))], { rerun: true });
+    assert.equal(r.ok, true);
+    assert.equal(r.results[0].attempts, 2);
+    assert.equal(r.results[0].flaky, true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('@tiers.rerun a step that always fails is rerun once and then fails', async () => {
+  const r = await runSteps([nodeStep('bad', 'process.exit(1)'), nodeStep('never', '')], { rerun: true });
+  assert.equal(r.ok, false);
+  assert.equal(r.failed.attempts, 2);
+  assert.equal(r.failed.flaky, false);
+  assert.equal(r.results.length, 1);
+});
+
+test('@tiers.rerun a missing program is tried once', async () => {
+  const r = await runSteps([{ name: 'nope', cmd: ['bobbin-no-such-program-xyz'] }], { rerun: true });
+  assert.equal(r.ok, false);
+  assert.equal(r.failed.attempts, 1);
+  assert.equal(r.failed.started, false);
+  assert.match(r.failed.tail, /command not found/);
+});
+
+test('@tiers.rerun a step killed by SIGKILL on its first run is rerun and flaky', { skip: process.platform === 'win32' }, async () => {
+  const dir = tmp();
+  try {
+    const r = await runSteps([nodeStep('killed', flakyCode(path.join(dir, 'm'), "process.kill(process.pid, 'SIGKILL');"))], { rerun: true });
+    assert.equal(r.ok, true);
+    assert.equal(r.results[0].attempts, 2);
+    assert.equal(r.results[0].flaky, true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('@tiers.rerun without rerun an always-failing step runs once', async () => {
+  const r = await runSteps([nodeStep('bad', 'process.exit(1)')]);
+  assert.equal(r.ok, false);
+  assert.equal(r.failed.attempts, 1);
+  assert.equal(r.failed.flaky, false);
+  assert.equal(r.failed.cutOff, false);
+});
+
+test('@tiers.rerun a deadline stops a long step early with cutOff and no rerun', async () => {
+  const started = Date.now();
+  const r = await runSteps(
+    [nodeStep('long', 'setTimeout(()=>{},60000)', { timeout_minutes: 1 })],
+    { rerun: true, deadline: Date.now() + 0.05 * 60000 },
+  );
+  assert.ok(Date.now() - started < 10000);
+  assert.equal(r.ok, false);
+  assert.equal(r.failed.cutOff, true);
+  assert.equal(r.failed.timedOut, true);
+  assert.equal(r.failed.attempts, 1);
+});
+
+test('@tiers.rerun a step after an expired deadline is cut off and never started', async () => {
+  const dir = tmp();
+  const marker = path.join(dir, 'started');
+  try {
+    const r = await runSteps(
+      [nodeStep('late', `require('fs').writeFileSync(${JSON.stringify(marker)}, 'x')`)],
+      { rerun: true, deadline: Date.now() - 1000 },
+    );
+    assert.equal(r.ok, false);
+    assert.equal(r.failed.cutOff, true);
+    assert.equal(r.failed.name, 'late');
+    assert.equal(r.failed.attempts, 0);
+    assert.equal(fs.existsSync(marker), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('@tiers.rerun a step that times out on its own limit is not cut off', async () => {
+  const r = await runSteps([nodeStep('slow', 'setTimeout(()=>{},60000)', { timeout_minutes: 0.02 })], { deadline: Date.now() + 10 * 60000 });
+  assert.equal(r.failed.timedOut, true);
+  assert.equal(r.failed.cutOff, false);
+});
