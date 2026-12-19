@@ -37,7 +37,7 @@ The report SHALL read the change's `tasks.md`, git history (commits with a `Stor
 - **THEN** the tokens of that response are counted once
 
 ### Requirement: Story numbers
-For each story the report SHALL show: state (done, running, to do), attempts, models used and whether it was escalated, failed verifications (gate blocks), flaky reruns, input, output and cache tokens per model, and wall-clock time. Flaky reruns SHALL be marked "not recorded" when no transcript holds the tier result of that story.
+For each story the report SHALL show: state (done, running, to do), attempts, models used and whether it was escalated, failed verifications (gate blocks), flaky reruns, input, output and cache tokens per model, and wall-clock time. A worker attempt SHALL be timed from its instructions to its last transcript line, and the story time SHALL leave out time spent waiting for the human. Flaky reruns SHALL be marked "not recorded" when no transcript holds the tier result of that story.
 
 #### Scenario: Escalated story
 - **WHEN** a story was finished by the escalator model
@@ -50,3 +50,35 @@ For each story the report SHALL show: state (done, running, to do), attempts, mo
 #### Scenario: Flaky reruns not recorded
 - **WHEN** the conductor never read the output of the tier runs of a story into its transcript
 - **THEN** the story row shows flaky reruns as "not recorded" and not as zero
+
+#### Scenario: Lines before the instructions
+- **WHEN** a worker transcript holds answers of the human, copied in with timestamps minutes before the worker received its instructions
+- **THEN** that attempt is timed from its instructions, so a worker that worked 21 seconds shows 21 seconds
+
+### Requirement: Run totals
+For the change the report SHALL show: stories done out of total, first-attempt pass rate, escalation rate, fix stories and red-epic episodes, questions asked of the human, total tokens per model, estimated cost, number of sessions and total wall-clock time. Next to the wall-clock time it SHALL show the time spent waiting for the human and the active time.
+
+#### Scenario: Totals
+- **WHEN** a change has six stories, five passed on the first attempt and one was escalated
+- **THEN** the totals show 6/6 done, a first-attempt pass rate of 83% and an escalation rate of 17%
+
+## ADDED Requirements
+
+### Requirement: Run time
+Wall-clock time SHALL count only the run: in each session, from the `/bobbin:run <change>` prompt to the end of the last script call or worker of that change. Time spent waiting for the human SHALL be the time in which the session waited for an answer or the next prompt while no worker or check of the run was running. Active time SHALL be the wall-clock time minus that wait.
+
+#### Scenario: Work before and after the run
+- **WHEN** a session planned the change for 9 minutes before `/bobbin:run add-upload`, and went on with other work after the run finished
+- **THEN** neither the planning nor the later work is part of the wall-clock time, and the report gives the same times each time it runs
+
+#### Scenario: Waiting for an answer
+- **WHEN** the conductor asked a question, no worker or check ran, and the human answered 2 minutes later
+- **THEN** the 2 minutes count as waiting for the human and not as active time
+
+#### Scenario: Worker runs during a question
+- **WHEN** a worker kept running while a question was open for 2 minutes
+- **THEN** the time the worker ran counts as active time and not as waiting
+
+#### Scenario: Idle until the next prompt
+- **WHEN** the conductor ended its turn with nothing running, and the human typed the next prompt for the run 4 minutes later
+- **THEN** the 4 minutes count as waiting for the human

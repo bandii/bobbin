@@ -22,6 +22,12 @@ Observed in the transcripts of the headless tests (Claude Code 2.1.329, 2026-12-
 - A finished background Bash task appears as a `user` line with `<task-notification>`, its `<tool-use-id>`, `<status>` (`completed` or `failed`) and `<summary>` with the exit code. The command's output is in a temporary file, not in the transcript. It reaches the transcript only when the conductor reads that file.
 - A `cost-state` line holds Claude Code's own cost total. The report does not use it, because the spec requires prices from `models.json`.
 
+Observed in the interactive run of this change (2026-12-19), which the first report timed wrong:
+- **A worker transcript can start before the brief.** The answers the human gave to AskUserQuestion were copied into the next worker's file as `attachment` lines of type `queued_command`, with their own earlier timestamps. Here they were 3 minutes and 21 seconds before the brief. `report.handback` showed 3m 18s for a worker that worked 21 seconds.
+- **A session holds more than the run.** This session began with `/openspec-propose` 9 minutes before `/bobbin:run report`, and went on with other work after the run finished.
+- **Prompts typed by the human** are `user` lines with `origin.kind` `human`. Task notifications have `origin.kind` `task-notification`, and agent hand-backs `peer`.
+- **Waits for the human:** two AskUserQuestion calls waited 37 seconds and 2m 21s for the answer. After the run finished, the session ended its turn (`stop_reason` `end_turn`) and waited 3m 40s for the next prompt.
+
 ## Goals / Non-Goals
 
 **Goals:**
@@ -75,7 +81,7 @@ Alternative considered: scan every project folder and match on the `cwd` field. 
 ### 4. Reading one transcript
 
 `readTranscript(file)` reads the file line by line and skips lines that are not valid JSON. A session can still be open and end in a half-written line. It returns:
-- `start` and `end`: the first and last `timestamp`;
+- `start` and `end`: the first and last `timestamp`. For a worker, `start` is the timestamp of its first `user` line (the brief), so lines copied in before it do not count (decision 10);
 - `usage`: tokens per full model ID, summed once per `message.id`, taking the last line of each ID (delta scenario "Message counted once"). Lines with model `<synthetic>` and lines without `usage` are skipped;
 - for workers:
   - `story`: from the first `STORY: <id>` line in the brief (the first `user` message), else from the last one in the final assistant message;
@@ -111,7 +117,7 @@ Story rows (regular stories from `tasks.md`; fix stories get their own rows belo
 | Failed verifications | Sum of `gateBlocks` over the attempts. |
 | Flaky reruns | Sum of `flaky` entries in `tierResults` with this story. "not recorded" when the story had a `tier.js component` run but no tier result for it is in a transcript, or it had no tier run at all. |
 | Tokens | Input, output, cache write and cache read per model, summed over the attempts. |
-| Time | From the start of the first attempt to the end of the last attempt. |
+| Time | From the brief of the first attempt to the end of the last attempt, minus waiting for the human in that span (decision 10). |
 
 Run totals:
 
@@ -125,7 +131,9 @@ Run totals:
 | Questions | Sum of `questions` over the conductor sessions. |
 | Tokens and cost | Per model over conductor sessions and all workers, with a conductor row and a workers row. |
 | Sessions | Number of conductor sessions found. |
-| Time | Sum over the sessions of end minus start. Workers run inside a session, so they are not added again. |
+| Wall-clock time | Sum over the sessions of the run interval (decision 10). Workers run inside a session, so they are not added again. |
+| Waiting for the human | Sum over the sessions of the waits in decision 10. |
+| Active time | Wall-clock time minus waiting for the human. |
 
 Example: six stories, five done with one attempt, one done with a haiku attempt and a sonnet attempt. Done is 6/6, the first-attempt pass rate is 5/6 = 83% and the escalation rate is 1/6 = 17%.
 
@@ -150,12 +158,33 @@ A change is known when `openspec/changes/<change>/` exists in the main checkout 
 
 `--save` writes the printed text plus a first line `Saved on <YYYY-MM-DD>` to `openspec/changes/<change>/bobbin-report.md` in the main checkout, and replaces an existing file. It fails with exit 2 when that folder does not exist. The script does not commit; the human commits the file with the change.
 
+### 10. Time
+
+Times are used to improve Bobbin, so they count only the run and leave out the human. The reader works them out per conductor session from timestamps alone. The example values are from the run of this change.
+
+- **Worker attempt.** From the worker's first `user` line (the brief) to its last line. `attachment` lines before the brief are ignored. Attempts are ordered by this start.
+- **Run interval.** One per session:
+  - It starts at the first line that matched the change in decision 3: the `/bobbin:run <change>` prompt or the conductor `Skill` call. Here: 17:00:29, not the session start at 16:51:23.
+  - It ends at the latest run activity: the result or `<task-notification>` of the last Bash call that runs `epic.js` or `tier.js` with the change, or the end of the last worker of the change. Other calls, such as `report.js` or `node -e`, do not extend it. So the times stay the same each time the report runs.
+- **Busy intervals.** Each worker attempt, and each background Bash call of the run, from its `tool_use` to its `<task-notification>`.
+- **Waiting for the human.** Inside the run interval, the union of:
+  - each `AskUserQuestion` call, from its `tool_use` to its `tool_result` (matched by ID);
+  - each gap from an assistant line with `stop_reason` `end_turn` to the next `user` line with `origin.kind` `human`.
+
+  The busy intervals are subtracted from these waits. The conductor keeps workers running while a question is open, and that is run time, not waiting.
+- **Active time.** The run interval minus waiting for the human.
+
+Expected for this change's session: about 36 minutes wall-clock (17:00:29 to the last full run at about 17:36:46), about 6m 38s waiting (37s, 2m 21s and 3m 40s), about 30 minutes active, and 21 seconds for `report.handback`.
+
+Alternative considered: Claude Code's `totalDuration` in `cost-state`. Rejected: it covers the whole session and does not separate the waits.
+
 ## Risks / Trade-offs
 
 - [Claude Code changes its transcript format] → The reader takes only a few fields and skips what it does not know. A missing field gives `missing`, not a crash. `docs/design.md` §18 records the version the format was checked with.
 - [Very long folder paths get a shortened slug] → The slug rule is tested for normal paths only. When the folder is not found, the report says where it looked. Scanning all project folders by `cwd` is a later fix if this happens.
 - [Flaky reruns are often "not recorded"] → The conductor reads tier output only when it needs it. This is accepted rather than adding a log (delta scenario "Flaky reruns not recorded").
 - [Big transcripts] → Files are read line by line and only kept as small records. A run with dozens of workers reads in seconds.
+- [The run end depends on how the conductor calls its scripts] → It matches `epic.js` and `tier.js` with the change in a Bash command, as the conductor skill does. A conductor that ran them another way would end the interval early. The tests pin the forms the skill uses.
 - [Command text matching is loose] → Bash commands are matched on `epic.js`, `tier.js` and the change name. A conductor of another change in the same session is told apart by the change name in the command.
 - [Earlier runs have briefs without the `STORY:` line] → Those workers link through their result block. A worker of such a run that has no result block counts as unlinked and is listed under missing data.
 
