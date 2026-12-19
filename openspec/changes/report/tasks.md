@@ -16,17 +16,17 @@ Story: transcripts
 Paths: plugin/lib/transcripts.js, test/lib/transcripts.test.js
 Acceptance: given a temp projects folder with one conductor session of `demo` and two worker subagents, the reader returns the session with its questions, fix prepares and tier runs, and each worker with its story, model, gate blocks and tokens counted once per message ID
 
-- [ ] 2.1 Create `plugin/lib/transcripts.js` with `projectsDir(env)`, `slug(folder)` and `projectDir(main, { env, platform })` per design.md decision 3. Verify with `@report.transcripts` tests in `test/lib/transcripts.test.js`:
+- [x] 2.1 Create `plugin/lib/transcripts.js` with `projectsDir(env)`, `slug(folder)` and `projectDir(main, { env, platform })` per design.md decision 3. Verify with `@report.transcripts` tests in `test/lib/transcripts.test.js`:
   - `D:\repo\bobbin` gives `D--repo-bobbin`, and `/home/a/my.repo` gives `-home-a-my-repo`;
   - `CLAUDE_CONFIG_DIR` replaces `~/.claude`;
   - on `win32` a folder that differs only in letter case is found;
   - a missing folder gives `null` and the path that was tried.
-- [ ] 2.2 Add `readTranscript(file)` per design.md decision 4: timestamps, usage per full model ID, skip of bad lines and `<synthetic>`. Verify with `@report.transcripts` tests on synthetic JSONL written to a temp folder (never copies of real transcripts):
+- [x] 2.2 Add `readTranscript(file)` per design.md decision 4: timestamps, usage per full model ID, skip of bad lines and `<synthetic>`. Verify with `@report.transcripts` tests on synthetic JSONL written to a temp folder (never copies of real transcripts):
   - three lines with the same `message.id` count their usage once (delta scenario "Message counted once");
   - two models give two usage entries with input, output, 5m and 1h cache writes and cache reads;
   - a half-written last line is skipped;
   - `start` and `end` are the first and last timestamps.
-- [ ] 2.3 Add `findRuns(projectDir, change)`, which returns the conductor sessions of the change with their worker records (design.md decisions 3 and 4). Verify with `@report.transcripts` tests:
+- [x] 2.3 Add `findRuns(projectDir, change)`, which returns the conductor sessions of the change with their worker records (design.md decisions 3 and 4). Verify with `@report.transcripts` tests:
   - a session is found through a `queue-operation` `/bobbin:run demo`, through a `<command-name>/bobbin:run</command-name>` line, and through a `Skill` call to `bobbin:conductor` with `args` `demo 2`;
   - a session for `/bobbin:run demo-two` does not match `demo`;
   - a subagent whose `.meta.json` has another `agentType` is ignored (delta scenario "Other sessions ignored");

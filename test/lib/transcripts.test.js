@@ -1,0 +1,151 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const T = require('../../plugin/lib/transcripts');
+
+function tmp() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-tr-'));
+}
+function jsonl(file, lines) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, lines.map((l) => (typeof l === 'string' ? l : JSON.stringify(l))).join('\n') + '\n');
+}
+const user = (text, ts) => ({ type: 'user', timestamp: ts, message: { role: 'user', content: text } });
+const asst = (id, model, usage, content, ts) => ({
+  type: 'assistant', timestamp: ts, message: { id, model, usage, content: content || [{ type: 'text', text: 'x' }] },
+});
+const tool = (id, name, input, mid, ts) => asst(mid, 'claude-haiku-5-5', { input_tokens: 1, output_tokens: 1 }, [{ type: 'tool_use', id, name, input }], ts);
+
+test('@report.transcripts slug and projectsDir', () => {
+  assert.strictEqual(T.slug('D:\\repo\\bobbin'), 'D--repo-bobbin');
+  assert.strictEqual(T.slug('/home/a/my.repo'), '-home-a-my-repo');
+  assert.strictEqual(T.projectsDir({ CLAUDE_CONFIG_DIR: '/cfg' }), path.join('/cfg', 'projects'));
+  assert.strictEqual(T.projectsDir({}), path.join(os.homedir(), '.claude', 'projects'));
+});
+
+test('@report.transcripts projectDir finds, ignores case on win32, and reports misses', () => {
+  const cfg = tmp();
+  fs.mkdirSync(path.join(cfg, 'projects', 'D--repo-bobbin'), { recursive: true });
+  const env = { CLAUDE_CONFIG_DIR: cfg };
+  const hit = T.projectDir('D:\\repo\\bobbin', { env, platform: 'linux' });
+  assert.strictEqual(hit.dir, path.join(cfg, 'projects', 'D--repo-bobbin'));
+  const lower = T.projectDir('d:\\repo\\bobbin', { env, platform: 'win32' });
+  assert.strictEqual(lower.dir, path.join(cfg, 'projects', 'D--repo-bobbin'));
+  const miss = T.projectDir('d:\\repo\\bobbin', { env, platform: 'linux' });
+  assert.strictEqual(miss.dir, null);
+  assert.strictEqual(miss.tried, path.join(cfg, 'projects', 'd--repo-bobbin'));
+});
+
+test('@report.transcripts readTranscript counts a message id once, per model', () => {
+  const d = tmp();
+  const f = path.join(d, 's.jsonl');
+  const u1 = { input_tokens: 5, output_tokens: 1, cache_read_input_tokens: 10, cache_creation: { ephemeral_5m_input_tokens: 2, ephemeral_1h_input_tokens: 3 } };
+  const u2 = { ...u1, output_tokens: 7 };
+  jsonl(f, [
+    asst('m1', 'claude-haiku-5-5', u1, null, '2026-01-01T00:00:01Z'),
+    asst('m1', 'claude-haiku-5-5', u1, null, '2026-01-01T00:00:02Z'),
+    asst('m1', 'claude-haiku-5-5', u2, null, '2026-01-01T00:00:03Z'),
+    asst('m2', 'claude-sonnet-5-5', { input_tokens: 100, output_tokens: 50 }, null, '2026-01-01T00:00:04Z'),
+    asst('m3', '<synthetic>', { input_tokens: 999, output_tokens: 999 }, null, '2026-01-01T00:00:05Z'),
+    '{"type":"assistant","timestamp":"2026-01-01T0',
+  ]);
+  const r = T.readTranscript(f);
+  assert.deepStrictEqual(Object.keys(r.usage).sort(), ['claude-haiku-5-5', 'claude-sonnet-5-5']);
+  assert.deepStrictEqual(r.usage['claude-haiku-5-5'], { input: 5, output: 7, cacheWrite5m: 2, cacheWrite1h: 3, cacheRead: 10 });
+  assert.strictEqual(r.usage['claude-sonnet-5-5'].input, 100);
+  assert.strictEqual(r.start, '2026-01-01T00:00:01Z');
+  assert.strictEqual(r.end, '2026-01-01T00:00:05Z');
+});
+
+const META = (model) => ({ agentType: 'bobbin:bobbin-worker', model, toolUseId: 't', finished: true });
+const brief = (id) => `# Story ${id}\n\nStory: mul\n\nretry notes:\nSTORY: <story-id>\n\nSTORY: ${id}\n`;
+
+function conductor(dir, sid, lines) {
+  jsonl(path.join(dir, `${sid}.jsonl`), lines);
+}
+
+test('@report.transcripts findRuns matches the three command forms and not a longer name', () => {
+  const d = tmp();
+  conductor(d, 'a', [{ type: 'queue-operation', operation: 'enqueue', timestamp: '2026-01-01T00:00:00Z', content: '/bobbin:run demo' }]);
+  conductor(d, 'b', [user('<command-name>/bobbin:run</command-name>\n<command-args>demo</command-args>', '2026-01-01T00:00:01Z')]);
+  conductor(d, 'c', [tool('t1', 'Skill', { skill: 'bobbin:conductor', args: 'demo 2' }, 'x1', '2026-01-01T00:00:02Z')]);
+  conductor(d, 'e', [{ type: 'queue-operation', timestamp: '2026-01-01T00:00:03Z', content: '/bobbin:run demo-two' }]);
+  conductor(d, 'f', [tool('t1', 'Skill', { skill: 'bobbin:conductor', args: 'demo-two' }, 'x1', '2026-01-01T00:00:04Z')]);
+  const runs = T.findRuns(d, 'demo');
+  assert.deepStrictEqual(runs.map((r) => r.id), ['a', 'b', 'c']);
+  assert.ok(runs.every((r) => r.subagentsMissing === true));
+});
+
+test('@report.transcripts findRuns reads workers, story, result, model and gate blocks', () => {
+  const d = tmp();
+  conductor(d, 's1', [{ type: 'queue-operation', timestamp: '2026-01-01T00:00:00Z', content: '/bobbin:run demo' }]);
+  const sub = path.join(d, 's1', 'subagents');
+  const gate = 'Stop hook feedback: verify-gate (failed check: test)';
+  jsonl(path.join(sub, 'agent-1.jsonl'), [
+    user(brief('demo.mul'), '2026-01-01T00:01:00Z'),
+    user(gate, '2026-01-01T00:01:10Z'),
+    user(gate, '2026-01-01T00:01:20Z'),
+    asst('w1', 'claude-haiku-5-5', { input_tokens: 3, output_tokens: 4 }, [{ type: 'text', text: 'ok\nSTORY: demo.mul\nRESULT: done\nREASON: fine' }], '2026-01-01T00:01:30Z'),
+    asst('w1', 'claude-haiku-5-5', { input_tokens: 3, output_tokens: 4 }, [{ type: 'text', text: 'ok\nSTORY: demo.mul\nRESULT: done\nREASON: fine' }], '2026-01-01T00:01:31Z'),
+  ]);
+  fs.writeFileSync(path.join(sub, 'agent-1.meta.json'), JSON.stringify(META('haiku')));
+  // no brief story line: story from the final message; no result block
+  jsonl(path.join(sub, 'agent-2.jsonl'), [
+    user('# Story demo.add\n\nStory: add\n', '2026-01-01T00:02:00Z'),
+    asst('w2', 'claude-sonnet-5-5', { input_tokens: 1, output_tokens: 1 }, [{ type: 'text', text: 'STORY: demo.add\nRESULT: blocked\nREASON: x' }], '2026-01-01T00:02:30Z'),
+  ]);
+  fs.writeFileSync(path.join(sub, 'agent-2.meta.json'), JSON.stringify(META('sonnet')));
+  jsonl(path.join(sub, 'agent-3.jsonl'), [
+    user('# Story demo.sub\n', '2026-01-01T00:03:00Z'),
+    asst('w3', 'claude-sonnet-5-5', { input_tokens: 1, output_tokens: 1 }, [{ type: 'text', text: 'ran out\nSTORY: demo.sub' }], '2026-01-01T00:03:30Z'),
+  ]);
+  fs.writeFileSync(path.join(sub, 'agent-3.meta.json'), JSON.stringify(META('opus')));
+  // another agent type is ignored
+  jsonl(path.join(sub, 'agent-4.jsonl'), [user('STORY: demo.zzz', '2026-01-01T00:04:00Z')]);
+  fs.writeFileSync(path.join(sub, 'agent-4.meta.json'), JSON.stringify({ agentType: 'Explore', model: 'haiku' }));
+
+  const [run] = T.findRuns(d, 'demo');
+  assert.strictEqual(run.subagentsMissing, false);
+  assert.strictEqual(run.workers.length, 3);
+  const [w1, w2, w3] = run.workers;
+  assert.strictEqual(w1.story, 'demo.mul');
+  assert.strictEqual(w1.result, 'done');
+  assert.strictEqual(w1.model, 'haiku');
+  assert.strictEqual(w1.gateBlocks, 2);
+  assert.strictEqual(w1.usage['claude-haiku-5-5'].input, 3);
+  assert.strictEqual(w2.story, 'demo.add');
+  assert.strictEqual(w2.result, 'blocked');
+  assert.strictEqual(w2.gateBlocks, 0);
+  assert.strictEqual(w3.story, 'demo.sub');
+  assert.strictEqual(w3.result, 'none');
+});
+
+test('@report.transcripts findRuns collects questions, fix prepares, tier runs and tier results', () => {
+  const d = tmp();
+  const notice = (id, status, code) => user(`<task-notification><tool-use-id>${id}</tool-use-id><status>${status}</status><summary>Background command exited with exit code ${code}</summary></task-notification>`, '2026-01-01T00:00:09Z');
+  const result = (id, text) => ({ type: 'user', timestamp: '2026-01-01T00:00:10Z', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: text }] } });
+  conductor(d, 's1', [
+    { type: 'queue-operation', timestamp: '2026-01-01T00:00:00Z', content: '/bobbin:run demo' },
+    tool('q1', 'AskUserQuestion', { questions: [] }, 'a1', '2026-01-01T00:00:01Z'),
+    tool('q2', 'AskUserQuestion', { questions: [] }, 'a2', '2026-01-01T00:00:02Z'),
+    tool('p1', 'Bash', { command: 'node plugin/scripts/epic.js prepare demo.fix-1' }, 'a3', '2026-01-01T00:00:03Z'),
+    tool('p2', 'Bash', { command: 'node plugin/scripts/epic.js prepare demo.fix-2' }, 'a4', '2026-01-01T00:00:03Z'),
+    tool('p3', 'Bash', { command: 'node plugin/scripts/epic.js prepare demo.mul' }, 'a5', '2026-01-01T00:00:03Z'),
+    tool('t1', 'Bash', { command: 'node plugin/scripts/tier.js full', run_in_background: true }, 'a6', '2026-01-01T00:00:04Z'),
+    result('t1', 'Command running in background with ID: abc'),
+    notice('t1', 'failed', 1),
+    tool('t2', 'Bash', { command: 'node plugin/scripts/tier.js component demo.mul' }, 'a7', '2026-01-01T00:00:05Z'),
+    result('t2', '{"tier":"component","story":"demo.mul","steps":[],"flaky":["unit"]}\nother line'),
+  ]);
+  const [run] = T.findRuns(d, 'demo');
+  assert.strictEqual(run.questions, 2);
+  assert.deepStrictEqual(run.fixPrepares, ['demo.fix-1', 'demo.fix-2']);
+  assert.deepStrictEqual(run.tierRuns, [
+    { form: 'full', story: null, exitCode: 1 },
+    { form: 'component', story: 'demo.mul', exitCode: 0 },
+  ]);
+  assert.deepStrictEqual(run.tierResults, [{ tier: 'component', story: 'demo.mul', flaky: ['unit'] }]);
+});
