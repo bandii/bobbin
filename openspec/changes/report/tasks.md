@@ -80,7 +80,7 @@ Paths: plugin/lib/report-markdown.js, test/lib/report-markdown.test.js
 Depends: numbers
 Acceptance: `render` of a report with an escalated story, an unknown model and a missing session shows the story table, the totals, "Estimated cost (USD, prices of 2026-12-16)", `unknown` for that model's cost, and a "Missing data" section naming `cleanupPeriodDays`
 
-- [ ] 4.1 Create `plugin/lib/report-markdown.js` with `render(report, { date })`. It returns Markdown with:
+- [x] 4.1 Create `plugin/lib/report-markdown.js` with `render(report, { date })`. It returns Markdown with:
   - a title with the change and the date;
   - a story table (state, attempts, models, escalated, failed verifications, flaky reruns, time);
   - a token table per model with the estimated cost;

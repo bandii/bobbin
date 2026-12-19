@@ -1,0 +1,100 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const { compute } = require('../../plugin/lib/report.js');
+const { render } = require('../../plugin/lib/report-markdown.js');
+const { loadModels } = require('../../plugin/lib/models.js');
+
+const models = loadModels();
+const u = (input, output = 0) => ({ input, output, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0 });
+const story = (key, done = true) => ({ id: `demo.${key}`, key, title: key, tasks: [{ done }] });
+const worker = (storyId, alias, extra = {}) => ({
+  id: `w-${storyId}-${alias}`,
+  story: storyId,
+  result: 'done',
+  gateBlocks: 0,
+  model: alias,
+  start: '2026-12-19T10:00:00.000Z',
+  end: '2026-12-19T10:05:00.000Z',
+  usage: {},
+  ...extra,
+});
+const session = (workers = [], extra = {}) => ({
+  id: 's1',
+  start: '2026-12-19T09:00:00.000Z',
+  end: '2026-12-19T11:00:00.000Z',
+  usage: {},
+  questions: 2,
+  fixPrepares: [],
+  workers,
+  tierRuns: [],
+  tierResults: [],
+  ...extra,
+});
+const base = (over) => ({ change: 'demo', stories: [], commits: [], worktrees: [], sessions: [], models, ...over });
+const DATE = '2026-12-19';
+
+function rich() {
+  const ws = [
+    worker('demo.a', 'haiku', { gateBlocks: 2, usage: { 'claude-haiku-5-5': u(1000, 500) } }),
+    worker('demo.a', 'sonnet', { usage: { 'claude-mystery-9': u(7, 8) } }),
+  ];
+  return compute(base({
+    stories: [story('a'), story('b')],
+    sessions: [session(ws, { usage: { 'claude-sonnet-5-5': u(2000, 100) }, subagentsMissing: true })],
+  }));
+}
+
+test('@report.markdown render shows the story table, totals and the cost heading', () => {
+  const md = render(rich(), { date: DATE });
+  assert.match(md, /# .*demo.*2026-12-19/);
+  for (const col of ['State', 'Attempts', 'Models', 'Escalated', 'Failed verifications', 'Flaky reruns', 'Time']) {
+    assert.ok(md.includes(col), col);
+  }
+  assert.match(md, /\| demo\.a \| done \| 2 \| haiku, sonnet \| yes \| 2 \| not recorded \| 5m 0s \|/);
+  for (const label of ['Done', 'First-attempt pass rate', 'Escalation rate', 'Fix stories', 'Red-epic episodes', 'Questions', 'Sessions', 'Time']) {
+    assert.ok(md.includes(`| ${label} |`), label);
+  }
+  assert.ok(md.includes(`Estimated cost (USD, prices of ${models.prices_date})`));
+  assert.ok(md.includes('claude-haiku-5-5'));
+});
+
+test('@report.markdown render prints words, never 0, for unknown, not recorded and n/a', () => {
+  const md = render(rich(), { date: DATE });
+  assert.match(md, /claude-mystery-9 \| 7 \| 8 \| 0 \| 0 \| 0 \| unknown \|/);
+  assert.ok(md.includes('not recorded'));
+  const none = render(compute(base({ stories: [story('a', false)] })), { date: DATE });
+  assert.match(none, /\| demo\.a \| to do \| missing \| missing \| missing \| missing \| missing \| missing \|/);
+  assert.match(none, /\| First-attempt pass rate \| missing \|/);
+  assert.match(none, /\| Time \| missing \|/);
+  const empty = render(compute(base({ stories: [story('a', false)], sessions: [session([])] })), { date: DATE });
+  assert.match(empty, /\| First-attempt pass rate \| n\/a \|/);
+});
+
+test('@report.markdown render names the missing sessions, stories and cleanupPeriodDays', () => {
+  const md = render(rich(), { date: DATE });
+  assert.ok(md.includes('## Missing data'));
+  assert.ok(md.includes('demo.b'));
+  assert.ok(md.includes('s1'));
+  assert.ok(md.includes('cleanupPeriodDays'));
+  const noSessions = render(compute(base({ stories: [story('a')] })), { date: DATE });
+  assert.ok(noSessions.includes('## Missing data'));
+  assert.ok(noSessions.includes('cleanupPeriodDays'));
+});
+
+test('@report.markdown render has no Missing data section when nothing is missing', () => {
+  const r = compute(base({
+    stories: [story('a')],
+    sessions: [session([worker('demo.a', 'haiku', { usage: { 'claude-haiku-5-5': u(10) } })])],
+  }));
+  const md = render(r, { date: DATE });
+  assert.ok(!md.includes('Missing data'));
+  assert.ok(!md.includes('cleanupPeriodDays'));
+});
+
+test('@report.markdown render gives the same output for the same input', () => {
+  const r = rich();
+  assert.equal(render(r, { date: DATE }), render(r, { date: DATE }));
+});
