@@ -486,6 +486,25 @@ Learned: on the retry stop `stop_hook_active` is `true`, so the gate needs its o
   - `/bobbin:run fail`, a story in a component whose story step always exits 1, with `retries: { worker: 1, escalator: 0, max_failed_verifications: 1 }`: the worker finished with `RESULT: failed`, the conductor discarded the worktree and branch, left `bobbin/fail` untouched, and ended with a summary naming the story, the reason, the attempts used and the failure-dialogue options, and that `/bobbin:run fail` resumes ("Failure in headless mode").
 - Also learned: on Node 24, `node --test test/` treats the folder as a module and fails ("Cannot find module"); story steps need file globs such as `test/*.test.js`. A file another plugin wrote into the scratch repo and that got committed (memsearch) was caught by the config ownership check at `epic.js start`, and the headless run stopped with the fix options. `/bobbin:setup` must show at least `Bash(cd:*)`, `Bash(node:*)` (for the plugin scripts) and `Bash(git:*)`, plus the programs of the repo's story steps.
 
+**Observed in a real run of the report (2026-12-19, `report`, Claude Code 2.1.329, Windows).** Two runs were checked.
+
+The first was the interactive `/bobbin:run report` session that built the report. `report.js report` read it partway through the run:
+- The workers of an interactive session end with a `SubagentHandback` tool call, not a text message. Their result block is inside the tool input.
+- The first reader looked only at text. So the two workers whose briefs still had the placeholder `STORY: <story-id>` showed 0 attempts, and `result` was `none` for every worker.
+- Story `report.handback` fixed this. The reader now also takes the string values of a `SubagentHandback` input. After it, all six workers showed with their model and time.
+
+The second was a headless run in a scratch repo:
+- Setup: a stable plugin copy from the epic, models `haiku` worker and `sonnet` escalator, `retries: { worker: 1, escalator: 0 }`, and a committed change `demo` with two independent stories.
+- It ran as `claude -p "/bobbin:run demo" --plugin-dir <copy> --output-format json --allowedTools Agent Skill Read Glob Grep Edit Write "Bash(cd:*)" "Bash(node:*)" "Bash(git:*)"`. Auto mode allowed the nested run.
+- Both stories merged on the first attempt. Then `node <copy>/scripts/report.js demo` ran in the scratch repo, exited 0 and changed no tracked file.
+
+What the headless run showed:
+- **Sessions and workers found.** The report found the one conductor session and both workers, with no "Missing data" section. Each brief had the line `STORY: demo.add` or `STORY: demo.mul`, so the workers were linked through the brief. In `-p` mode the workers ended with a plain text message, not `SubagentHandback`.
+- **Tokens match.** The tokens per model equal the session's `cost-state` `modelUsage` exactly. They are 44, 3,724, 34,269 and 936,836 for `claude-sonnet-5-5` (input, output, 1h cache writes, cache reads), and 20, 2,807, 24,753 and 142,231 for `claude-haiku-5-5` (input, output, 5m cache writes, cache reads). The estimated cost, $0.2681 and $0.0059, also matches `costUSD`, because `models.json` holds the same prices.
+- **Prompt recorded twice.** The prompt `/bobbin:run demo` appears as a `queue-operation` line and as a `user` line with `<command-name>/bobbin:run</command-name>` and `<command-args>demo</command-args>`. Both forms are matched, which answers the open question of the `report` change.
+- **Flaky reruns "not recorded".** Both stories showed flaky reruns as "not recorded", as expected. The tier output stays in the task's output file. That file also ends with a line `[exited with code 0]` after the JSON, so a reader of it must look for the JSON line and not take the last line.
+- **Also seen.** The memsearch plugin's session hook created an untracked folder named `C` plus U+F03A (a stand-in for `:`) holding `Users/.../.memsearch/memory` in the scratch repo. Bobbin did not write it. It shows in `git status`, and it would stop `epic.js start` through the ownership check if it were committed.
+
 **Parked ideas** (not designed yet):
 - [Ingesting work from external trackers](ideas/external-trackers.md), such as Confluence PRDs and Jira epics and stories. It would become a source for `/bobbin:go` (§8.2).
 - [User-defined agents](ideas/user-agents.md), such as a docs writer with its own checks for `tests: none` components, started instead of `bobbin-worker` (§5.1, §7).

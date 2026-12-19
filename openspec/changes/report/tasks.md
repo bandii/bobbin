@@ -116,7 +116,7 @@ Story: real-run
 Paths: docs/design.md
 Depends: command
 
-- [ ] 6.1 Do this check in the main session with the human, not in a worker: a worker may run only its step programs, `cd` and read-only git, so it cannot start `claude -p`. Make a stable copy of `plugin/` outside the repo. In a scratch git repo with a `bobbin.yaml` and a committed change `demo` with two small stories, run `claude -p "/bobbin:run demo" --plugin-dir <copy>` with the tools allowed as in design.md §18. Then run `node <copy>/scripts/report.js demo` in the scratch repo. Auto mode may refuse the nested run; if it does, ask the human to allow it, and never bypass permissions. Record in the "Observed" notes of `docs/design.md` §18, with the Claude Code version:
+- [x] 6.1 Do this check in the main session with the human, not in a worker: a worker may run only its step programs, `cd` and read-only git, so it cannot start `claude -p`. Make a stable copy of `plugin/` outside the repo. In a scratch git repo with a `bobbin.yaml` and a committed change `demo` with two small stories, run `claude -p "/bobbin:run demo" --plugin-dir <copy>` with the tools allowed as in design.md §18. Then run `node <copy>/scripts/report.js demo` in the scratch repo. Auto mode may refuse the nested run; if it does, ask the human to allow it, and never bypass permissions. Record in the "Observed" notes of `docs/design.md` §18, with the Claude Code version:
   - whether the report found the conductor session and both workers, linked by the `STORY:` line of the brief;
   - whether its token counts per model match the session's `cost-state` `modelUsage` tokens (cost may differ, because prices come from `models.json`);
   - how the `/bobbin:run` prompt was recorded (the open question in design.md);
