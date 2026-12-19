@@ -281,3 +281,39 @@ test('@hooks.verify-gate the budget comes from bobbin.yaml', async () => {
   const r = await decide(done(), w.deps);
   assert.match(r.reason, /budget \(1\) is used up/);
 });
+
+// --- hasTaggedTest ---
+
+const { hasTaggedTest } = gate;
+const tagArgs = (over) => ({
+  files: ['src/a.js', 'test/a.test.js'],
+  globs: ['test/**'],
+  id: 'epic.story-one',
+  readFile: () => '',
+  ...over,
+});
+
+test('@epic-execution.tagged-test an empty glob list passes', () => {
+  assert.equal(hasTaggedTest(tagArgs({ globs: [] })), true);
+});
+
+test('@epic-execution.tagged-test a matching test file containing the ID passes', () => {
+  const readFile = (f) => (f === 'test/a.test.js' ? "test('@epic.story-one x') // epic.story-one" : '');
+  assert.equal(hasTaggedTest(tagArgs({ readFile })), true);
+});
+
+test('@epic-execution.tagged-test a file containing only the id_safe form passes', () => {
+  const safe = require('../../plugin/lib/steps.js').idSafe('epic.story-one');
+  assert.notEqual(safe, 'epic.story-one');
+  const readFile = (f) => (f === 'test/a.test.js' ? `describe('${safe}')` : '');
+  assert.equal(hasTaggedTest(tagArgs({ readFile })), true);
+});
+
+test('@epic-execution.tagged-test a changed non-test file containing the ID fails', () => {
+  const readFile = (f) => (f === 'src/a.js' ? '// epic.story-one' : 'untagged');
+  assert.equal(hasTaggedTest(tagArgs({ readFile })), false);
+});
+
+test('@epic-execution.tagged-test a deleted test file fails', () => {
+  assert.equal(hasTaggedTest(tagArgs({ files: ['test/a.test.js'], readFile: () => '' })), false);
+});

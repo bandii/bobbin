@@ -55,3 +55,9 @@ test('@gate-and-tier-rules.guard the worker is told that only read-only git and 
   assert.match(body, /Only read-only git is allowed/);
   assert.match(body, /git restore <file>/);
 });
+
+test('@epic-execution.headless worker runs steps exactly as shown and explores with file tools', () => {
+  const body = fs.readFileSync(path.join(__dirname, '..', '..', 'plugin', 'agents', 'bobbin-worker.md'), 'utf8');
+  assert.match(body, /exactly as the conductor shows it/);
+  assert.match(body, /Do not use `ls`, `cat`, `pwd`, `mkdir`/);
+});

@@ -32,3 +32,12 @@ test('absent optional companion is shown as optional and does not change the exi
   assert.match(out, /All required items are ready\./);
   assert.deepEqual(f.installCalls(), []);
 });
+
+test('memsearch is the default optional companion and is never installed', async () => {
+  const f = fakeEnv();
+  assert.equal(await main(['--yes'], f.env), 0);
+  const out = f.output();
+  assert.match(out, /^memsearch plugin\s+optional, absent/m);
+  assert.match(out, /claude plugin install memsearch@memsearch-plugins/);
+  assert.ok(!f.installCalls().some((c) => c.join(' ').includes('memsearch')), JSON.stringify(f.installCalls()));
+});

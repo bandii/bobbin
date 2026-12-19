@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { isGlob, matchGlob, samplePath } = require('../../plugin/lib/glob.js');
+const { isGlob, matchGlob, samplePath, overlaps } = require('../../plugin/lib/glob.js');
 
 test('* matches root files only', () => {
   assert.ok(matchGlob('*', 'README.md'));
@@ -45,4 +45,28 @@ test('isGlob and samplePath', () => {
   assert.equal(samplePath('**/*.test.ts'), 'x/x.test.ts');
   assert.equal(samplePath('*'), 'x');
   assert.ok(matchGlob('src/**', samplePath('src/Upload/**')));
+});
+
+test('@epic-execution.overlap nested globs overlap', () => {
+  assert.ok(overlaps('src/Upload/**', 'src/Upload/Parser.cs'));
+  assert.ok(overlaps('src/Upload/Parser.cs', 'src/Upload/**'));
+});
+
+test('@epic-execution.overlap separate folders do not overlap', () => {
+  assert.ok(!overlaps('src/Upload/**', 'src/Api/**'));
+});
+
+test('@epic-execution.overlap equal literal paths overlap', () => {
+  assert.ok(overlaps('src/a.js', 'src/a.js'));
+  assert.ok(!overlaps('src/a.js', 'src/b.js'));
+});
+
+test('@epic-execution.overlap * does not overlap docs/**', () => {
+  assert.ok(!overlaps('*', 'docs/**'));
+  assert.ok(!overlaps('docs/**', '*'));
+});
+
+test('@epic-execution.overlap plugin/** overlaps plugin/lib/*.js', () => {
+  assert.ok(overlaps('plugin/**', 'plugin/lib/*.js'));
+  assert.ok(overlaps('plugin/lib/*.js', 'plugin/**'));
 });

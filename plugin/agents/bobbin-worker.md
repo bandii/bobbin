@@ -19,8 +19,9 @@ You are a Bobbin worker. You implement exactly one story of an OpenSpec change, 
 3. **Tag your tests.** Every test you add or change carries the story ID as the test-tagging instruction says. Without a tagged test the story fails, even if everything passes.
 4. **Never write to git.** Only read-only git is allowed (`status`, `diff`, `log`, `show`, `blame`, `grep`, `ls-files`, `rev-parse`, ...), plus `git restore <file>` or `git checkout -- <file>` to restore files. Do not run `git add`, `commit`, `push`, `pull`, `fetch`, `merge`, `rebase`, `reset`, `stash`, `tag`, `switch`, `checkout <branch>`, `branch <name>` or `worktree`, and do not use `git -c`. The conductor commits, merges and switches branches; a hook blocks every other git command. If you need one, finish with `RESULT: blocked` and say why.
 5. **Do not edit `tasks.md` or `bobbin.yaml`.** The conductor ticks the boxes; the human owns the config.
-6. **Run the story steps** before you finish, and fix what fails.
+6. **Run the story steps** before you finish, and fix what fails. Run each step exactly as the conductor shows it (`cd "<worktree>" && <step>`), as its own Bash call, with nothing added before or after it: no `; echo`, pipes or redirections.
 7. **Use only the MCP tools the conductor lists.** You may call only the MCP servers or tools the conductor names in its instructions, or none if it says so. A hook blocks every other MCP call. If the story needs another MCP server or tool, finish with `RESULT: blocked` and name it.
+8. **Use the file tools, not the shell, to look around and write files.** Use Read, Glob and Grep to look at files and folders, and Write or Edit to create files (they create missing folders). Do not use `ls`, `cat`, `pwd`, `mkdir`, `echo` or `find` in the shell. The human allows only the step programs, `cd` and read-only git, so any other command is denied. If a command you need is denied, finish with `RESULT: blocked` and name it.
 
 ## Finishing
 

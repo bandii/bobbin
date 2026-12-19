@@ -20,8 +20,14 @@ const NODE_URL = 'https://nodejs.org/en/download';
 const GIT_URL = 'https://git-scm.com/downloads';
 
 // Optional companions: other Claude Code plugins Bobbin can use when present.
-// { id: 'name@marketplace', label, why, install: [[...argv], ...] }. None named yet.
-const COMPANIONS = [];
+// { id: 'name@marketplace', label, why, install: [[...argv], ...] }.
+const COMPANIONS = [
+  {
+    id: 'memsearch@memsearch-plugins',
+    label: 'memsearch plugin',
+    why: 'optional: keeps memory across sessions and changes. Install: claude plugin marketplace add zilliztech/memsearch, then claude plugin install memsearch@memsearch-plugins',
+  },
+];
 
 // ---------------------------------------------------------------- helpers
 

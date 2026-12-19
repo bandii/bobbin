@@ -17,6 +17,19 @@ context: |
   - Configuration is a single bobbin.yaml in the repo root. Hooks are guards, not a security boundary.
   - Only the conductor (the main session) commits, merges and edits tasks.md; workers never do.
   - Keep it simple: prefer the smallest mechanism, and reuse what OpenSpec, git and Claude Code already record.
+  Writing: every artifact follows plain language (ISO 24495-1) and Simplified Technical English (ASD-STE100)
+  as far as they fit. Our own summary of the rules:
+  - Know the reader and the purpose. Put the main point first, then the details. Use headings a reader can scan.
+  - Use common words. Use one term for one thing in all artifacts, and do not change it for variety.
+  - One topic per sentence and one instruction per sentence. Aim for at most 20 words in an instruction
+    and 25 in a description. Keep paragraphs to six sentences or fewer.
+  - Use active voice and simple tenses. Write instructions in the imperative ("Run the tier script").
+  - Do not drop articles. Avoid noun stacks of more than three words, and avoid vague words
+    (various, appropriate, robust, seamless).
+  - Use numbered lists for steps in order, bullets for items, and tables for comparisons.
+  - Give a concrete example when a rule or an option is not obvious.
+  - Exceptions: keep SHALL/MUST in requirements, WHEN/THEN in scenarios, and code, commands, file names
+    and quoted text exactly as they are.
   Dogfooding: Bobbin will be used to build Bobbin itself. Changes in this repo are run with /bobbin:run,
   so their tasks.md must follow Bobbin's story format. The running plugin must be a stable copy
   (installed or loaded with --plugin-dir from outside the worktrees), never the files a worker is editing.

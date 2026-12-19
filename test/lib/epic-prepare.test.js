@@ -1,0 +1,300 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { git } = require('../../plugin/lib/git.js');
+const S = require('../../plugin/lib/epic-start.js');
+const P = require('../../plugin/lib/epic-prepare.js');
+
+// --- helpers ------------------------------------------------------------------------------
+
+const YAML = (extra = '') => `notes: Top level note
+test_tagging: Put {id} or {id_safe} in the test name
+${extra}components:
+  app:
+    paths: ["src/**"]
+    tests: none
+    notes:
+      file: src/app-notes.md
+    story:
+      - name: unit
+        cmd: ["node", "--test", "--test-name-pattern={id_safe}"]
+    component:
+      - name: comp
+        cmd: ["node", "--test"]
+  meta:
+    paths: ["bobbin.yaml", "openspec/**"]
+    tests: none
+`;
+
+function tasks(groups) {
+  return groups.map((g) => `## ${g.key}\nStory: ${g.key}\nPaths: ${g.paths}\n${g.depends ? `Depends: ${g.depends}\n` : ''}Acceptance: ok\n\n- [ ] 1.1 do ${g.key}\n`).join('\n');
+}
+
+// A repo with a started epic. opts: groups, yaml, single
+function tempEpic({ groups, extra = '', tasksText } = {}) {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'epic-prepare-')));
+  const g = (a) => git(a, dir);
+  g(['init', '-q']);
+  g(['config', 'user.name', 'T']);
+  g(['config', 'user.email', 't@example.com']);
+  g(['config', 'commit.gpgsign', 'false']);
+  fs.mkdirSync(path.join(dir, 'openspec/changes/demo'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'bobbin.yaml'), YAML(extra));
+  fs.writeFileSync(path.join(dir, 'src/app-notes.md'), 'app notes\n');
+  fs.writeFileSync(path.join(dir, 'src/x.txt'), 'x\n');
+  fs.writeFileSync(path.join(dir, 'openspec/changes/demo/tasks.md'),
+    tasksText || tasks(groups || [{ key: 'one', paths: 'src/one/**' }, { key: 'two', paths: 'src/two/**', depends: 'one' }]));
+  g(['add', '-A']);
+  g(['commit', '-q', '-m', 'init']);
+  const r = S.start(dir, 'demo', {});
+  assert.equal(r.ok, true, JSON.stringify(r));
+  return dir;
+}
+
+const cleanup = (dir) => {
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ }
+};
+
+function gateFile(dir, name, data) {
+  const d = path.join(dir, '.bobbin', 'gate');
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, name), JSON.stringify(data));
+  return path.join(d, name);
+}
+
+// A commit on the epic branch, made in the epic worktree.
+function epicCommit(dir, file, text) {
+  const epic = path.join(dir, '.bobbin', 'epics', 'demo');
+  fs.writeFileSync(path.join(epic, file), text);
+  git(['add', '-A'], epic);
+  git(['commit', '-q', '-m', `add ${file}`], epic);
+  return git(['rev-parse', 'HEAD'], epic).trim();
+}
+
+// --- prepare ----------------------------------------------------------------------------
+
+test('@epic-execution.prepare single-story change gets its worktree next to the epic without a clash', () => {
+  const dir = tempEpic({ tasksText: '## 1. Only\nPaths: src/**\n\n- [ ] 1.1 do it\n' });
+  try {
+    const epic = path.join(dir, '.bobbin', 'epics', 'demo');
+    const r = P.prepare(dir, 'demo', 'demo');
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.worktree, path.join(dir, '.bobbin', 'worktrees', 'demo'));
+    assert.ok(fs.existsSync(path.join(r.worktree, 'src/x.txt')));
+    assert.ok(fs.existsSync(epic));
+    assert.equal(git(['branch', '--show-current'], r.worktree).trim(), 'bobbin-story/demo');
+    assert.equal(r.base, git(['rev-parse', 'bobbin/demo'], dir).trim());
+    assert.deepEqual(r.paths, ['src/**']);
+    assert.deepEqual(r.model, { worker: 'sonnet', escalator: 'opus' });
+  } finally { cleanup(dir); }
+});
+
+test('@epic-execution.prepare stale counter from an earlier attempt is removed', () => {
+  const dir = tempEpic();
+  try {
+    const stale = gateFile(dir, 'agent-1.json', { failures: 3, exhausted: true, story: 'demo.one' });
+    const r = P.prepare(dir, 'demo', 'demo.one');
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.ok(!fs.existsSync(stale));
+    assert.deepEqual(r.cleared, ['agent-1.json']);
+  } finally { cleanup(dir); }
+});
+
+test('@epic-execution.prepare parallel stories keep the count file of another story', () => {
+  const dir = tempEpic();
+  try {
+    const other = gateFile(dir, 'agent-2.json', { failures: 3, exhausted: true, story: 'demo.two' });
+    const orphan = gateFile(dir, 'agent-3.json', { failures: 1, exhausted: false, story: null });
+    const mine = gateFile(dir, 'agent-1.json', { failures: 3, exhausted: true, story: 'demo.one' });
+    assert.equal(P.prepare(dir, 'demo', 'demo.one').ok, true);
+    assert.ok(fs.existsSync(other));
+    assert.ok(fs.existsSync(orphan));
+    assert.ok(!fs.existsSync(mine));
+  } finally { cleanup(dir); }
+});
+
+test('@epic-execution.prepare dependent story starts from the epic tip with the earlier commit', () => {
+  const dir = tempEpic();
+  try {
+    const tip = epicCommit(dir, 'src/one.txt', 'from story one\n');
+    const r = P.prepare(dir, 'demo', 'demo.two');
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.base, tip);
+    assert.equal(fs.readFileSync(path.join(r.worktree, 'src/one.txt'), 'utf8').replace(/\r\n/g, '\n'), 'from story one\n');
+    assert.equal(git(['rev-parse', 'HEAD'], r.worktree).trim(), tip);
+  } finally { cleanup(dir); }
+});
+
+test('@epic-execution.prepare refuses when the worktree exists and leaves its work untouched', () => {
+  const dir = tempEpic();
+  try {
+    const r1 = P.prepare(dir, 'demo', 'demo.one');
+    fs.writeFileSync(path.join(r1.worktree, 'src/work.txt'), 'work\n');
+    git(['add', '-A'], r1.worktree);
+    git(['commit', '-q', '-m', 'work'], r1.worktree);
+    fs.writeFileSync(path.join(r1.worktree, 'src/dirty.txt'), 'dirty\n');
+    const head = git(['rev-parse', 'HEAD'], r1.worktree);
+    const stale = gateFile(dir, 'agent-1.json', { failures: 1, exhausted: false, story: 'demo.one' });
+
+    const r2 = P.prepare(dir, 'demo', 'demo.one');
+    assert.equal(r2.ok, false);
+    assert.equal(r2.stage, 'worktree-exists');
+    assert.equal(git(['rev-parse', 'HEAD'], r1.worktree), head);
+    assert.equal(fs.readFileSync(path.join(r1.worktree, 'src/dirty.txt'), 'utf8'), 'dirty\n');
+    assert.ok(fs.existsSync(stale));
+  } finally { cleanup(dir); }
+});
+
+test('@epic-execution.prepare a leftover branch without a worktree is replaced', () => {
+  const dir = tempEpic();
+  try {
+    git(['branch', 'bobbin-story/demo.one', 'HEAD'], dir);
+    const tip = epicCommit(dir, 'src/new.txt', 'n\n');
+    const r = P.prepare(dir, 'demo', 'demo.one');
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(git(['rev-parse', 'HEAD'], r.worktree).trim(), tip);
+  } finally { cleanup(dir); }
+});
+
+test('@epic-execution.prepare discard removes worktree, branch and own count files', () => {
+  const dir = tempEpic();
+  try {
+    const r = P.prepare(dir, 'demo', 'demo.one');
+    const mine = gateFile(dir, 'a.json', { failures: 1, exhausted: false, story: 'demo.one' });
+    const other = gateFile(dir, 'b.json', { failures: 1, exhausted: false, story: 'demo.two' });
+    const d = P.discard(dir, 'demo', 'demo.one');
+    assert.equal(d.ok, true, JSON.stringify(d));
+    assert.ok(!fs.existsSync(r.worktree));
+    assert.equal(git(['branch', '--list', 'bobbin-story/demo.one'], dir).trim(), '');
+    assert.ok(!fs.existsSync(mine));
+    assert.ok(fs.existsSync(other));
+    // preparing again works after a discard
+    assert.equal(P.prepare(dir, 'demo', 'demo.one').ok, true);
+  } finally { cleanup(dir); }
+});
+
+test('@epic-execution.prepare discard of a missing worktree succeeds', () => {
+  const dir = tempEpic();
+  try {
+    const d = P.discard(dir, 'demo', 'demo.one');
+    assert.equal(d.ok, true);
+    assert.equal(d.removedWorktree, false);
+    assert.equal(d.removedBranch, false);
+  } finally { cleanup(dir); }
+});
+
+test('@epic-execution.prepare an unknown story gives an error and creates nothing', () => {
+  const dir = tempEpic();
+  try {
+    const before = git(['branch', '--list'], dir);
+    const r = P.prepare(dir, 'demo', 'demo.nope');
+    assert.equal(r.ok, false);
+    assert.match(r.error, /Unknown story "demo.nope"/);
+    assert.ok(!fs.existsSync(path.join(dir, '.bobbin', 'worktrees', 'demo.nope')));
+    assert.equal(git(['branch', '--list'], dir), before);
+    const bad = P.prepare(dir, 'demo', '../evil');
+    assert.equal(bad.ok, false);
+  } finally { cleanup(dir); }
+});
+
+test('@epic-execution.prepare without an epic branch is an error', () => {
+  const dir = tempEpic();
+  try {
+    const r = P.prepare(dir, 'other', 'other.one');
+    assert.equal(r.ok, false);
+    assert.match(r.error, /No epic branch/);
+  } finally { cleanup(dir); }
+});
+
+test('@epic-execution.prepare fix story gets the fix scope and the fixer model', () => {
+  const dir = tempEpic();
+  try {
+    const r = P.prepare(dir, 'demo', 'demo.fix-1');
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.fix, true);
+    assert.deepEqual(r.paths, ['src/**', 'openspec/**']);
+    assert.ok(r.exclude.includes('bobbin.yaml'));
+    assert.ok(r.exclude.includes('openspec/changes/demo/**'));
+    assert.deepEqual(r.model, { worker: 'opus', escalator: 'opus' });
+    assert.equal(git(['branch', '--show-current'], r.worktree).trim(), 'bobbin-story/demo.fix-1');
+  } finally { cleanup(dir); }
+});
+
+// --- brief ------------------------------------------------------------------------------
+
+test('@epic-execution.prepare brief has the story section verbatim and the absolute worktree path', () => {
+  const dir = tempEpic();
+  try {
+    const r = P.prepare(dir, 'demo', 'demo.one');
+    const text = fs.readFileSync(path.join(dir, '.bobbin/epics/demo/openspec/changes/demo/tasks.md'), 'utf8').replace(/\r\n/g, '\n');
+    const section = text.split('## two')[0].replace(/\s+$/, '');
+    assert.ok(path.isAbsolute(r.worktree));
+    assert.ok(r.brief.includes(section), r.brief);
+    assert.ok(!r.brief.includes('do two'));
+    assert.ok(r.brief.includes(r.worktree));
+    assert.ok(r.brief.includes('demo.one'));
+  } finally { cleanup(dir); }
+});
+
+test('@epic-execution.prepare brief has paths, notes and test tagging with the ID filled in', () => {
+  const dir = tempEpic();
+  try {
+    const r = P.prepare(dir, 'demo', 'demo.one');
+    assert.ok(r.brief.includes('`src/one/**`'));
+    assert.ok(r.brief.includes('Top level note'));
+    assert.ok(r.brief.includes(`Read \`${path.join(r.worktree, 'src/app-notes.md')}\` in the worktree`));
+    assert.ok(r.brief.includes('Put demo.one or demo_one in the test name'));
+    assert.ok(!r.brief.includes('{id}') && !r.brief.includes('{id_safe}'));
+  } finally { cleanup(dir); }
+});
+
+test('@epic-execution.prepare brief has the story steps with the ID and the result reminder', () => {
+  const dir = tempEpic();
+  try {
+    const r = P.prepare(dir, 'demo', 'demo.one');
+    assert.ok(r.brief.includes('node --test --test-name-pattern=demo_one'));
+    assert.ok(!r.brief.includes('node --test`'), 'component steps are for fix stories only');
+    assert.match(r.brief, /STORY: <story-id>\nRESULT: done \| blocked \| failed\nREASON: /);
+  } finally { cleanup(dir); }
+});
+
+test('@epic-execution.headless brief shows each step as one ready-to-run cd line', () => {
+  const dir = tempEpic();
+  try {
+    const r = P.prepare(dir, 'demo', 'demo.one');
+    assert.ok(r.brief.includes(`\`cd "${r.worktree}" && node --test --test-name-pattern=demo_one`));
+    assert.ok(r.brief.includes('exactly as shown, with nothing added'));
+  } finally { cleanup(dir); }
+});
+
+test('@epic-execution.prepare fix brief has the component steps and no story section', () => {
+  const dir = tempEpic();
+  try {
+    const r = P.prepare(dir, 'demo', 'demo.fix-1');
+    assert.ok(r.brief.includes(`comp (app): \`cd "${r.worktree}" && node --test\``));
+    assert.ok(!r.brief.includes('--test-name-pattern'));
+    assert.ok(r.brief.includes('Not allowed'));
+    assert.match(r.brief, /RESULT: done/);
+  } finally { cleanup(dir); }
+});
+
+test('@epic-execution.prepare MCP entries passed are named in the brief', () => {
+  const dir = tempEpic({ extra: 'mcp: [context7, playwright]\n' });
+  try {
+    const r = P.prepare(dir, 'demo', 'demo.one');
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.ok(r.brief.includes('You may use these MCP tools: context7, playwright.'));
+  } finally { cleanup(dir); }
+});
+
+test('@epic-execution.prepare no MCP says so in the brief', () => {
+  const dir = tempEpic();
+  try {
+    const r = P.prepare(dir, 'demo', 'demo.one');
+    assert.ok(r.brief.includes('You may use no MCP tools.'));
+  } finally { cleanup(dir); }
+});

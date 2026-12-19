@@ -48,4 +48,10 @@ function samplePath(pattern) {
   return pattern.replace(/\*\*/g, 'x').replace(/[*?]+/g, 'x');
 }
 
-module.exports = { isGlob, matchGlob, samplePath };
+// True when two path patterns can name the same file: one, with wildcards replaced by a sample
+// name, matches the other. Cheap and approximate; a miss only costs a rebase conflict.
+function overlaps(a, b) {
+  return matchGlob(a, samplePath(b)) || matchGlob(b, samplePath(a));
+}
+
+module.exports = { isGlob, matchGlob, samplePath, overlaps };

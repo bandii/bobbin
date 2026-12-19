@@ -109,6 +109,18 @@ function defaultDeps() {
   };
 }
 
+// True when `globs` is empty, or some changed file matching a glob has text (from
+// `readFile(file)`) containing the story ID or its idSafe form.
+function hasTaggedTest({ files, globs, id, readFile }) {
+  if (!globs || globs.length === 0) return true;
+  const safe = steps.idSafe(id);
+  return files.some((f) => {
+    if (!globs.some((g) => matchGlob(g, f))) return false;
+    const text = readFile(f);
+    return text.includes(id) || text.includes(safe);
+  });
+}
+
 // --- the decision ---------------------------------------------------------------------------
 
 async function decide(input, overrides = {}) {
@@ -188,10 +200,7 @@ async function decide(input, overrides = {}) {
   // them has globs there is nothing to tag, and the story steps alone decide.
   if (!isFix && testGlobs.length) {
     const safe = steps.idSafe(id);
-    const tagged = files.some((f) => testGlobs.some((g) => matchGlob(g, f)) && (() => {
-      const text = deps.readFile(worktree, f);
-      return text.includes(id) || text.includes(safe);
-    })());
+    const tagged = hasTaggedTest({ files, globs: testGlobs, id, readFile: (f) => deps.readFile(worktree, f) });
     if (!tagged) {
       return fail(`no tagged tests for ${id}: none of the changed files matching ${testGlobs.join(', ')} contains "${id}" or "${safe}". Tag the tests you add or change as the test-tagging instruction says.`);
     }
@@ -201,4 +210,4 @@ async function decide(input, overrides = {}) {
   return { allow: true };
 }
 
-module.exports = { parseResult, counterFile, readCounter, writeCounter, clearCounter, loadGateConfig, decide, defaultDeps, FIX_STORY };
+module.exports = { parseResult, counterFile, readCounter, writeCounter, clearCounter, loadGateConfig, decide, hasTaggedTest, defaultDeps, FIX_STORY };

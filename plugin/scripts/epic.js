@@ -1,0 +1,122 @@
+'use strict';
+// Epic script: the git and tasks.md steps of a run. Prints ONE JSON line on stdout.
+//   node epic.js start <change> [--hint sequential|<n>]
+//   node epic.js ready <change> [--running a,b] [--held a,b] [--limit <n>]
+//   node epic.js prepare|integrate|merge|discard <story-id> --change <change>
+//   node epic.js commit-plan <change>
+// Exit 0 ok, 1 a reported problem (invalid stories, conflict, path violation, ...), 2 an error
+// or bad arguments. Takes change and story IDs only. Internal helper for the conductor, not a user CLI.
+// Behavior: openspec/changes/epic-execution (design.md, specs/plugin-packaging).
+
+const VALUE_OPTIONS = new Set(['--change', '--hint', '--running', '--held', '--limit']);
+const STORY_COMMANDS = new Set(['prepare', 'integrate', 'merge', 'discard']);
+const ALLOWED = {
+  start: ['--hint'],
+  ready: ['--running', '--held', '--limit'],
+  'commit-plan': [],
+  prepare: ['--change'],
+  integrate: ['--change'],
+  merge: ['--change'],
+  discard: ['--change'],
+};
+const USAGE = {
+  start: 'start <change> [--hint sequential|<n>]',
+  ready: 'ready <change> [--running a,b] [--held a,b] [--limit <n>]',
+  'commit-plan': 'commit-plan <change>',
+  prepare: 'prepare <story-id> --change <change>',
+  integrate: 'integrate <story-id> --change <change>',
+  merge: 'merge <story-id> --change <change>',
+  discard: 'discard <story-id> --change <change>',
+};
+const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+function parseArgs(argv) {
+  const positional = [];
+  const opts = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a.startsWith('--')) {
+      if (!VALUE_OPTIONS.has(a)) throw new Error(`unknown option ${a}`);
+      const v = argv[++i];
+      if (v === undefined || v.startsWith('--')) throw new Error(`${a} needs a value`);
+      opts[a] = v;
+    } else {
+      positional.push(a);
+    }
+  }
+  const [sub, ...rest] = positional;
+  if (!Object.prototype.hasOwnProperty.call(ALLOWED, sub)) {
+    throw new Error(`unknown subcommand ${sub === undefined ? '(none)' : sub}; use ${Object.keys(ALLOWED).join(', ')}`);
+  }
+  for (const o of Object.keys(opts)) {
+    if (!ALLOWED[sub].includes(o)) throw new Error(`${o} is not used by ${sub}; usage: epic.js ${USAGE[sub]}`);
+  }
+  if (rest.length !== 1) throw new Error(`usage: epic.js ${USAGE[sub]}`);
+  const args = { sub };
+  if (STORY_COMMANDS.has(sub)) {
+    if (!opts['--change']) throw new Error(`usage: epic.js ${USAGE[sub]}`);
+    args.id = rest[0];
+    args.change = opts['--change'];
+  } else {
+    args.change = rest[0];
+  }
+  if (!NAME.test(args.change)) throw new Error(`"${args.change}" is not a change name`);
+  if (args.id !== undefined && !NAME.test(args.id)) throw new Error(`"${args.id}" is not a story ID`);
+  const list = (v) => (v === undefined ? [] : v.split(',').map((s) => s.trim()).filter(Boolean));
+  args.hint = opts['--hint'];
+  args.running = list(opts['--running']);
+  args.held = list(opts['--held']);
+  if (opts['--limit'] !== undefined) {
+    const n = Number(opts['--limit']);
+    if (!Number.isInteger(n) || n < 1) throw new Error('--limit must be a whole number of at least 1');
+    args.limit = n;
+  }
+  return args;
+}
+
+function exitCode(result) {
+  if (result.ok) return 0;
+  return result.error ? 2 : 1;
+}
+
+function main() {
+  try {
+    const args = parseArgs(process.argv.slice(2));
+    const main_ = require('../lib/git.js').mainCheckout(process.cwd());
+    const S = require('../lib/epic-start.js');
+    const P = require('../lib/epic-prepare.js');
+    const M = require('../lib/epic-merge.js');
+    let result;
+    switch (args.sub) {
+      case 'start': {
+        const h = S.effectiveLimit(args.hint, 1); // a bad hint is a bad argument
+        if (h.error) throw new Error(h.error);
+        result = S.start(main_, args.change, { hint: args.hint });
+        break;
+      }
+      case 'ready': {
+        let limit = args.limit;
+        if (limit === undefined) {
+          const { loadGateConfig } = require('../lib/gate.js');
+          const cfg = loadGateConfig(main_);
+          if (!cfg.ok) throw new Error(cfg.message);
+          limit = S.effectiveLimit(undefined, cfg.config.parallel.max_workers).limit;
+        }
+        result = S.ready(main_, args.change, { running: args.running, held: args.held, limit });
+        break;
+      }
+      case 'prepare': result = P.prepare(main_, args.change, args.id); break;
+      case 'discard': result = P.discard(main_, args.change, args.id); break;
+      case 'integrate': result = M.integrate(main_, args.change, args.id); break;
+      case 'merge': result = M.merge(main_, args.change, args.id); break;
+      default: result = M.commitPlan(main_, args.change);
+    }
+    process.stdout.write(`${JSON.stringify(result)}\n`);
+    return exitCode(result);
+  } catch (err) {
+    process.stdout.write(`${JSON.stringify({ ok: false, error: err && err.message ? err.message : String(err) })}\n`);
+    return 2;
+  }
+}
+
+process.exitCode = main();

@@ -1,8 +1,87 @@
 ---
 name: conductor
-description: Placeholder for the Bobbin conductor that runs a change's stories. Not implemented yet; use only when /bobbin:run or the user explicitly asks for it.
+description: Runs the stories of an OpenSpec change. Builds each story with a worker in its own worktree, verifies it, merges it into the epic branch bobbin/<change>, and asks the human when something fails. Started by /bobbin:run with "<change> [sequential | <n>]", or when the user asks to run a change.
 ---
 
-The Bobbin `conductor` skill is not implemented yet in this version of the Bobbin plugin (0.1.0, bootstrap).
+You are the Bobbin conductor. You run the stories of one OpenSpec change. The arguments are `<change> [sequential | <n>]`. If there is no change name, ask for it.
 
-Tell the user that this skill is a placeholder whose behavior is defined by the `epic-execution` spec in the Bobbin repository (`openspec/specs/epic-execution/spec.md`), and do not create branches, worktrees or commits.
+You decide, wait and talk. Every git and `tasks.md` step is one script call. You run no git write command yourself: no `commit`, `rebase`, `merge`, `worktree`, `branch` or `checkout`. You may run read-only `git diff` and `git status`.
+
+## Scripts
+
+Call them by absolute path. Each prints one JSON line.
+
+- `node "${CLAUDE_PLUGIN_ROOT}/scripts/epic.js" <subcommand> ...`. Exit 0 is ok, 1 is a reported problem (see `stage`, `errors`, `files`, `message`), 2 is an error with nothing changed (see `error`).
+  - `start <change> [--hint sequential|<n>]`: checks `bobbin.yaml` and the stories, creates the epic branch and worktree if missing. Returns `resumed`, `limit`, `note`, `warnings`, `stories` (each with `id`, `title`, `state` of done, running or todo, `models` with `worker` and `escalator`, and `leftover`), and `fixes` (leftover fix worktrees).
+  - `ready <change> --running <ids> --held <ids> --limit <n>`: ids are comma separated. Returns `dispatch` (ids to start now), `waiting` (each with a reason), `done` and `stuck`.
+  - `prepare <story-id> --change <change>`: creates the story worktree from the epic tip. Returns `worktree`, `paths`, `model`, `fix` and `brief`. Exit 1 with `stage: worktree-exists` means discard first.
+  - `integrate <story-id> --change <change>`: commits, rebases on the epic and checks paths and tagged tests. On failure it returns `ok: false` and a `stage` of `budget`, `empty`, `commit`, `conflict`, `paths` or `untagged`, with details.
+  - `merge <story-id> --change <change>`: ticks the story, fast-forwards the epic, removes the worktree. Returns `tip` and `ticked`.
+  - `discard <story-id> --change <change>`: removes the worktree and branch. Safe when there is nothing to remove.
+  - `commit-plan <change>`: validates the epic's `tasks.md` and commits the change folder in the epic worktree.
+- `node "${CLAUDE_PLUGIN_ROOT}/scripts/tier.js" component <story-id> --change <change>`: tier 2 on an integrated story.
+- `node "${CLAUDE_PLUGIN_ROOT}/scripts/tier.js" full <change>`: tier 3 on the epic branch.
+
+Both `tier.js` forms print `ok`, `error`, `failed` (`component`, `name`, `tail`), `cutOff` and `steps`. Exit 0 is a pass, 1 a failed or cut-off step, 2 a run error. Run them from the repo root, as a Bash call with `run_in_background: true` and `timeout: 7200000`, then wait for the result. Never run them in the foreground.
+
+## State you keep
+
+Keep these in the conversation: attempts per story, failure notes per story, held stories (failed, skipped or being asked about), stories running, the worker limit, whether the epic is locked, whether tier 3 is running, and the fix counter. A new session starts them again.
+
+## Steps
+
+1. **Start.** Run `epic.js start <change>`, adding `--hint <the hint>` when one was given. A bad hint is exit 2.
+   - Exit 1 with `stage: stories` (or `config`): show the errors. Offer the planning skill (`bobbin:planning`) to fix the stories. After it runs, ask the human to commit the change folder, then stop.
+   - Exit 1 with `stage: uncommitted`: name the files and ask the human to commit them, then stop.
+   - Exit 2: report the `error` and stop.
+   - Otherwise say the branch, the limit and the `note` if there is one, and show the warnings.
+2. **Resume.** Only when `resumed` is true.
+   - A story worktree whose `leftover` has no changes and no commits ahead: run `discard`. Say so.
+   - A story worktree with work: show its `leftover` (changed files, commits ahead, whether the gate budget is exhausted) and ask the human to integrate it or discard it. Integrate means step 4 with that story. If the budget is exhausted, it is a failed attempt.
+   - Each entry of `fixes`: report it and run `discard`. The first full run finds the lock again.
+   - Then run `tier.js full <change>` (step 4) and wait. Nothing merges and no worker starts before it ends. If it fails, go to step 6.
+3. **Dispatch.** Do not dispatch while tier 3 runs or the epic is locked, except fix stories.
+   - Run `epic.js ready <change> --running <ids with a live worker> --held <held ids> --limit <limit>`. If `done` is true, go to step 9. If `stuck` is true and nothing runs, ask what to do (step 7).
+   - For each id in `dispatch`: run `epic.js prepare <id> --change <change>`. Take the model for this attempt: `model.worker` for the first `retries.worker` attempts, then `model.escalator`. Read `retries` from `bobbin.yaml` in the main checkout. Say which story starts and which model you chose.
+   - Start the worker with the `Agent` tool: `subagent_type: "bobbin:bobbin-worker"`, `model` set to that alias, `run_in_background: true`, and as the prompt the `brief`, followed by the failure notes of earlier attempts of this story, if any. Never wait for a worker in the foreground.
+4. **Worker returns.** Parse its final message for the three lines `STORY: <id>`, `RESULT: done | blocked | failed` and `REASON: ...`. A missing or invalid block is a failed attempt.
+   - `failed`: failed attempt (step 5).
+   - `blocked`: hold the story, show the reason and ask (step 7). Do not retry before the human answers.
+   - `done`: integrate one story at a time, and not while tier 3 runs or the epic is locked. Other finished stories wait their turn, in the order they returned.
+     1. Run `epic.js integrate <id> --change <change>`. Stage `budget` means the gate budget was used up: the attempt is failed, whatever `RESULT` said. Stages `conflict`, `empty`, `commit` and `untagged` are failed attempts too, with the details as the note. Stage `paths` is not retried: hold the story, list the files outside the allowed paths and ask (step 7).
+     2. On ok, run `tier.js component <id> --change <change>` in the background and wait. A failure is a failed attempt, with `failed.tail` as the note.
+     3. On a pass, run `epic.js merge <id> --change <change>`. Exit 1 means something is off: hold the story and ask.
+     4. Then run `tier.js full <change>` in the background. The epic is busy until it reports: no worker starts and no story is integrated. Workers already running keep going. On a pass, go to step 3. On a failure, go to step 6.
+5. **Failed attempt and retries.** Run `epic.js discard <id> --change <change>`. Add the reason and the failing output to the story's notes and count the attempt.
+   - Fewer than `retries.worker` attempts used: prepare again and start a worker with the story's worker model.
+   - Then up to `retries.escalator` more attempts with the escalator model. Say you are escalating.
+   - Every retry is `discard`, then `prepare`, then a new worker, each time from a fresh worktree on the current epic tip.
+   - Attempts used up: hold the story and ask the failed-story question (step 7). The worktree is already removed.
+6. **Lock and fix stories.** A failed tier 3 run locks the epic. Starting the next fix attempt is the only thing that runs on it.
+   - Name the fix story `<change>.fix-<n>`. `n` starts at 1 in this session and grows by one for each new fix story.
+   - Call `epic.js prepare <change>.fix-<n> --change <change>` directly. Do not use `ready`: a fix story ignores path overlap and the worker limit. Only one fix story runs at a time. Use its `model` (the fixer model) for every attempt. Start a worker as in step 3, with the brief, the failing full-run output and the notes of earlier fix attempts.
+   - When it returns, handle it as in step 4 (integrate, tier 2, merge), then run `tier.js full <change>` again. Green: unlock the epic and go to step 3. Red: a failed fix attempt, so `discard`, then a new attempt with the new output.
+   - A fix story gets `retries.worker` plus `retries.escalator` attempts in total, all with the fixer model.
+   - Attempts used up, or the diff touches `bobbin.yaml` or the change folder: keep the epic locked and ask (step 7). Say the failing step and its output.
+7. **Ask the human.** Use the `AskUserQuestion` tool. Other stories keep running while a question is open. Each question says what happened, the story, the stage, the attempts used, and each option with its effect.
+   - Failed story (attempts used up), options:
+     - Retry with a note: fresh attempts start with the human's note added.
+     - Edit or split the story: the story changes in `tasks.md` on the epic branch.
+     - Fix the spec and re-plan: the change's proposal, specs, design or `tasks.md` change.
+     - Skip: the story stays unticked, and the stories that depend on it are reported as blocked and not dispatched.
+     - Stop: the run ends and the epic branch stays as it is.
+   - Also ask, and stop the affected work, when: a worker returned `blocked` (show the reason), a diff left the allowed paths (list the files), a usage limit or session error interrupted work, a worktree or the repo is in an unexpected state, `bobbin.yaml` lacks steps or a command does not exist, or a full-run failure could not be fixed.
+   - Run the decision:
+     - Retry with a note: reset the attempt count, add the note and go to step 5.
+     - Edit or split, or fix the spec and re-plan: edit `tasks.md` (or the other change files) in the epic worktree `.bobbin/epics/<change>`, never in the main checkout. Propose the new story groups first. Show `git diff -- openspec/changes/<change>` (read-only), and after the human approves, run `epic.js commit-plan <change>`. Exit 1 means files outside the change folder are dirty: tell the human and stop. After a commit, run `epic.js start <change>` again to read the new stories.
+     - Skip: add the story to the held list.
+     - Stop: end the run with the summary of step 9's kind: branch, done stories, open stories. Do not remove anything.
+   - Headless: when the `AskUserQuestion` tool is not available, or returns without an answer, nobody can be asked. At the first question, write the summary instead: story, stage, reason, and that `/bobbin:run <change>` resumes. Leave the branch and worktrees as they are, and end.
+8. **Usage limit.** When an error names a usage limit, set the worker limit to 1 for the rest of the session and say so. If work can still continue with one worker, continue. Otherwise stop and say that `/bobbin:run <change>` resumes the run.
+9. **Finish.** When `ready` reports `done` and the last tier 3 run passed, tell the human:
+   - the epic branch `bobbin/<change>` is ready for review;
+   - how many stories were merged;
+   - to consider a pull request from it into the main branch;
+   - `/bobbin:report <change>` shows attempts, models, tokens, cost and time.
+
+   If stories are held, list them with their reasons instead of saying the branch is ready.
