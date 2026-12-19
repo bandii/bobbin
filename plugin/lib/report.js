@@ -1,0 +1,277 @@
+'use strict';
+// The numbers of the run report: cost(usage, models) prices token counts, compute(data) turns
+// plain data into story rows and run totals (pure), collect(main, change, deps) gathers the data
+// from tasks.md, git, worktrees and the transcripts. Read-only. Rules: openspec/changes/report
+// (design.md decisions 6, 7 and 8).
+
+const fs = require('fs');
+const path = require('path');
+const gitLib = require('./git.js');
+const modelsLib = require('./models.js');
+const transcripts = require('./transcripts.js');
+const epicStart = require('./epic-start.js');
+
+const MISSING = 'missing';
+const NOT_RECORDED = 'not recorded';
+const EMPTY = () => ({ input: 0, output: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0 });
+
+function escapeRe(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// --- cost -------------------------------------------------------------------------------------
+
+function addUsage(into, from) {
+  for (const [model, u] of Object.entries(from || {})) {
+    const t = into[model] || (into[model] = EMPTY());
+    for (const k of Object.keys(t)) t[k] += (u && u[k]) || 0;
+  }
+  return into;
+}
+
+// usage: { fullModelId: { input, output, cacheWrite5m, cacheWrite1h, cacheRead } }.
+// Returns { prices_date, models: { id: { tokens, cost } }, total, unknown }. The cost of an
+// unknown model is 'unknown'; its tokens stay and the total leaves them out.
+function cost(usage, models = modelsLib.loadModels()) {
+  const list = (models && models.models) || [];
+  const out = { prices_date: models ? models.prices_date : null, models: {}, total: 0, unknown: [] };
+  for (const [id, u] of Object.entries(usage || {})) {
+    const tokens = { ...EMPTY(), ...u };
+    const entry = list.find((m) => m.model === id);
+    if (!entry || !entry.prices) {
+      out.models[id] = { tokens, cost: 'unknown' };
+      out.unknown.push(id);
+      continue;
+    }
+    const p = entry.prices;
+    const c = (tokens.input * p.input
+      + tokens.output * p.output
+      + tokens.cacheWrite5m * p.cache_write_5m
+      + tokens.cacheWrite1h * p.cache_write_1h
+      + tokens.cacheRead * p.cache_read) / 1e6;
+    out.models[id] = { tokens, cost: c };
+    out.total += c;
+  }
+  return out;
+}
+
+// --- compute ----------------------------------------------------------------------------------
+
+const ms = (a, b) => {
+  const x = Date.parse(a);
+  const y = Date.parse(b);
+  return Number.isFinite(x) && Number.isFinite(y) ? Math.max(0, y - x) : null;
+};
+
+const percent = (n, d) => (d > 0 ? Math.round((n / d) * 100) : null);
+
+// data: { change, stories (parsed story groups), commits (Story: trailer values), worktrees (folder
+// names), sessions (findRuns records), models, known }.
+function compute(data) {
+  const change = data.change;
+  const models = data.models || modelsLib.loadModels();
+  const stories = data.stories || [];
+  const sessions = data.sessions || [];
+  const trailers = new Set(data.commits || []);
+  const worktrees = new Set(data.worktrees || []);
+  const noSessions = sessions.length === 0;
+  const fixRe = new RegExp(`^${escapeRe(change)}\\.fix-(\\d+)$`);
+
+  const workers = [];
+  for (const s of sessions) for (const w of s.workers || []) workers.push(w);
+  workers.sort((a, b) => String(a.start).localeCompare(String(b.start)));
+  const tierResults = sessions.flatMap((s) => s.tierResults || []);
+
+  function row(id, key, title, fix, doneByBoxes) {
+    const attempts = workers.filter((w) => w.story === id);
+    let state = 'to do';
+    if (doneByBoxes || trailers.has(id)) state = 'done';
+    else if (worktrees.has(id)) state = 'running';
+    const r = { id, key, title, fix, state };
+    if (noSessions) {
+      Object.assign(r, {
+        attempts: MISSING, models: MISSING, escalated: MISSING, gateBlocks: MISSING,
+        flaky: MISSING, usage: MISSING, time: MISSING,
+      });
+      return r;
+    }
+    const aliases = attempts.map((w) => w.model).filter(Boolean);
+    let escalated = false;
+    if (aliases.length > 1) {
+      const first = modelsLib.rank(aliases[0], models);
+      escalated = aliases.slice(1).some((a) => modelsLib.rank(a, models) > first);
+    }
+    const recorded = tierResults.filter((t) => t.story === id);
+    const usage = {};
+    for (const w of attempts) addUsage(usage, w.usage);
+    const starts = attempts.map((w) => w.start).filter(Boolean);
+    const ends = attempts.map((w) => w.end).filter(Boolean);
+    Object.assign(r, {
+      attempts: attempts.length,
+      models: aliases,
+      escalated,
+      gateBlocks: attempts.reduce((n, w) => n + (w.gateBlocks || 0), 0),
+      flaky: recorded.length ? recorded.reduce((n, t) => n + (t.flaky || []).length, 0) : NOT_RECORDED,
+      usage,
+      cost: cost(usage, models),
+      time: starts.length && ends.length ? ms(starts[0], ends[ends.length - 1]) : null,
+    });
+    return r;
+  }
+
+  const rows = stories
+    .filter((s) => s.id)
+    .map((s) => row(s.id, s.key, s.title, false, s.tasks.length > 0 && s.tasks.every((t) => t.done)));
+
+  // Fix stories: prepared IDs per session (the counter restarts in each session), workers' IDs
+  // and worktrees; commits with a trailer are the floor.
+  const fixPrepared = sessions.reduce((n, s) => n + new Set(s.fixPrepares || []).size, 0);
+  const fixIds = new Set();
+  for (const id of [...trailers, ...worktrees, ...workers.map((w) => w.story)]) {
+    if (id && fixRe.test(id)) fixIds.add(id);
+  }
+  for (const s of sessions) for (const id of s.fixPrepares || []) fixIds.add(id);
+  const fixRows = [...fixIds]
+    .sort((a, b) => Number(fixRe.exec(a)[1]) - Number(fixRe.exec(b)[1]))
+    .map((id) => row(id, `fix-${fixRe.exec(id)[1]}`, `fix ${fixRe.exec(id)[1]}`, true, false));
+  const fixCommits = [...trailers].filter((id) => fixRe.test(id)).length;
+  const fixCount = Math.max(fixPrepared, fixCommits);
+
+  // Red-epic episodes: failed full runs in a row are one episode; a pass or a new session ends it.
+  let redEpisodes = 0;
+  for (const s of sessions) {
+    let failing = false;
+    for (const run of s.tierRuns || []) {
+      if (run.form !== 'full' || run.exitCode === null || run.exitCode === undefined) continue;
+      if (run.exitCode === 0) failing = false;
+      else if (!failing) { failing = true; redEpisodes++; }
+    }
+  }
+
+  const done = rows.filter((r) => r.state === 'done').length;
+  let attempted = 0;
+  let firstPass = 0;
+  let escalatedCount = 0;
+  if (!noSessions) {
+    for (const r of rows) {
+      if (r.attempts >= 1) attempted++;
+      if (r.state === 'done' && r.attempts === 1) firstPass++;
+      if (r.escalated) escalatedCount++;
+    }
+  }
+
+  const conductorUsage = {};
+  const workerUsage = {};
+  for (const s of sessions) {
+    addUsage(conductorUsage, s.usage);
+    for (const w of s.workers || []) addUsage(workerUsage, w.usage);
+  }
+  const allUsage = addUsage(addUsage({}, conductorUsage), workerUsage);
+
+  let sessionTime = 0;
+  for (const s of sessions) sessionTime += ms(s.start, s.end) || 0;
+
+  const missing = {
+    noSessions,
+    stories: rows.filter((r) => r.state === 'done' && (noSessions || r.attempts === 0)).map((r) => r.id),
+    subagents: sessions.filter((s) => s.subagentsMissing).map((s) => s.id),
+  };
+
+  return {
+    change,
+    known: data.known !== false,
+    rows,
+    fixRows,
+    totals: {
+      done,
+      total: rows.length,
+      firstAttemptPassRate: noSessions ? MISSING : attempted ? firstPass / attempted : null,
+      firstAttemptPassPercent: noSessions ? MISSING : percent(firstPass, attempted),
+      escalationRate: noSessions ? MISSING : attempted ? escalatedCount / attempted : null,
+      escalationPercent: noSessions ? MISSING : percent(escalatedCount, attempted),
+      fixStories: fixCount,
+      redEpisodes: noSessions ? MISSING : redEpisodes,
+      questions: noSessions ? MISSING : sessions.reduce((n, s) => n + (s.questions || 0), 0),
+      sessions: sessions.length,
+      time: noSessions ? MISSING : sessionTime,
+      tokens: noSessions
+        ? MISSING
+        : {
+          conductor: { usage: conductorUsage, cost: cost(conductorUsage, models) },
+          workers: { usage: workerUsage, cost: cost(workerUsage, models) },
+          all: { usage: allUsage, cost: cost(allUsage, models) },
+        },
+    },
+    missing,
+    prices_date: models.prices_date,
+  };
+}
+
+// --- collect ----------------------------------------------------------------------------------
+
+function defaultDeps() {
+  return {
+    git: gitLib.git,
+    env: process.env,
+    platform: process.platform,
+    exists: (p) => fs.existsSync(p),
+    listDir: (p) => {
+      try { return fs.readdirSync(p); } catch { return []; }
+    },
+    isDir: (p) => {
+      try { return fs.statSync(p).isDirectory(); } catch { return false; }
+    },
+    readEpicStories: epicStart.readEpicStories,
+    projectDir: transcripts.projectDir,
+    findRuns: transcripts.findRuns,
+    loadModels: modelsLib.loadModels,
+  };
+}
+
+// Gathers what compute needs. Reads only; changes no file.
+function collect(main, change, overrides = {}) {
+  const deps = { ...defaultDeps(), ...overrides };
+  const models = deps.loadModels();
+
+  const read = deps.readEpicStories(main, change);
+  const stories = read && read.ok ? read.parsed.stories : [];
+
+  let commits = [];
+  try {
+    const out = deps.git(['log', '--exclude=refs/heads/bobbin-story/*', '--all', '--format=%(trailers:key=Story,valueonly)'], main);
+    commits = out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  } catch { commits = []; }
+
+  const worktrees = deps.listDir(path.join(main, '.bobbin', 'worktrees'));
+
+  const found = deps.projectDir(main, { env: deps.env, platform: deps.platform });
+  const sessions = found.dir ? deps.findRuns(found.dir, change, { models }) : [];
+
+  const folder = `openspec/changes/${change}`;
+  let known = deps.exists(path.join(main, 'openspec', 'changes', change)) || sessions.length > 0;
+  if (!known) {
+    try {
+      known = deps.git(['ls-tree', '-d', epicStart.epicBranch(change), folder], main).trim() !== '';
+    } catch { known = false; }
+  }
+
+  const changesDir = path.join(main, 'openspec', 'changes');
+  const changes = known
+    ? []
+    : deps.listDir(changesDir).filter((n) => n !== 'archive' && deps.isDir(path.join(changesDir, n))).sort();
+
+  return {
+    change,
+    known,
+    changes,
+    stories,
+    commits,
+    worktrees,
+    sessions,
+    models,
+    projectDir: found.dir,
+    projectTried: found.tried,
+  };
+}
+
+module.exports = { cost, compute, collect, addUsage };

@@ -1,0 +1,287 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+const { cost, compute, collect } = require('../../plugin/lib/report.js');
+const { loadModels } = require('../../plugin/lib/models.js');
+const { slug } = require('../../plugin/lib/transcripts.js');
+
+const models = loadModels();
+const M = 1e6;
+
+// --- cost -------------------------------------------------------------------------------------
+
+test('@report.numbers cost: one million input tokens of haiku cost the input price', () => {
+  const haiku = models.models.find((m) => m.model === 'claude-haiku-5-5');
+  const r = cost({ 'claude-haiku-5-5': { input: M, output: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0 } }, models);
+  assert.equal(r.models['claude-haiku-5-5'].cost, haiku.prices.input);
+  assert.equal(r.total, haiku.prices.input);
+});
+
+test('@report.numbers cost: 5m writes, 1h writes, reads and output use their own prices', () => {
+  const p = models.models.find((m) => m.model === 'claude-sonnet-5-5').prices;
+  const one = (k) => cost({ 'claude-sonnet-5-5': { input: 0, output: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, ...k } }, models).total;
+  assert.equal(one({ cacheWrite5m: M }), p.cache_write_5m);
+  assert.equal(one({ cacheWrite1h: M }), p.cache_write_1h);
+  assert.equal(one({ cacheRead: M }), p.cache_read);
+  assert.equal(one({ output: M }), p.output);
+});
+
+test('@report.numbers cost: an unknown model keeps its tokens and costs unknown', () => {
+  const r = cost({
+    'claude-mystery-9': { input: 5, output: 6, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0 },
+    'claude-haiku-5-5': { input: M, output: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0 },
+  }, models);
+  assert.equal(r.models['claude-mystery-9'].cost, 'unknown');
+  assert.equal(r.models['claude-mystery-9'].tokens.input, 5);
+  assert.deepEqual(r.unknown, ['claude-mystery-9']);
+  assert.equal(r.total, 0.1);
+});
+
+test('@report.numbers cost: the result names the prices date', () => {
+  assert.equal(cost({}, models).prices_date, models.prices_date);
+});
+
+// --- compute ----------------------------------------------------------------------------------
+
+const story = (key, done = true) => ({ id: `demo.${key}`, key, title: key, tasks: [{ done }] });
+const worker = (storyId, alias, extra = {}) => ({
+  id: `w-${storyId}-${alias}-${Math.random()}`,
+  story: storyId,
+  result: 'done',
+  gateBlocks: 0,
+  model: alias,
+  start: '2026-12-19T10:00:00.000Z',
+  end: '2026-12-19T10:05:00.000Z',
+  usage: {},
+  ...extra,
+});
+const session = (workers = [], extra = {}) => ({
+  id: 's1',
+  start: '2026-12-19T09:00:00.000Z',
+  end: '2026-12-19T11:00:00.000Z',
+  usage: {},
+  questions: 0,
+  fixPrepares: [],
+  tierRuns: [],
+  tierResults: [],
+  workers,
+  subagentsMissing: false,
+  ...extra,
+});
+const base = (over) => ({ change: 'demo', stories: [], commits: [], worktrees: [], sessions: [], models, ...over });
+
+test('@report.numbers compute: totals of six stories, five first-attempt passes and one escalation', () => {
+  const keys = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const ws = keys.map((k) => worker(`demo.${k}`, 'haiku'));
+  ws.push(worker('demo.f', 'sonnet', { start: '2026-12-19T10:10:00.000Z', end: '2026-12-19T10:20:00.000Z' }));
+  const r = compute(base({ stories: keys.map((k) => story(k)), sessions: [session(ws)] }));
+  assert.equal(r.totals.done, 6);
+  assert.equal(r.totals.total, 6);
+  assert.equal(r.totals.firstAttemptPassPercent, 83);
+  assert.equal(r.totals.escalationPercent, 17);
+});
+
+test('@report.numbers compute: an escalated story has two attempts, both models and escalated', () => {
+  const ws = [
+    worker('demo.a', 'haiku'),
+    worker('demo.a', 'sonnet', { start: '2026-12-19T10:10:00.000Z', end: '2026-12-19T10:20:00.000Z' }),
+  ];
+  const r = compute(base({ stories: [story('a')], sessions: [session(ws)] }));
+  const row = r.rows[0];
+  assert.equal(row.attempts, 2);
+  assert.deepEqual(row.models, ['haiku', 'sonnet']);
+  assert.equal(row.escalated, true);
+  assert.equal(row.time, 20 * 60 * 1000);
+});
+
+test('@report.numbers compute: a retry on the same or a weaker model is not an escalation', () => {
+  const ws = [worker('demo.a', 'sonnet'), worker('demo.a', 'haiku', { start: '2026-12-19T10:10:00.000Z' })];
+  const r = compute(base({ stories: [story('a')], sessions: [session(ws)] }));
+  assert.equal(r.rows[0].escalated, false);
+});
+
+test('@report.numbers compute: three workers are linked to the story and gate blocks are counted', () => {
+  const ws = [
+    worker('demo.parser', 'haiku', { gateBlocks: 2, start: '2026-12-19T10:00:00.000Z' }),
+    worker('demo.parser', 'haiku', { gateBlocks: 1, start: '2026-12-19T10:10:00.000Z' }),
+    worker('demo.parser', 'sonnet', { gateBlocks: 0, start: '2026-12-19T10:20:00.000Z' }),
+  ];
+  const r = compute(base({ change: 'demo', stories: [story('parser')], sessions: [session(ws)] }));
+  assert.equal(r.rows[0].attempts, 3);
+  assert.equal(r.rows[0].gateBlocks, 3);
+});
+
+test('@report.numbers compute: flaky reruns are not recorded without a tier result, and a recorded one counts 1', () => {
+  const a = compute(base({ stories: [story('a')], sessions: [session([worker('demo.a', 'haiku')])] }));
+  assert.equal(a.rows[0].flaky, 'not recorded');
+  const b = compute(base({
+    stories: [story('a')],
+    sessions: [session([worker('demo.a', 'haiku')], { tierResults: [{ tier: 'component', story: 'demo.a', flaky: ['step one'] }] })],
+  }));
+  assert.equal(b.rows[0].flaky, 1);
+});
+
+test('@report.numbers compute: failed full runs in a row are one red-epic episode, a later failure a second', () => {
+  const full = (exitCode) => ({ form: 'full', story: null, exitCode });
+  const r = compute(base({
+    sessions: [session([], { tierRuns: [full(1), full(1), full(0), full(1)] })],
+  }));
+  assert.equal(r.totals.redEpisodes, 2);
+});
+
+test('@report.numbers compute: fix stories in two sessions count as two', () => {
+  const r = compute(base({
+    sessions: [
+      session([], { id: 's1', fixPrepares: ['demo.fix-1'] }),
+      session([], { id: 's2', fixPrepares: ['demo.fix-1'] }),
+    ],
+  }));
+  assert.equal(r.totals.fixStories, 2);
+});
+
+test('@report.numbers compute: fix commits are the floor when transcripts are gone', () => {
+  const r = compute(base({ commits: ['demo.fix-1', 'demo.fix-2'] }));
+  assert.equal(r.totals.fixStories, 2);
+});
+
+test('@report.numbers compute: wall-clock time per story and the summed session time', () => {
+  const s1 = session([worker('demo.a', 'haiku')], { id: 's1', start: '2026-12-19T09:00:00.000Z', end: '2026-12-19T10:00:00.000Z' });
+  const s2 = session([], { id: 's2', start: '2026-12-19T12:00:00.000Z', end: '2026-12-19T12:30:00.000Z' });
+  const r = compute(base({ stories: [story('a')], sessions: [s1, s2] }));
+  assert.equal(r.rows[0].time, 5 * 60 * 1000);
+  assert.equal(r.totals.time, 90 * 60 * 1000);
+  assert.equal(r.totals.sessions, 2);
+});
+
+test('@report.numbers compute: an old run takes states from stories and git, transcript numbers are missing', () => {
+  const r = compute(base({
+    stories: [story('a', true), story('b', false), story('c', false), story('d', false)],
+    commits: ['demo.b'],
+    worktrees: ['demo.c'],
+  }));
+  assert.deepEqual(r.rows.map((x) => x.state), ['done', 'done', 'running', 'to do']);
+  assert.equal(r.totals.done, 2);
+  assert.equal(r.rows[0].attempts, 'missing');
+  assert.equal(r.totals.firstAttemptPassPercent, 'missing');
+  assert.equal(r.totals.tokens, 'missing');
+  assert.equal(r.missing.noSessions, true);
+  assert.deepEqual(r.missing.stories, ['demo.a', 'demo.b']);
+});
+
+test('@report.numbers compute: a done story without a worker is listed as missing', () => {
+  const r = compute(base({
+    stories: [story('a'), story('b')],
+    sessions: [session([worker('demo.a', 'haiku')], { subagentsMissing: false }), session([], { id: 's2', subagentsMissing: true })],
+  }));
+  assert.deepEqual(r.missing.stories, ['demo.b']);
+  assert.deepEqual(r.missing.subagents, ['s2']);
+});
+
+test('@report.numbers compute: tokens split into conductor and workers', () => {
+  const u = (input) => ({ 'claude-haiku-5-5': { input, output: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0 } });
+  const r = compute(base({
+    stories: [story('a')],
+    sessions: [session([worker('demo.a', 'haiku', { usage: u(M) })], { usage: u(M) })],
+  }));
+  assert.equal(r.totals.tokens.conductor.cost.total, 0.1);
+  assert.equal(r.totals.tokens.workers.cost.total, 0.1);
+  assert.equal(r.totals.tokens.all.usage['claude-haiku-5-5'].input, 2 * M);
+});
+
+// --- collect ----------------------------------------------------------------------------------
+
+function sh(cwd, ...args) {
+  return execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], {
+    cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
+const TASKS = [
+  '## 1. Add', 'Story: add', 'Paths: src/a.js', '', '- [ ] 1.1 add', '',
+  '## 2. Mul', 'Story: mul', 'Paths: src/m.js', '', '- [ ] 2.1 mul', '',
+  '## 3. Div', 'Story: div', 'Paths: src/d.js', '', '- [ ] 3.1 div', '',
+].join('\n');
+
+function makeRepo() {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-report-')));
+  const main = path.join(root, 'repo');
+  fs.mkdirSync(path.join(main, 'openspec', 'changes', 'demo'), { recursive: true });
+  fs.mkdirSync(path.join(main, 'openspec', 'changes', 'archive'), { recursive: true });
+  fs.mkdirSync(path.join(main, 'openspec', 'changes', 'other'), { recursive: true });
+  fs.writeFileSync(path.join(main, 'openspec', 'changes', 'demo', 'tasks.md'), TASKS);
+  fs.writeFileSync(path.join(main, 'openspec', 'changes', 'other', 'tasks.md'), '## 1. X\n');
+  fs.writeFileSync(path.join(main, 'openspec', 'changes', 'archive', 'x.md'), 'x');
+  sh(main.replace(/repo$/, ''), 'init', '-q', main);
+  sh(main, 'add', '.');
+  sh(main, 'commit', '-q', '-m', 'start');
+  const env = { CLAUDE_CONFIG_DIR: path.join(root, 'claude') };
+  return { root, main, env };
+}
+
+function snapshot(dir) {
+  const out = [];
+  const walk = (d) => {
+    for (const n of fs.readdirSync(d)) {
+      if (n === '.git') continue;
+      const p = path.join(d, n);
+      if (fs.statSync(p).isDirectory()) walk(p);
+      else out.push(`${p}:${fs.readFileSync(p, 'utf8')}`);
+    }
+  };
+  walk(dir);
+  return out.sort();
+}
+
+test('@report.numbers collect: done, running and to do come from git and worktrees', () => {
+  const { main, env } = makeRepo();
+  sh(main, 'commit', '-q', '--allow-empty', '-m', 'epic commit', '-m', 'Story: demo.add');
+  fs.mkdirSync(path.join(main, '.bobbin', 'worktrees', 'demo.mul'), { recursive: true });
+  const projects = path.join(env.CLAUDE_CONFIG_DIR, 'projects', slug(main));
+  fs.mkdirSync(projects, { recursive: true });
+  fs.writeFileSync(path.join(projects, 's1.jsonl'), [
+    JSON.stringify({ type: 'queue-operation', content: '/bobbin:run demo', timestamp: '2026-12-19T09:00:00.000Z' }),
+    JSON.stringify({ type: 'assistant', timestamp: '2026-12-19T09:01:00.000Z', message: { id: 'm1', model: 'claude-sonnet-5-5', usage: { input_tokens: 10, output_tokens: 5 }, content: [] } }),
+  ].join('\n'));
+  const before = snapshot(main);
+
+  const data = collect(main, 'demo', { env });
+  assert.equal(data.known, true);
+  assert.equal(data.sessions.length, 1);
+  const r = compute(data);
+  assert.deepEqual(r.rows.map((x) => [x.id, x.state]), [['demo.add', 'done'], ['demo.mul', 'running'], ['demo.div', 'to do']]);
+  assert.deepEqual(snapshot(main), before);
+});
+
+test('@report.numbers collect: a Story commit only on a story branch with a worktree is running, not done', () => {
+  const { main, env } = makeRepo();
+  sh(main, 'branch', 'bobbin-story/demo.mul');
+  sh(main, 'switch', '-q', 'bobbin-story/demo.mul');
+  sh(main, 'commit', '-q', '--allow-empty', '-m', 'integrated', '-m', 'Story: demo.mul');
+  sh(main, 'switch', '-q', '-');
+  fs.mkdirSync(path.join(main, '.bobbin', 'worktrees', 'demo.mul'), { recursive: true });
+  const data = collect(main, 'demo', { env });
+  assert.ok(!data.commits.includes('demo.mul'));
+  const r = compute(data);
+  assert.equal(r.rows.find((x) => x.id === 'demo.mul').state, 'running');
+});
+
+test('@report.numbers collect: a Story demo.addx commit does not make demo.add done', () => {
+  const { main, env } = makeRepo();
+  sh(main, 'commit', '-q', '--allow-empty', '-m', 'other', '-m', 'Story: demo.addx');
+  const r = compute(collect(main, 'demo', { env }));
+  assert.equal(r.rows.find((x) => x.id === 'demo.add').state, 'to do');
+});
+
+test('@report.numbers collect: an unknown change gives known false and the change folders without archive', () => {
+  const { main, env } = makeRepo();
+  const data = collect(main, 'nope', { env });
+  assert.equal(data.known, false);
+  assert.deepEqual(data.changes, ['demo', 'other']);
+  assert.equal(compute(data).known, false);
+});

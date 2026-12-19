@@ -45,12 +45,12 @@ Paths: plugin/lib/report.js, test/lib/report.test.js
 Depends: transcripts
 Acceptance: for six stories where five passed on the first attempt and one was escalated, `compute` gives 6/6 done, a first-attempt pass rate of 83% and an escalation rate of 17%
 
-- [ ] 3.1 Create `plugin/lib/report.js` with `cost(usage, models)` per design.md decision 7. Verify with `@report.numbers` tests in `test/lib/report.test.js`:
+- [x] 3.1 Create `plugin/lib/report.js` with `cost(usage, models)` per design.md decision 7. Verify with `@report.numbers` tests in `test/lib/report.test.js`:
   - one million input tokens of `claude-haiku-5-5` cost the `input` price from `models.json`;
   - 5m writes, 1h writes and cache reads use their own prices;
   - a model ID not in `models.json` keeps its tokens and gets the cost `unknown` (spec scenario "Unknown model price");
   - the result names the `prices_date`.
-- [ ] 3.2 Add `compute(data)`, which is pure and turns stories, git facts, worktrees and the records from `findRuns` into story rows and run totals per design.md decision 6. Verify with `@report.numbers` tests on plain objects:
+- [x] 3.2 Add `compute(data)`, which is pure and turns stories, git facts, worktrees and the records from `findRuns` into story rows and run totals per design.md decision 6. Verify with `@report.numbers` tests on plain objects:
   - "Totals" from the spec (6/6, 83%, 17%);
   - "Escalated story" (attempt count 2, both models, escalated);
   - "Worker attempts found" (three workers linked to `add-upload.parser`);
@@ -60,7 +60,7 @@ Acceptance: for six stories where five passed on the first attempt and one was e
   - fix stories `demo.fix-1` in two sessions count as two;
   - wall-clock time per story and the summed session time;
   - "Old run": with no sessions, states still come from the stories and git, transcript numbers are `missing`, and `missing` lists the done stories without a worker.
-- [ ] 3.3 Add `collect(main, change, deps)`, which gathers the data for `compute`:
+- [x] 3.3 Add `collect(main, change, deps)`, which gathers the data for `compute`:
   - stories from `epic-start.readEpicStories`;
   - `Story:` trailers from `git log` on all refs except `bobbin-story/*` branches, compared exactly (design.md decision 6);
   - story worktrees under `.bobbin/worktrees/`;
