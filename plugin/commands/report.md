@@ -3,8 +3,12 @@ description: Show progress, attempts, models, tokens, cost and time of a change'
 argument-hint: <change> [--save]
 ---
 
-`/bobbin:report` is not implemented yet in this version of the Bobbin plugin (0.1.0, bootstrap).
+Run this command from the repository root and show its output to the user unchanged:
 
-Tell the user exactly this, and do nothing else:
+```
+node "${CLAUDE_PLUGIN_ROOT}/scripts/report.js" $ARGUMENTS
+```
 
-> `/bobbin:report` is a placeholder. Its behavior is defined by the `run-report` spec in the Bobbin repository (`openspec/specs/run-report/spec.md`) and arrives in a later change.
+The script only reads. It exits 0 when it printed the report, 1 when the change is unknown (the output lists the known changes), and 2 on an error. Show the output in every case and add nothing to the numbers.
+
+With `--save`, the script has also written `openspec/changes/<change>/bobbin-report.md`. Tell the user to commit that file with the change. Do not commit it yourself.

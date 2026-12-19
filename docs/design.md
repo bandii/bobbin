@@ -374,7 +374,31 @@ Bobbin keeps no log. Claude Code already stores each session as `~/.claude/proje
 - **Per story:** state, attempts, models used and whether it was escalated, failed verifications, flaky reruns, tokens per model, wall-clock time.
 - **Per run:** stories done, first-attempt pass rate, escalation rate, fix stories and red-epic episodes, questions asked of you, tokens per model, estimated cost, sessions and wall-clock time.
 
-Worker transcripts are linked to stories by the `STORY: <id>` line. Cost is an estimate from the prices in the plugin's `models.json`. Claude Code deletes old transcripts after its retention period; the report says what is missing and still shows what git and `tasks.md` know. `--save` writes the report to `openspec/changes/<change>/bobbin-report.md`, so it is archived with the change.
+`plugin/scripts/report.js <change> [--save]` does the work and prints Markdown. It exits 0 when it printed the report, 1 for an unknown change (it lists the known ones) and 2 for an error. It reads the main checkout, so it gives the same output from a worktree. `--save` writes the report, with a first line `Saved on <date>`, to `openspec/changes/<change>/bobbin-report.md`, so it is archived with the change. You commit that file yourself.
+
+**Sources.**
+- Transcripts live in `$CLAUDE_CONFIG_DIR/projects` (else `~/.claude/projects`), in the folder named after the main checkout. The name is the path with every character that is not a letter or digit replaced by `-`. On Windows the match ignores case.
+- `tasks.md` gives the stories. Git gives the `Story:` trailers. The folders in `.bobbin/worktrees` tell which stories run.
+
+**Matching sessions and workers.**
+- A session belongs to the run when it holds `/bobbin:run <change>` (typed or headless), a `<command-name>` line for it, or a `Skill` call of `bobbin:conductor` for the change. The change name must match as a whole word, so `demo` does not match `demo-two`.
+- The workers of a session are its subagent transcripts with the agent type `bobbin:bobbin-worker`. The brief ends with `STORY: <change>.<story>`. That line links a worker to its story. Briefs of earlier runs link through the worker's result block.
+- Claude Code writes one response over several lines. The report counts each `message.id` once.
+
+**Rule for each number.**
+- *State:* `done` when every box is ticked or a `Story:` trailer exists on a ref other than a story branch. Else `running` when the story worktree exists. Else `to do`. An integrated story on its branch is still running.
+- *Attempts:* the worker transcripts of the story. *Escalated:* a later attempt used a stronger model than the first.
+- *Failed verifications:* the verify-gate blocks in the worker transcripts.
+- *Flaky reruns:* the `flaky` entries of tier results seen in transcripts. The conductor reads tier output only when it needs it, so the report often says `not recorded`.
+- *First-attempt pass rate:* done stories with one attempt, divided by stories with an attempt. *Escalation rate:* escalated stories divided by the same count.
+- *Fix stories:* distinct fix IDs prepared, counted per session. The `Story: <change>.fix-<n>` commits are the floor when transcripts are gone.
+- *Red-epic episodes:* a failed full run after the session start or a passing full run. Failures in a row are one episode.
+- *Questions:* the `AskUserQuestion` calls of the conductor sessions.
+- *Time:* per story, from the first attempt start to the last attempt end. Per run, the sum of the session times. Workers run inside a session, so they are not added again.
+
+**Cost.** The report prices each full model ID with `models.json`: input, output, 5-minute cache writes, 1-hour cache writes and cache reads, each tokens times price, divided by one million. A model not in the file keeps its tokens and costs `unknown`, and the total says it leaves them out. The heading names the price date. Claude Code's own cost total is not used.
+
+**Missing data.** Claude Code deletes old transcripts after `cleanupPeriodDays` (30 days by default). The report has a "Missing data" section when no conductor session is found, when a done story has no worker transcript or when a session has no subagents folder. Numbers that need transcripts then show `missing`, never zero. State, done count and the fix-story floor still come from `tasks.md` and git.
 
 For comparisons, record model choices and `max_workers` per run, and run each comparison on at least two changes of different size, on each platform you use.
 

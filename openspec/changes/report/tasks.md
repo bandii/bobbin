@@ -100,16 +100,16 @@ Paths: plugin/scripts/report.js, plugin/commands/report.md, test/packaging/repor
 Depends: markdown, brief-id
 Acceptance: `node plugin/scripts/report.js demo` in a temp repo with a fake projects folder prints the report, exits 0 and changes no file; `--save` writes `openspec/changes/demo/bobbin-report.md`
 
-- [ ] 5.1 Create `plugin/scripts/report.js <change> [--save]` per design.md decisions 1 and 9: main checkout from the current folder, Markdown on stdout, exit 0, 1 (unknown change with the list) or 2 (error). Verify with `test/packaging/report.test.js` (`@report.command ...`), which spawns the script with `CLAUDE_CONFIG_DIR` set to a temp folder holding synthetic transcripts:
+- [x] 5.1 Create `plugin/scripts/report.js <change> [--save]` per design.md decisions 1 and 9: main checkout from the current folder, Markdown on stdout, exit 0, 1 (unknown change with the list) or 2 (error). Verify with `test/packaging/report.test.js` (`@report.command ...`), which spawns the script with `CLAUDE_CONFIG_DIR` set to a temp folder holding synthetic transcripts:
   - "Report printed" (exit 0, and `git status --porcelain` is empty afterwards);
   - "Unknown change" (exit 1 and the known changes listed);
   - "Run from a worktree" (same output from `.bobbin/epics/demo`);
   - "Save" (the file holds the printed report and the date);
   - bad arguments exit 2.
-- [ ] 5.2 Replace `plugin/commands/report.md`. It runs `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.js" $ARGUMENTS` from the repo root, shows the output unchanged, and on `--save` tells the human to commit the file with the change. Add `scripts/report.js` to the inventory in `test/packaging/inventory.test.js`. Verify with `@report.command` tests:
+- [x] 5.2 Replace `plugin/commands/report.md`. It runs `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.js" $ARGUMENTS` from the repo root, shows the output unchanged, and on `--save` tells the human to commit the file with the change. Add `scripts/report.js` to the inventory in `test/packaging/inventory.test.js`. Verify with `@report.command` tests:
   - `report.md` keeps its `argument-hint`, names `scripts/report.js` and no longer says "placeholder";
   - `node --test test/packaging/inventory.test.js` passes, so the require check covers the script.
-- [ ] 5.3 Update `docs/design.md` §14 with the sources, the session and worker matching, the rule for each number, the cost formula and the missing-data rules from design.md. Update the README status line: `/bobbin:report` is implemented, `/bobbin:setup` is still a placeholder. Verify each rule in §14 matches a test name in 2.x to 5.1, and that `node --test` passes from the repo root.
+- [x] 5.3 Update `docs/design.md` §14 with the sources, the session and worker matching, the rule for each number, the cost formula and the missing-data rules from design.md. Update the README status line: `/bobbin:report` is implemented, `/bobbin:setup` is still a placeholder. Verify each rule in §14 matches a test name in 2.x to 5.1, and that `node --test` passes from the repo root.
 
 ## 6. Real-run check
 Story: real-run

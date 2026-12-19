@@ -30,7 +30,7 @@ test('every inventory part is present', () => {
     'skills/bobbin-scan/SKILL.md', 'skills/planning/SKILL.md', 'skills/conductor/SKILL.md',
     'agents/bobbin-worker.md',
     'hooks/hooks.json', 'hooks/verify-gate.js', 'hooks/worker-guard.js', 'hooks/archive-gate.js',
-    'scripts/tier.js', 'scripts/stories.js', 'scripts/epic.js',
+    'scripts/tier.js', 'scripts/stories.js', 'scripts/epic.js', 'scripts/report.js',
     'models.json', 'tested-versions.json',
   ];
   assert.deepEqual(required.filter((f) => !files.includes(f)), []);
@@ -56,6 +56,11 @@ test('scripts and hooks require only Node built-ins or relative paths inside plu
     }
   }
   assert.deepEqual(bad, []);
+});
+
+test('@report.command the inventory lists the report script and the require check covers it', () => {
+  assert.ok(files.includes('scripts/report.js'));
+  assert.ok(files.filter((f) => /^(scripts|hooks)\/.*\.js$/.test(f)).includes('scripts/report.js'));
 });
 
 test('plugin and marketplace names make the install id bobbin@bobbin', () => {
