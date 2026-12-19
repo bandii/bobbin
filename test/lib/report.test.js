@@ -285,3 +285,43 @@ test('@report.numbers collect: an unknown change gives known false and the chang
   assert.deepEqual(data.changes, ['demo', 'other']);
   assert.equal(compute(data).known, false);
 });
+
+// --- time (@report.time) ----------------------------------------------------------------------
+
+const MIN = 60 * 1000;
+const T0 = Date.parse('2026-12-19T09:00:00.000Z');
+const iso = (min) => new Date(T0 + min * MIN).toISOString();
+const timed = (workers, over) => session(workers, {
+  start: iso(-9), end: iso(60), runStart: iso(0), runEnd: iso(30), waits: [], waitMs: 0, ...over,
+});
+
+test('@report.time compute: wall-clock is the run interval, not planning or later work', () => {
+  const r = compute(base({ stories: [story('a')], sessions: [timed([worker('demo.a', 'haiku', { start: iso(1), end: iso(2) })])] }));
+  assert.equal(r.totals.wallClock, 30 * MIN);
+  assert.equal(r.totals.waiting, 0);
+  assert.equal(r.totals.active, 30 * MIN);
+});
+
+test('@report.time compute: waiting for the human is taken from the active time', () => {
+  const waits = [[T0 + 3 * MIN, T0 + 5 * MIN], [T0 + 10 * MIN, T0 + 14 * MIN]];
+  const r = compute(base({ sessions: [timed([], { waits, waitMs: 6 * MIN })] }));
+  assert.equal(r.totals.wallClock, 30 * MIN);
+  assert.equal(r.totals.waiting, 6 * MIN);
+  assert.equal(r.totals.active, 24 * MIN);
+});
+
+test('@report.time compute: story time is its span minus the waits inside it', () => {
+  const waits = [[T0 + 3 * MIN, T0 + 5 * MIN], [T0 + 20 * MIN, T0 + 25 * MIN]];
+  const w = worker('demo.a', 'haiku', { start: iso(2), end: iso(10) });
+  const r = compute(base({ stories: [story('a')], sessions: [timed([w], { waits, waitMs: 7 * MIN })] }));
+  assert.equal(r.rows[0].time, 6 * MIN);
+});
+
+test('@report.time compute: times are the same when computed twice, and missing without sessions', () => {
+  const data = base({ stories: [story('a')], sessions: [timed([worker('demo.a', 'haiku')])] });
+  assert.deepEqual(compute(data).totals, compute(data).totals);
+  const none = compute(base({ stories: [story('a')] })).totals;
+  assert.equal(none.wallClock, 'missing');
+  assert.equal(none.waiting, 'missing');
+  assert.equal(none.active, 'missing');
+});

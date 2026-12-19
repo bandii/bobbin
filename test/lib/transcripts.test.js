@@ -180,3 +180,150 @@ test('@report.transcripts findRuns collects questions, fix prepares, tier runs a
   ]);
   assert.deepStrictEqual(run.tierResults, [{ tier: 'component', story: 'demo.mul', flaky: ['unit'] }]);
 });
+
+// --- time (@report.time) ----------------------------------------------------------------------
+
+const T0 = Date.parse('2026-01-01T10:00:00Z');
+const at = (min, sec = 0) => new Date(T0 + (min * 60 + sec) * 1000).toISOString();
+const human = (text, ts) => ({ ...user(text, ts), origin: { kind: 'human' } });
+const endTurn = (ts) => ({ type: 'assistant', timestamp: ts, message: { id: `e${ts}`, role: 'assistant', stop_reason: 'end_turn', content: [{ type: 'text', text: 'done' }] } });
+const result = (id, ts, text = 'ok') => ({ type: 'user', timestamp: ts, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: text }] } });
+const note = (id, ts) => ({ type: 'user', timestamp: ts, origin: { kind: 'task-notification' }, message: { role: 'user', content: `<task-notification><tool-use-id>${id}</tool-use-id><status>completed</status></task-notification>` } });
+const RUN = (ts) => human('<command-name>/bobbin:run</command-name>\n<command-args>demo</command-args>', ts);
+
+function workerFile(d, sid, name, lines) {
+  const sub = path.join(d, sid, 'subagents');
+  jsonl(path.join(sub, `${name}.jsonl`), lines);
+  fs.writeFileSync(path.join(sub, `${name}.meta.json`), JSON.stringify(META('haiku')));
+}
+
+test('@report.time a worker starts at its brief, not at copied answers before it', () => {
+  const d = tmp();
+  conductor(d, 's1', [RUN(at(0))]);
+  workerFile(d, 's1', 'agent-1', [
+    { type: 'attachment', timestamp: at(1), attachment: { type: 'queued_command', prompt: 'Commit and build' } },
+    { type: 'attachment', timestamp: at(2), attachment: { type: 'queued_command', prompt: 'Add a story' } },
+    user(brief('demo.a'), at(4, 21)),
+    asst('w1', 'claude-haiku-5-5', { input_tokens: 1, output_tokens: 1 }, [{ type: 'text', text: 'STORY: demo.a\nRESULT: done' }], at(4, 42)),
+  ]);
+  const [run] = T.findRuns(d, 'demo');
+  assert.strictEqual(run.workers[0].start, at(4, 21));
+  assert.strictEqual(Date.parse(run.workers[0].end) - Date.parse(run.workers[0].start), 21000);
+});
+
+test('@report.time the run starts at the prompt, not at planning 9 minutes before', () => {
+  const d = tmp();
+  conductor(d, 's1', [
+    human('/openspec-propose demo', at(0)),
+    endTurn(at(8)),
+    RUN(at(9)),
+    tool('c1', 'Bash', { command: 'node epic.js start demo' }, 'm1', at(9, 10)),
+    result('c1', at(9, 20)),
+  ]);
+  const [run] = T.findRuns(d, 'demo');
+  assert.strictEqual(run.runStart, at(9));
+  assert.strictEqual(run.runEnd, at(9, 20));
+  assert.strictEqual(run.start, at(0));
+});
+
+test('@report.time calls after the last epic.js or tier.js call do not move the run end', () => {
+  const d = tmp();
+  const lines = [
+    RUN(at(0)),
+    tool('c1', 'Bash', { command: 'node epic.js start demo' }, 'm1', at(0, 5)),
+    result('c1', at(0, 10)),
+    tool('c2', 'Bash', { command: 'node tier.js full demo', run_in_background: true }, 'm2', at(1)),
+    result('c2', at(1, 1), 'running in background'),
+    note('c2', at(3)),
+    endTurn(at(3, 5)),
+    human('now write the report', at(20)),
+    tool('c3', 'Bash', { command: 'node report.js demo' }, 'm3', at(20, 5)),
+    result('c3', at(20, 8)),
+    tool('c4', 'Bash', { command: 'node -e "1"' }, 'm4', at(25)),
+    result('c4', at(25, 1)),
+  ];
+  conductor(d, 's1', lines);
+  const [a] = T.findRuns(d, 'demo');
+  assert.strictEqual(a.runStart, at(0));
+  assert.strictEqual(a.runEnd, at(3));
+  const [b] = T.findRuns(d, 'demo');
+  assert.strictEqual(b.runEnd, a.runEnd);
+  assert.strictEqual(b.waitMs, a.waitMs);
+});
+
+test('@report.time a question answered after 2 minutes is a 2-minute wait, and 0 while a worker ran', () => {
+  const d = tmp();
+  conductor(d, 's1', [
+    RUN(at(0)),
+    tool('c1', 'Bash', { command: 'node epic.js start demo' }, 'm1', at(0, 5)),
+    result('c1', at(0, 10)),
+    tool('q1', 'AskUserQuestion', { questions: [] }, 'm2', at(1)),
+    result('q1', at(3)),
+    tool('c2', 'Bash', { command: 'node epic.js merge demo.a --change demo' }, 'm3', at(3, 5)),
+    result('c2', at(3, 10)),
+  ]);
+  const [run] = T.findRuns(d, 'demo');
+  assert.strictEqual(run.waitMs, 2 * 60 * 1000);
+
+  const d2 = tmp();
+  conductor(d2, 's1', [
+    RUN(at(0)),
+    tool('q1', 'AskUserQuestion', { questions: [] }, 'm2', at(1)),
+    result('q1', at(3)),
+    tool('c2', 'Bash', { command: 'node epic.js merge demo.a --change demo' }, 'm3', at(3, 5)),
+    result('c2', at(3, 10)),
+  ]);
+  workerFile(d2, 's1', 'agent-1', [
+    user(brief('demo.a'), at(0, 30)),
+    asst('w1', 'claude-haiku-5-5', { input_tokens: 1, output_tokens: 1 }, [{ type: 'text', text: 'STORY: demo.a\nRESULT: done' }], at(3, 30)),
+  ]);
+  const [run2] = T.findRuns(d2, 'demo');
+  assert.strictEqual(run2.waitMs, 0);
+});
+
+test('@report.time a question asked in a turn set off by a notification is a wait when nothing runs', () => {
+  const d = tmp();
+  conductor(d, 's1', [
+    RUN(at(0)),
+    tool('c1', 'Bash', { command: 'node tier.js full demo', run_in_background: true }, 'm1', at(0, 30)),
+    result('c1', at(0, 31), 'running in background'),
+    endTurn(at(1)),
+    note('c1', at(1, 30)),
+    tool('q1', 'AskUserQuestion', { questions: [] }, 'm2', at(2)),
+    result('q1', at(4)),
+    tool('c2', 'Bash', { command: 'node epic.js ready demo' }, 'm3', at(4, 5)),
+    result('c2', at(4, 10)),
+    endTurn(at(4, 20)),
+  ]);
+  const [run] = T.findRuns(d, 'demo');
+  assert.strictEqual(run.waitMs, 2 * 60 * 1000);
+});
+
+test('@report.time an end_turn followed 4 minutes later by a human prompt is a 4-minute wait, less with a tier task pending', () => {
+  const d = tmp();
+  conductor(d, 's1', [
+    RUN(at(0)),
+    tool('c1', 'Bash', { command: 'node epic.js start demo' }, 'm1', at(0, 5)),
+    result('c1', at(0, 10)),
+    endTurn(at(1)),
+    human('go on', at(5)),
+    tool('c2', 'Bash', { command: 'node epic.js ready demo' }, 'm2', at(5, 5)),
+    result('c2', at(5, 10)),
+  ]);
+  const [run] = T.findRuns(d, 'demo');
+  assert.strictEqual(run.waitMs, 4 * 60 * 1000);
+
+  const d2 = tmp();
+  conductor(d2, 's1', [
+    RUN(at(0)),
+    tool('c1', 'Bash', { command: 'node tier.js full demo', run_in_background: true }, 'm1', at(0, 30)),
+    result('c1', at(0, 31), 'running in background'),
+    endTurn(at(1)),
+    note('c1', at(3)),
+    human('go on', at(5)),
+    tool('c2', 'Bash', { command: 'node epic.js ready demo' }, 'm2', at(5, 5)),
+    result('c2', at(5, 10)),
+  ]);
+  const [run2] = T.findRuns(d2, 'demo');
+  assert.strictEqual(run2.waitMs, 2 * 60 * 1000);
+});

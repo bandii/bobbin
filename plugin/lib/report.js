@@ -63,6 +63,15 @@ const ms = (a, b) => {
   return Number.isFinite(x) && Number.isFinite(y) ? Math.max(0, y - x) : null;
 };
 
+// Length of the part of [a, b] (ms) that lies in the waits, from findRuns sessions.
+function waitedIn(sessions, a, b) {
+  let n = 0;
+  for (const s of sessions) {
+    for (const [x, y] of s.waits || []) n += Math.max(0, Math.min(y, b) - Math.max(x, a));
+  }
+  return n;
+}
+
 const percent = (n, d) => (d > 0 ? Math.round((n / d) * 100) : null);
 
 // data: { change, stories (parsed story groups), commits (Story: trailer values), worktrees (folder
@@ -104,8 +113,16 @@ function compute(data) {
     const recorded = tierResults.filter((t) => t.story === id);
     const usage = {};
     for (const w of attempts) addUsage(usage, w.usage);
-    const starts = attempts.map((w) => w.start).filter(Boolean);
-    const ends = attempts.map((w) => w.end).filter(Boolean);
+    const starts = attempts.map((w) => w.start).filter(Boolean).sort();
+    const ends = attempts.map((w) => w.end).filter(Boolean).sort();
+    let time = null;
+    if (starts.length && ends.length) {
+      time = ms(starts[0], ends[ends.length - 1]);
+      if (time !== null) {
+        const a = Date.parse(starts[0]);
+        time = Math.max(0, time - waitedIn(sessions, a, a + time));
+      }
+    }
     Object.assign(r, {
       attempts: attempts.length,
       models: aliases,
@@ -114,7 +131,7 @@ function compute(data) {
       flaky: recorded.length ? recorded.reduce((n, t) => n + (t.flaky || []).length, 0) : NOT_RECORDED,
       usage,
       cost: cost(usage, models),
-      time: starts.length && ends.length ? ms(starts[0], ends[ends.length - 1]) : null,
+      time,
     });
     return r;
   }
@@ -168,8 +185,17 @@ function compute(data) {
   }
   const allUsage = addUsage(addUsage({}, conductorUsage), workerUsage);
 
+  // Run interval per session; old data without it falls back to the whole session.
   let sessionTime = 0;
-  for (const s of sessions) sessionTime += ms(s.start, s.end) || 0;
+  let waiting = 0;
+  for (const s of sessions) {
+    if (s.runStart && s.runEnd) {
+      sessionTime += ms(s.runStart, s.runEnd) || 0;
+      waiting += s.waitMs || 0;
+    } else {
+      sessionTime += ms(s.start, s.end) || 0;
+    }
+  }
 
   const missing = {
     noSessions,
@@ -194,6 +220,9 @@ function compute(data) {
       questions: noSessions ? MISSING : sessions.reduce((n, s) => n + (s.questions || 0), 0),
       sessions: sessions.length,
       time: noSessions ? MISSING : sessionTime,
+      wallClock: noSessions ? MISSING : sessionTime,
+      waiting: noSessions ? MISSING : waiting,
+      active: noSessions ? MISSING : Math.max(0, sessionTime - waiting),
       tokens: noSessions
         ? MISSING
         : {

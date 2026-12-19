@@ -75,7 +75,9 @@ function render(report, { date } = {}) {
     ['Red-epic episodes', count(t.redEpisodes)],
     ['Questions', count(t.questions)],
     ['Sessions', count(t.sessions)],
-    ['Time', duration(t.time)],
+    ['Wall-clock time', duration(t.wallClock)],
+    ['Waiting for the human', duration(t.waiting)],
+    ['Active time', duration(t.active)],
   ];
   out.push(...table(['Number', 'Value'], totalRows), '');
 

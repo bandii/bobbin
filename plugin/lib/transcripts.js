@@ -116,27 +116,33 @@ function firstWord(s) {
   return m ? m[1] : '';
 }
 
-function matchesChange(entries, change) {
+// Index of the first line that matches the change, or -1.
+function matchIndex(entries, change) {
   const slash = new RegExp(`^\\s*/bobbin:run\\s+${escapeRe(change)}(\\s|$)`);
-  for (const e of entries) {
-    if (e.type === 'queue-operation' && typeof e.content === 'string' && slash.test(e.content)) return true;
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    if (e.type === 'queue-operation' && typeof e.content === 'string' && slash.test(e.content)) return i;
     if (e.type === 'user') {
       const t = messageText(e);
-      if (slash.test(t)) return true;
+      if (slash.test(t)) return i;
       if (t.includes('<command-name>/bobbin:run</command-name>')) {
         const m = /<command-args>([\s\S]*?)<\/command-args>/.exec(t);
-        if (m && firstWord(m[1]) === change) return true;
+        if (m && firstWord(m[1]) === change) return i;
       }
     }
     if (e.type === 'assistant') {
       for (const b of blocks(e)) {
         if (b && b.type === 'tool_use' && b.name === 'Skill' && b.input
           && (b.input.skill === 'bobbin:conductor' || b.input.skill === 'conductor')
-          && firstWord(b.input.args) === change) return true;
+          && firstWord(b.input.args) === change) return i;
       }
     }
   }
-  return false;
+  return -1;
+}
+
+function matchesChange(entries, change) {
+  return matchIndex(entries, change) >= 0;
 }
 
 function escapeRe(s) {
@@ -176,7 +182,10 @@ function inputStrings(v) {
 
 function workerRecord(entries, change, meta, file, modelsData) {
   const sum = summarize(entries);
-  const brief = messageText(entries.find((e) => e.type === 'user'));
+  const briefEntry = entries.find((e) => e.type === 'user');
+  // Lines copied in before the brief (queued_command attachments) are not part of the attempt.
+  if (briefEntry && typeof briefEntry.timestamp === 'string') sum.start = briefEntry.timestamp;
+  const brief = messageText(briefEntry);
   const prefix = `${change}.`;
   let story = storyLines(brief).find((s) => s.startsWith(prefix)) || null;
   const finalText = lastAssistantText(entries);
@@ -300,6 +309,131 @@ function conductorRecord(entries, change) {
   };
 }
 
+// --- time (design.md decision 10) --------------------------------------------------------------
+
+const stampMs = (e) => {
+  const t = Date.parse(e && e.timestamp);
+  return Number.isFinite(t) ? t : null;
+};
+
+// Sorted, disjoint intervals [a, b] with a < b.
+function union(list) {
+  const sorted = list.filter((x) => x && x[1] > x[0]).map((x) => [x[0], x[1]]).sort((p, q) => p[0] - q[0]);
+  const out = [];
+  for (const x of sorted) {
+    const last = out[out.length - 1];
+    if (last && x[0] <= last[1]) last[1] = Math.max(last[1], x[1]);
+    else out.push(x);
+  }
+  return out;
+}
+
+// a minus b, both from union().
+function subtract(a, b) {
+  const out = [];
+  for (const [s, e] of a) {
+    let from = s;
+    for (const [bs, be] of b) {
+      if (be <= from || bs >= e) continue;
+      if (bs > from) out.push([from, bs]);
+      from = Math.max(from, be);
+      if (from >= e) break;
+    }
+    if (from < e) out.push([from, e]);
+  }
+  return out;
+}
+
+function isHumanPrompt(e) {
+  const kind = e.origin && e.origin.kind;
+  if (kind) return kind === 'human';
+  const c = e.message && e.message.content;
+  if (Array.isArray(c) && c.some((b) => b && b.type === 'tool_result')) return false;
+  const t = messageText(e);
+  return t.trim() !== '' && !t.includes('<task-notification>');
+}
+
+// Run interval, busy intervals and waits for the human of one conductor session.
+function runTiming(entries, change, workers, sum) {
+  const idx = matchIndex(entries, change);
+  let runStart = null;
+  for (let i = Math.max(idx, 0); i < entries.length && runStart === null; i++) runStart = stampMs(entries[i]);
+  if (runStart === null) runStart = Date.parse(sum.start);
+  if (!Number.isFinite(runStart)) return { runStart: null, runEnd: null, waits: [], waitMs: 0 };
+
+  const calls = new Map(); // tool_use id -> { run, bg, ask, at }
+  const hard = []; // workers and background calls: always run time
+  const turns = []; // conductor turns set off by a notification or hand-back
+  const questions = [];
+  const gaps = [];
+  let activity = runStart;
+  let pending = null; // time of an end_turn with no later prompt yet
+  let working = null; // start of conductor work set off by a notification or hand-back
+  for (const e of entries) {
+    const t = stampMs(e);
+    if (e.type === 'assistant') {
+      for (const b of blocks(e)) {
+        if (!b || b.type !== 'tool_use' || !b.id) continue;
+        const cmd = b.input && typeof b.input.command === 'string' ? b.input.command : '';
+        const run = b.name === 'Bash' && (cmd.includes('epic.js') || cmd.includes('tier.js')) && cmd.includes(change);
+        const bg = b.name === 'Bash' && !!(b.input && b.input.run_in_background === true);
+        calls.set(b.id, { run, bg, ask: b.name === 'AskUserQuestion', at: t });
+        if (run && t !== null) activity = Math.max(activity, t);
+      }
+      if (t !== null && e.message && e.message.stop_reason === 'end_turn') {
+        if (working !== null) { turns.push([working, t]); working = null; }
+        if (pending === null) pending = t;
+      }
+    } else if (e.type === 'user') {
+      for (const b of blocks(e)) {
+        const c = b && b.type === 'tool_result' ? calls.get(b.tool_use_id) : null;
+        if (!c || t === null) continue;
+        if (c.ask && c.at !== null) questions.push([c.at, t]);
+        if (c.run) activity = Math.max(activity, t);
+      }
+      const text = messageText(e);
+      if (text.includes('<task-notification>')) {
+        const m = /<tool-use-id>([\s\S]*?)<\/tool-use-id>/.exec(text);
+        const c = m ? calls.get(m[1].trim()) : null;
+        if (c && t !== null) {
+          if (c.bg && c.at !== null) hard.push([c.at, t]);
+          if (c.run) activity = Math.max(activity, t);
+        }
+      }
+      if (t !== null) {
+        const kind = e.origin && e.origin.kind;
+        if (pending !== null && isHumanPrompt(e)) {
+          gaps.push([pending, t]);
+          pending = null;
+          working = null;
+        } else if (pending !== null && (kind === 'task-notification' || kind === 'peer' || text.includes('<task-notification>'))) {
+          if (working === null) working = t;
+        }
+      }
+    }
+  }
+  for (const w of workers) {
+    const a = Date.parse(w.start);
+    const b = Date.parse(w.end);
+    if (Number.isFinite(a) && Number.isFinite(b)) {
+      hard.push([a, b]);
+      activity = Math.max(activity, b);
+    }
+  }
+  const runEnd = Math.max(runStart, activity);
+  const clip = ([a, b]) => [Math.max(a, runStart), Math.min(b, runEnd)];
+  const asked = union(questions.map(clip));
+  // An open question is never conductor work, even inside a turn set off by a notification.
+  const busy = union([...hard, ...subtract(union(turns), asked)]);
+  const waits = subtract(union([...asked, ...gaps.map(clip)]), busy);
+  return {
+    runStart: new Date(runStart).toISOString(),
+    runEnd: new Date(runEnd).toISOString(),
+    waits,
+    waitMs: waits.reduce((n, [a, b]) => n + (b - a), 0),
+  };
+}
+
 function readJson(file) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
 }
@@ -333,6 +467,8 @@ function findRuns(dir, change, { models } = {}) {
       }
       rec.workers.sort((a, b) => String(a.start).localeCompare(String(b.start)));
     }
+    const mine = rec.workers.filter((w) => !w.story || w.story.startsWith(`${change}.`));
+    Object.assign(rec, runTiming(entries, change, mine, rec));
     sessions.push(rec);
   }
   sessions.sort((a, b) => String(a.start).localeCompare(String(b.start)));

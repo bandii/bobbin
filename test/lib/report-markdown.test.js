@@ -47,28 +47,30 @@ function rich() {
   }));
 }
 
-test('@report.markdown render shows the story table, totals and the cost heading', () => {
+test('@report.markdown @report.time render shows the story table, totals and the cost heading', () => {
   const md = render(rich(), { date: DATE });
   assert.match(md, /# .*demo.*2026-12-19/);
   for (const col of ['State', 'Attempts', 'Models', 'Escalated', 'Failed verifications', 'Flaky reruns', 'Time']) {
     assert.ok(md.includes(col), col);
   }
   assert.match(md, /\| demo\.a \| done \| 2 \| haiku, sonnet \| yes \| 2 \| not recorded \| 5m 0s \|/);
-  for (const label of ['Done', 'First-attempt pass rate', 'Escalation rate', 'Fix stories', 'Red-epic episodes', 'Questions', 'Sessions', 'Time']) {
+  for (const label of ['Done', 'First-attempt pass rate', 'Escalation rate', 'Fix stories', 'Red-epic episodes', 'Questions', 'Sessions', 'Wall-clock time', 'Waiting for the human', 'Active time']) {
     assert.ok(md.includes(`| ${label} |`), label);
   }
   assert.ok(md.includes(`Estimated cost (USD, prices of ${models.prices_date})`));
   assert.ok(md.includes('claude-haiku-5-5'));
 });
 
-test('@report.markdown render prints words, never 0, for unknown, not recorded and n/a', () => {
+test('@report.markdown @report.time render prints words, never 0, for unknown, not recorded and n/a', () => {
   const md = render(rich(), { date: DATE });
   assert.match(md, /claude-mystery-9 \| 7 \| 8 \| 0 \| 0 \| 0 \| unknown \|/);
   assert.ok(md.includes('not recorded'));
   const none = render(compute(base({ stories: [story('a', false)] })), { date: DATE });
   assert.match(none, /\| demo\.a \| to do \| missing \| missing \| missing \| missing \| missing \| missing \|/);
   assert.match(none, /\| First-attempt pass rate \| missing \|/);
-  assert.match(none, /\| Time \| missing \|/);
+  for (const label of ['Wall-clock time', 'Waiting for the human', 'Active time']) {
+    assert.match(none, new RegExp(`\\| ${label} \\| missing \\|`));
+  }
   const empty = render(compute(base({ stories: [story('a', false)], sessions: [session([])] })), { date: DATE });
   assert.match(empty, /\| First-attempt pass rate \| n\/a \|/);
 });
@@ -97,4 +99,20 @@ test('@report.markdown render has no Missing data section when nothing is missin
 test('@report.markdown render gives the same output for the same input', () => {
   const r = rich();
   assert.equal(render(r, { date: DATE }), render(r, { date: DATE }));
+});
+
+test('@report.time render shows wall-clock, waiting and active time of a run', () => {
+  const r = compute(base({
+    stories: [story('a')],
+    sessions: [session([worker('demo.a', 'haiku')], {
+      runStart: '2026-12-19T09:00:00.000Z',
+      runEnd: '2026-12-19T09:30:00.000Z',
+      waits: [[Date.parse('2026-12-19T09:10:00.000Z'), Date.parse('2026-12-19T09:12:00.000Z')]],
+      waitMs: 120000,
+    })],
+  }));
+  const md = render(r, { date: DATE });
+  assert.match(md, /\| Wall-clock time \| 30m 0s \|/);
+  assert.match(md, /\| Waiting for the human \| 2m 0s \|/);
+  assert.match(md, /\| Active time \| 28m 0s \|/);
 });

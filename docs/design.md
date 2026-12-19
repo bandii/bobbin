@@ -394,7 +394,11 @@ Bobbin keeps no log. Claude Code already stores each session as `~/.claude/proje
 - *Fix stories:* distinct fix IDs prepared, counted per session. The `Story: <change>.fix-<n>` commits are the floor when transcripts are gone.
 - *Red-epic episodes:* a failed full run after the session start or a passing full run. Failures in a row are one episode.
 - *Questions:* the `AskUserQuestion` calls of the conductor sessions.
-- *Time:* per story, from the first attempt start to the last attempt end. Per run, the sum of the session times. Workers run inside a session, so they are not added again.
+- *Time:* counts only the run and leaves out the human, worked out per conductor session from timestamps alone.
+  - A worker attempt runs from its brief (its first `user` line) to its last line. Answers copied in before the brief do not count.
+  - The run interval starts at the `/bobbin:run <change>` prompt (or the conductor `Skill` call) and ends at the latest run activity: the result or notification of the last `epic.js` or `tier.js` call with the change, or the end of the last worker. Planning before it, and other work after it (`report.js`, `node -e`), are left out, so the times are the same each time the report runs.
+  - Waiting for the human is a question from its `AskUserQuestion` call to its answer, and the gap from an `end_turn` to the next prompt typed by the human. Time when a worker or a background call ran is subtracted: that is run time. An open question is never conductor work, even inside a turn set off by a notification.
+  - Per story: from the first attempt's brief to the last attempt's end, minus the waits inside it. Per run: wall-clock time (sum of the run intervals; workers run inside a session, so they are not added again), waiting for the human, and active time (wall-clock minus waiting).
 
 **Cost.** The report prices each full model ID with `models.json`: input, output, 5-minute cache writes, 1-hour cache writes and cache reads, each tokens times price, divided by one million. A model not in the file keeps its tokens and costs `unknown`, and the total says it leaves them out. The heading names the price date. Claude Code's own cost total is not used.
 
