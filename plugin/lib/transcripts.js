@@ -156,10 +156,22 @@ function lastAssistantText(entries) {
   for (let i = entries.length - 1; i >= 0; i--) {
     const e = entries[i];
     if (e.type !== 'assistant') continue;
-    const t = messageText(e);
+    const parts = [messageText(e)];
+    for (const b of blocks(e)) {
+      if (b && b.type === 'tool_use' && b.name === 'SubagentHandback') parts.push(...inputStrings(b.input));
+    }
+    const t = parts.filter(Boolean).join('\n');
     if (t.trim()) return t;
   }
   return '';
+}
+
+// Every string value of a tool input, nested values included.
+function inputStrings(v) {
+  if (typeof v === 'string') return [v];
+  if (Array.isArray(v)) return v.flatMap(inputStrings);
+  if (v && typeof v === 'object') return Object.values(v).flatMap(inputStrings);
+  return [];
 }
 
 function workerRecord(entries, change, meta, file, modelsData) {

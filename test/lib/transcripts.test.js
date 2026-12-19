@@ -123,6 +123,37 @@ test('@report.transcripts findRuns reads workers, story, result, model and gate 
   assert.strictEqual(w3.result, 'none');
 });
 
+test('@report.handback findRuns reads the result block from a SubagentHandback call', () => {
+  const d = tmp();
+  conductor(d, 's1', [{ type: 'queue-operation', timestamp: '2026-01-01T00:00:00Z', content: '/bobbin:run demo' }]);
+  const sub = path.join(d, 's1', 'subagents');
+  const u = { input_tokens: 1, output_tokens: 1 };
+  const handback = (id, msg) => asst(id, 'claude-sonnet-5-5', u, [{ type: 'tool_use', id: 'h' + id, name: 'SubagentHandback', input: { report: 'x', message: msg } }], '2026-01-01T00:01:30Z');
+  jsonl(path.join(sub, 'agent-1.jsonl'), [
+    user(brief('demo.x').replace('STORY: demo.x', ''), '2026-01-01T00:01:00Z'),
+    handback('w1', 'done it\n\nSTORY: demo.mul\nRESULT: done\nREASON: ok'),
+  ]);
+  fs.writeFileSync(path.join(sub, 'agent-1.meta.json'), JSON.stringify(META('sonnet')));
+  jsonl(path.join(sub, 'agent-2.jsonl'), [
+    user('# Story demo.bad\n\nSTORY: <story-id>\n', '2026-01-01T00:02:00Z'),
+    handback('w2', 'STORY: demo.bad\nRESULT: failed\nREASON: no'),
+  ]);
+  fs.writeFileSync(path.join(sub, 'agent-2.meta.json'), JSON.stringify(META('sonnet')));
+  jsonl(path.join(sub, 'agent-3.jsonl'), [
+    user('# Story demo.txt\n\nSTORY: <story-id>\n', '2026-01-01T00:03:00Z'),
+    asst('w3', 'claude-sonnet-5-5', u, [{ type: 'text', text: 'STORY: demo.txt\nRESULT: blocked\nREASON: x' }], '2026-01-01T00:03:30Z'),
+  ]);
+  fs.writeFileSync(path.join(sub, 'agent-3.meta.json'), JSON.stringify(META('sonnet')));
+  const [run] = T.findRuns(d, 'demo');
+  const [w1, w2, w3] = run.workers;
+  assert.strictEqual(w1.story, 'demo.mul');
+  assert.strictEqual(w1.result, 'done');
+  assert.strictEqual(w2.story, 'demo.bad');
+  assert.strictEqual(w2.result, 'failed');
+  assert.strictEqual(w3.story, 'demo.txt');
+  assert.strictEqual(w3.result, 'blocked');
+});
+
 test('@report.transcripts findRuns collects questions, fix prepares, tier runs and tier results', () => {
   const d = tmp();
   const notice = (id, status, code) => user(`<task-notification><tool-use-id>${id}</tool-use-id><status>${status}</status><summary>Background command exited with exit code ${code}</summary></task-notification>`, '2026-01-01T00:00:09Z');
