@@ -252,13 +252,22 @@ test('@epic-execution.prepare brief has paths, notes and test tagging with the I
   } finally { cleanup(dir); }
 });
 
-test('@epic-execution.prepare brief has the story steps with the ID and the result reminder', () => {
+test('@report.brief-id brief has the story steps with the ID and the result reminder', () => {
   const dir = tempEpic();
   try {
     const r = P.prepare(dir, 'demo', 'demo.one');
     assert.ok(r.brief.includes('node --test --test-name-pattern=demo_one'));
     assert.ok(!r.brief.includes('node --test`'), 'component steps are for fix stories only');
-    assert.match(r.brief, /STORY: <story-id>\nRESULT: done \| blocked \| failed\nREASON: /);
+    assert.match(r.brief, /\nSTORY: demo\.one\nRESULT: done \| blocked \| failed\nREASON: /);
+    assert.ok(!r.brief.includes('<story-id>'));
+  } finally { cleanup(dir); }
+});
+
+test('@report.brief-id fix story brief shows the fix ID in the result reminder', () => {
+  const dir = tempEpic();
+  try {
+    const r = P.prepare(dir, 'demo', 'demo.fix-1');
+    assert.match(r.brief, /\nSTORY: demo\.fix-1\nRESULT: /);
   } finally { cleanup(dir); }
 });
 

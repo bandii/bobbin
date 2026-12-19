@@ -5,7 +5,7 @@ Story: brief-id
 Paths: plugin/lib/epic-prepare.js, test/lib/epic-prepare.test.js
 Acceptance: the brief from `prepare` for `demo.one` ends with the lines `STORY: demo.one`, `RESULT: done | blocked | failed` and `REASON: ...`
 
-- [ ] 1.1 Make the result reminder in `plugin/lib/epic-prepare.js` a function of the story ID, so the brief shows `STORY: <the real id>` (design.md decision 5). Fix stories get their fix ID. Verify with `@report.brief-id` tests in `test/lib/epic-prepare.test.js`:
+- [x] 1.1 Make the result reminder in `plugin/lib/epic-prepare.js` a function of the story ID, so the brief shows `STORY: <the real id>` (design.md decision 5). Fix stories get their fix ID. Verify with `@report.brief-id` tests in `test/lib/epic-prepare.test.js`:
   - a regular story's brief contains `STORY: demo.one` on its own line and no `<story-id>`;
   - a fix story's brief contains `STORY: demo.fix-1`.
 

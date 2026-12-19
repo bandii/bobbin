@@ -12,8 +12,8 @@ const { DIR } = require('./bobbin-dir.js');
 
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
-const RESULT_REMINDER = 'End your final message with the result block, each on its own line:\n'
-  + 'STORY: <story-id>\nRESULT: done | blocked | failed\nREASON: <short reason>';
+const resultReminder = (id) => 'End your final message with the result block, each on its own line:\n'
+  + `STORY: ${id}\nRESULT: done | blocked | failed\nREASON: <short reason>`;
 
 function defaultDeps() {
   return {
@@ -184,7 +184,7 @@ function buildBrief({ config, story, section, worktree, paths, exclude, platform
       ? [...lines, '', 'Run each step as one Bash call, exactly as shown, with nothing added before or after it.']
       : ['(none configured)']), '');
   out.push('## MCP', '', mcpLine(config), '');
-  out.push('## Result', '', RESULT_REMINDER, '');
+  out.push('## Result', '', resultReminder(id), '');
   return out.join('\n');
 }
 
