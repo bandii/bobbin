@@ -45,5 +45,10 @@ rules:
       Size each story for one worker attempt in a fresh context; split a group that spans several
       components or independent behaviors. Declare Depends only where a story needs another's result.
     - |
-      Every task states how it is verified. Hook and skill work is verified with a scratch repo and a
-      headless `claude -p` run with `--plugin-dir`.
+      Every task states how it is verified, with tests a worker can run. A worker cannot start a
+      Claude session, so never put a headless `claude -p` run in a task.
+    - |
+      Bobbin only: skill, agent and hook behavior that needs a live Claude session is a manual check.
+      List it in design.md under "## Manual checks": a scratch repo, `claude -p` with `--plugin-dir`
+      pointing at a stable copy of the plugin, the prompt, and what to confirm. The human runs these
+      after the epic is merged and before the archive; they are not tasks or stories.

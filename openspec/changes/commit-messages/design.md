@@ -51,3 +51,14 @@
 ## Migration Plan
 
 No data migration. Existing epic branches keep their old commits. New commits use the new message. The report reads trailers only, so it works on mixed history.
+
+## Manual checks
+
+Run these after `bobbin/commit-messages` is merged and before the archive. Use a stable copy of the plugin, outside the worktrees.
+
+1. Run a two-story change in two scratch repositories with `claude -p "/bobbin:run demo" --plugin-dir <stable copy>`:
+   - repo A has no `CLAUDE.md` and no `AGENTS.md`;
+   - repo B has a `CLAUDE.md` rule "Start each commit subject with `DEMO-1: `" and a Node `commit-msg` hook that rejects subjects longer than 50 characters.
+
+   Confirm: in A, `git log --format=%s bobbin/demo` shows `<type>(demo): ...` subjects. In B, every subject starts with `DEMO-1: ` and has at most 50 characters. In both, each story commit has one `Story:` trailer, and `/bobbin:report demo` counts both stories as done.
+2. Write the findings in `docs/design.md` §18: the messages seen, whether the hook rejected a message, and how the conductor recovered.

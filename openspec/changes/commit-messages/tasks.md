@@ -31,17 +31,3 @@ Acceptance: the conductor skill says where the commit rules come from, gives the
 - [ ] 2.2 In `docs/design.md` §10, replace the fixed message `<change>: <story title>` with the new rule: the conductor writes the message from the repository's rules or Conventional Commits, the script adds the trailer, and a rejected message is rewritten once.
 
   Verify: `grep -n "Conventional Commits" docs/design.md` finds §10, and `grep -n "<change>: <story title>" docs/design.md` finds nothing.
-
-## 3. Real-run check
-Story: real-run
-Depends: conductor
-Paths: docs/design.md
-
-- [ ] 3.1 Run a two-story change in two scratch repositories with headless `claude -p "/bobbin:run demo"` and `--plugin-dir` pointing at a stable copy of the plugin:
-  - repo A has no `CLAUDE.md` and no `AGENTS.md`;
-  - repo B has a `CLAUDE.md` rule "Start each commit subject with `DEMO-1: `" and a Node `commit-msg` hook that rejects subjects longer than 50 characters.
-
-  Verify: in A, `git log --format=%s bobbin/demo` shows `<type>(demo): ...` subjects; in B, every subject starts with `DEMO-1: ` and is at most 50 characters; in both, each story commit has one `Story:` trailer and `/bobbin:report demo` counts both stories as done.
-- [ ] 3.2 Write the findings in `docs/design.md` §18: the messages seen, whether the hook rejected a message, and how the conductor recovered.
-
-  Verify: `grep -n "commit-messages" docs/design.md` finds the §18 entry.
