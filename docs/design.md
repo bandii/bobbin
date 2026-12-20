@@ -156,19 +156,54 @@ Rules:
 - **Models per component.** Top-level `models` set the worker, escalator and fixer models for the whole repo. A component can override any of them with its own `models`, so complex parts of a monorepo start on a stronger model and simple parts on a cheaper one. A story uses the models of the components its `Paths` fall in; when they differ, the strongest wins. Fix stories use the top-level `fixer`. Values are Claude Code model aliases from the plugin's `models.json`, which lists them from weakest to strongest together with their prices for the report. Validation warns when a component's escalator is not stronger than its worker, because escalation would then only retry. `bobbin-scan` does not guess component models; you add them.
 - `notes` and `test_tagging` are either a small free text or a pointer `{ file: <path> }`, on the top level and per component. They are read by the agents, never parsed. Everything else is read by the hooks and the conductor. Secrets never go in this file.
 - **MCP for workers.** `mcp` is a top-level list. An entry is a server name (`context7`), which allows every tool of that server, or `<server>/<tool>` (`github/get_file_contents`), which allows one tool. The server name is the one in Claude Code's tool names `mcp__<server>__<tool>`. One list applies to every worker; there are no per-component lists, and a component's `mcp` only gives a warning. Without `mcp`, workers get no MCP tools. Validation rejects a value that is not a list and full tool names (`mcp__github__get_issue`; it suggests `github/get_issue`).
-- The human owns `bobbin.yaml`. Agents propose changes in chat; they do not edit it.
+- The human owns `bobbin.yaml`. Agents propose changes in chat; they do not edit it. The one exception is the `bobbin-scan` skill (§5.2), which may write the file, and only after you approve what it shows.
 - **Defaults** for missing values: `retries: { worker: 2, escalator: 1, max_failed_verifications: 3 }`, `models: { worker: sonnet, escalator: opus, fixer: opus }`, `parallel: { max_workers: 3 }`, and `timeout_minutes: 10` per step. Limits are whole numbers of at least 1, except `retries.escalator`, which may be 0 (no escalation).
 - **Validation.** `plugin/lib/validate-config.js` checks the file. `checkConfig(repoRoot)` loads `bobbin.yaml`, lists tracked files with `git ls-files` and returns `{ ok, errors, warnings, config }`, where every problem has a `code`, a plain-language `message` and a `where`, and `config` has the defaults and each component's effective `models` filled in. `validateConfig(data, { trackedFiles, fileExists, models })` is the same check without I/O; `trackedFiles: null` skips the ownership check. Errors: missing file (run `/bobbin:setup`), YAML errors with the line, a tracked file in no component, a component without `tests` globs or `tests: none`, unknown or cyclic `depends_on`, paths that are absolute, use `\` or `..`, or use braces or `[ ]` (globs support only `*`, `**` and `?`), steps whose `cmd`, `windows` or `macos` is not an argument array, placeholders other than `{id}` and `{id_safe}`, bad limits or timeouts, unknown model aliases or roles, and `notes`/`test_tagging` pointers to missing files. Warnings: unknown keys (including settings that were removed, such as the old full-run interval under `parallel`), a weak escalator, and `{id}` outside `story` steps.
 
 ### 5.2 `bobbin-scan` skill
 
-Writes or updates `bobbin.yaml`. It is a skill, not an agent, so it runs in the main session and can ask you questions. It:
-- scans for project markers (`*.sln`, `*.csproj`, `package.json`, `pyproject.toml`, `go.mod`) and test frameworks;
-- proposes one component per project, with paths, test paths, `depends_on`, and `story`, `component` and `full` steps;
-- proposes the tag convention and the story filter for each framework (a trait filter for .NET, `-k` for pytest, a name pattern for Vitest or Jest, `-run` for Go);
-- checks that the story filter works on a sample tag, and warns when a runner returns success with zero matching tests;
-- flags existing tests that cannot be tagged and asks how to handle them;
-- on later runs, shows only the differences from the current file.
+Writes or updates `bobbin.yaml`. It is a skill, not an agent, so it runs in the main session and can ask you questions. All detection and checks go through one script, `plugin/scripts/scan.js` (logic in `plugin/lib/scan.js`), so one permission rule `Bash(node:*)` covers the skill. The skill writes the file itself, and only after you approve (SKILL.md steps 6 and 7).
+
+**Script subcommands** (SKILL.md "Script calls"; tests `@scan.script`, `@scan.skill every script call is node scan.js with a known subcommand`):
+- `detect` prints `{ ok, projects, proposal, questions, existing }` and changes nothing, so it also finds an untracked new project.
+- `try '<step JSON>'` runs one story step with the sample ID `bobbin-scan.sample` and prints the exit code, a tail of the output and `zeroMatchCode` (pytest exit 5 and Microsoft.Testing.Platform exit 8 are the documented zero-tests codes). A step that exits non-zero is still reported with exit 0 of the script; a program that cannot start exits 2.
+- `validate` checks the `bobbin.yaml` on disk, and `validate --stdin` checks proposed YAML passed in a quoted heredoc. Both use `plugin/lib/validate-config.js`; an error exits 1 and nothing is written (`@scan.script Proposal validated from stdin`).
+
+**Detection rules** (`@scan.detect`):
+- Markers are `*.sln`, `*.csproj`, `package.json`, `pyproject.toml` and `go.mod`. A root `package.json` with `workspaces` is not a project. Two projects with the same name get their folder name added.
+- One component per project. A .NET test project joins the project it references; one with several references raises `test-project-ambiguous`. A project reference, a workspace dependency or a Go `replace` with a local path becomes `depends_on`. A `.sln` gives a `full` step.
+- Every tracked file gets an owner: leftover root files go to a `repo` component with `tests: none`. A project in the repo root owns its folders.
+- With an existing `bobbin.yaml`, only new projects give new components; when there are none, there is nothing to propose.
+- The proposal passes the validator without any of the tools installed. On Windows the npm steps use `npm.cmd`.
+
+**Story filter per framework** (`@scan.detect`):
+
+| Framework | Story step filter |
+|---|---|
+| xUnit | `dotnet test <project> --nologo --filter story={id}` |
+| NUnit, MSTest | `--filter TestCategory={id}` |
+| Microsoft.Testing.Platform | `--filter-trait story={id}` |
+| Vitest, Jest | `npm test -- -t @{id}` |
+| `node --test` | `--test-name-pattern @{id}` |
+| pytest | `python -m pytest -k {id_safe}` |
+| Go | `go test ./... -run {id_safe}` |
+
+**Question kinds** (`questions`, asked one at a time, never guessed):
+- `test-command`: two test scripts in a `package.json`; which one is the test command.
+- `test-project-ambiguous`: a test project references several projects.
+- `unknown-framework`: a tests folder without a known framework.
+- `untaggable`: an unknown framework, so no story step and the tests cannot be tagged; how to handle them.
+- `no-tests-found`: a known framework without test files; where the tests are.
+
+**Sample run** (SKILL.md step 3): before running anything the skill names the real test command it will run. It decides the verdict from the exit code only. Exit 0 means the filter matched nothing and the runner still succeeded, so it warns that the verify gate relies on its own check of the story's test files. `zeroMatchCode: true` means the runner reports it itself. Any other code or a start error is a real problem, and the skill asks how to change the filter. You can skip the run, and the filter is then recorded as unchecked.
+
+**Updates are text-only** (SKILL.md "Writing the file"):
+- A new file starts with the comment `# Proposed by bobbin-scan; owned by you. Edit freely.`.
+- An existing file is changed with a text edit only, never by loading and dumping the YAML, so comments, `notes` and values stay. Each approved component block is inserted at the end of `components:`.
+- When `components:` is in flow style, the skill shows the block and asks you to paste it.
+- A tag note for a new framework goes into the new component's own `test_tagging`. The skill never writes to `full:`; for an existing file it only names the step in chat.
+- After writing it runs `validate`; on failure it shows the errors and does not change the file again on its own.
+- It does not guess component `models`; it adds them only when you ask.
 
 ## 6. Stories in `tasks.md`
 
@@ -215,7 +250,7 @@ A separate `/bobbin:plan` command was dropped: with the setup rule writing stori
 | Part | Type | Function |
 |---|---|---|
 | `/bobbin:setup` | Command + skill | Install check and repo setup (§4) |
-| `bobbin-scan` | Skill | Writes and updates `bobbin.yaml` (§5.2) |
+| `bobbin-scan` | Skill | Writes and updates `bobbin.yaml` (§5.2); script `plugin/scripts/scan.js` |
 | planning | Skill | Used by `/bobbin:run` when stories are missing or invalid: turns `tasks.md` groups into valid stories, checking and copying with `plugin/scripts/stories.js` (§6) |
 | `/bobbin:go [change \| file \| text]` | Command | Guided flow: does the next step of a change, from proposal to archive (§8.2) |
 | `/bobbin:run <change>` | Command + skill | Conductor: works through the change (§8 to §11, §13) |

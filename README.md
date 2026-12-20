@@ -26,7 +26,7 @@ The installer adds this clone as the Claude Code marketplace `bobbin` and instal
 
 Then run `/bobbin:setup` in your repository.
 
-**Status:** version 0.1.0 is the bootstrap. The plugin installs and loads. The three hooks (`verify-gate`, `worker-guard`, `archive-gate`) and the worker agent are implemented, and so is the tier script (`plugin/scripts/tier.js`), which runs the component and full test tiers for the conductor. The planning skill and its script (`plugin/scripts/stories.js`) are implemented too. `/bobbin:run` and the conductor skill are implemented, together with the epic script (`plugin/scripts/epic.js`) that does their git steps. `/bobbin:report` is implemented (`plugin/scripts/report.js`). `/bobbin:setup` is still a placeholder that says which spec will implement it, and `/bobbin:go` does not exist yet.
+**Status:** version 0.1.0 is the bootstrap. The plugin installs and loads. The three hooks (`verify-gate`, `worker-guard`, `archive-gate`) and the worker agent are implemented, and so is the tier script (`plugin/scripts/tier.js`), which runs the component and full test tiers for the conductor. The planning skill and its script (`plugin/scripts/stories.js`) are implemented too. `/bobbin:run` and the conductor skill are implemented, together with the epic script (`plugin/scripts/epic.js`) that does their git steps. `/bobbin:report` is implemented (`plugin/scripts/report.js`). The `bobbin-scan` skill and its script (`plugin/scripts/scan.js`) are implemented, which propose and write `bobbin.yaml`. `/bobbin:setup` is still a placeholder that says which spec will implement it, and `/bobbin:go` does not exist yet.
 
 ## Guards, not a security boundary
 

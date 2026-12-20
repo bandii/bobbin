@@ -82,13 +82,13 @@ Story: docs
 Paths: docs/design.md, README.md
 Depends: skill
 
-- [ ] 4.1 Update `docs/design.md`:
+- [x] 4.1 Update `docs/design.md`:
   - §5.1: the ownership rule names the scan as the one exception, after approval;
   - §5.2: the scan script and its subcommands, the detection rules, the filter table, the question kinds, and text-only updates;
   - §7: the `bobbin-scan` row names `plugin/scripts/scan.js`.
 
   Verify each statement in §5.2 against a test name from 1.x or 2.x, or a step in `SKILL.md`.
-- [ ] 4.2 Update the README status line: the `bobbin-scan` skill and `plugin/scripts/scan.js` are implemented, and `/bobbin:setup` is still a placeholder. Verify that `node --test` passes from the repo root.
+- [x] 4.2 Update the README status line: the `bobbin-scan` skill and `plugin/scripts/scan.js` are implemented, and `/bobbin:setup` is still a placeholder. Verify that `node --test` passes from the repo root.
 
 ## 5. Headless scan check
 Story: skill-check
