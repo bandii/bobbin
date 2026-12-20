@@ -37,7 +37,7 @@ Paths: plugin/scripts/scan.js, test/packaging/scan.test.js, test/packaging/inven
 Depends: detect
 Acceptance: `node plugin/scripts/scan.js detect|try|validate` in a temp git repo prints one JSON line, exits 0, 1 or 2 as in design.md Decision 5, and never changes a file
 
-- [ ] 2.1 Create `plugin/scripts/scan.js` per design.md Decision 5:
+- [x] 2.1 Create `plugin/scripts/scan.js` per design.md Decision 5:
   - main checkout from `process.cwd()`; file list from `git ls-files --cached --others --exclude-standard`;
   - `detect` calls the library and reads an existing `bobbin.yaml` with `parseConfig`;
   - `try '<step JSON>'` runs the step through `runStep` with the ID `bobbin-scan.sample` and reports `code`, `timedOut`, `tail` and `zeroMatchCode`;
@@ -51,7 +51,7 @@ Acceptance: `node plugin/scripts/scan.js detect|try|validate` in a temp git repo
   - "Proposal validated from stdin": YAML that leaves `README.md` unowned exits 1 with that file in the error, and no `bobbin.yaml` exists afterwards;
   - `validate` without `--stdin` on a valid `bobbin.yaml` exits 0;
   - an unknown subcommand and bad step JSON exit 2.
-- [ ] 2.2 Add `scripts/scan.js` to the required parts in `test/packaging/inventory.test.js`. Verify with `node --test test/packaging/inventory.test.js`: it passes, and the built-ins-only check covers the new script.
+- [x] 2.2 Add `scripts/scan.js` to the required parts in `test/packaging/inventory.test.js`. Verify with `node --test test/packaging/inventory.test.js`: it passes, and the built-ins-only check covers the new script.
 
 ## 3. Scan skill
 Story: skill
