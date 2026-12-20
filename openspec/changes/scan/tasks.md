@@ -5,7 +5,7 @@ Story: detect
 Paths: plugin/lib/scan.js, test/lib/scan.test.js
 Acceptance: `detectProjects` and `buildProposal` turn in-memory file trees into a proposal that passes `validateConfig` with the same file list, for .NET, Node, Python and Go trees, without any of those tools installed
 
-- [ ] 1.1 Create `plugin/lib/scan.js` with `detectProjects(files, readFile)` per design.md Decision 2:
+- [x] 1.1 Create `plugin/lib/scan.js` with `detectProjects(files, readFile)` per design.md Decision 2:
   - the five markers; `*.sln` only recorded for the `full` step;
   - names, frameworks and `depends_on` from the table (`ProjectReference` with `\` or `/`, workspace dependencies, local `replace` in `go.mod`);
   - a .NET test project with exactly one reference joins that project; with several it raises `test-project-ambiguous`;
@@ -15,7 +15,7 @@ Acceptance: `detectProjects` and `buildProposal` turn in-memory file trees into 
   Use only Node built-ins and plain patterns, no XML or TOML parser. Keep trees as in-memory objects in the tests (no marker files in the repo, because Bobbin's own notes forbid a `package.json`).
 
   Verify with tests in `test/lib/scan.test.js` named `@scan.detect ...`, one per `project-scan` scenario: "Two projects found", "Project reference becomes dependency", "Test project joins the tested project" and "Workspace dependency". Also test a Go `replace`, a pytest `pyproject.toml` (`[project]` and `[tool.poetry]` forms) and a name clash.
-- [ ] 1.2 Add `buildProposal(projects, files, existing)` per design.md Decisions 2 to 4:
+- [x] 1.2 Add `buildProposal(projects, files, existing)` per design.md Decisions 2 to 4:
   - `paths` and `tests` globs, nested projects without double owners, a root-level project, and the `repo` component with `tests: none`;
   - `story`, `component` and `full` steps from the Decision 3 table, with `windows` and `npm.cmd` for every `npm` step;
   - the `test_tagging` text, top-level `models` defaults, and no component `models`;
