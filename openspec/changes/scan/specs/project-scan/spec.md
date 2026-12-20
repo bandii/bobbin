@@ -1,0 +1,75 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Detect components from project markers
+`bobbin-scan` SHALL find projects by their markers (`*.sln`, `*.csproj`, `package.json`, `pyproject.toml`, `go.mod`) and propose one component per project with `paths`, `tests` and `depends_on`, plus a `repo` component for root files. A .NET test project that references exactly one other project SHALL join that project's component. Tracked files that no project owns SHALL go to the `repo` component with `tests: none`. Detection SHALL run no build or test tool.
+
+#### Scenario: Two projects found
+- **WHEN** a repo has `src/Core/Core.csproj` and `web/package.json`
+- **THEN** the proposal contains a `core` and a `web` component and a `repo` component for root files
+
+#### Scenario: Project reference becomes dependency
+- **WHEN** `Api.csproj` references `Core.csproj`
+- **THEN** the proposal lists `core` in `depends_on` of `api`
+
+#### Scenario: Test project joins the tested project
+- **WHEN** `test/Core.Tests/Core.Tests.csproj` uses a test framework and references only `src/Core/Core.csproj`
+- **THEN** the `core` component owns `test/Core.Tests/**`, its `tests` lists `test/Core.Tests/**`, and no separate `core-tests` component is proposed
+
+#### Scenario: Workspace dependency
+- **WHEN** the workspace package `web` lists the workspace package `shared` in its dependencies
+- **THEN** the proposal lists `shared` in `depends_on` of `web`
+
+#### Scenario: Every tracked file has an owner
+- **WHEN** the proposal is built for a repo with tracked files outside every project, such as `README.md` and `docs/guide.md`
+- **THEN** the `repo` component owns them and the proposal passes the config validator's ownership check
+
+### Requirement: Propose verification steps and story filters
+For each component `bobbin-scan` SHALL propose `story`, `component` and `full` steps for its detected test framework, using a documented filter per framework (for example a trait filter for .NET, a name pattern for Vitest and Jest, `-k` for pytest, `-run` for Go), and a matching `test_tagging` note. Before it runs a proposed step on a sample, it SHALL tell the human that it runs the repository's real test command.
+
+#### Scenario: Filter checked on a sample
+- **WHEN** a story filter is proposed
+- **THEN** the skill runs it with a sample ID and reports whether it selects zero tests and whether the runner exits with success when nothing matches
+
+#### Scenario: Silent success on zero matches
+- **WHEN** the runner exits with success for a filter that matches nothing
+- **THEN** the skill warns that the verify gate relies on its own check of the story's test files
+
+#### Scenario: Sample run announced
+- **WHEN** the skill is about to check a story filter on a sample
+- **THEN** it names the command it will run before it runs it
+
+#### Scenario: npm on Windows
+- **WHEN** a proposed step starts `npm`
+- **THEN** the step also has a `windows` key that starts `npm.cmd` with the same arguments
+
+### Requirement: Review before writing
+`bobbin-scan` SHALL show the proposal to the human and write `bobbin.yaml` only after approval. For an existing file it SHALL show only the differences and keep the human's notes and values unless told otherwise. It SHALL add to an existing file as text, and SHALL NOT rewrite the whole file, so comments and formatting stay as they are.
+
+#### Scenario: Existing config
+- **WHEN** `bobbin.yaml` exists and the scan finds a new project
+- **THEN** only the new component is proposed as an addition, and nothing else in the file changes
+
+#### Scenario: Not approved
+- **WHEN** the human declines the proposal
+- **THEN** no file is written
+
+#### Scenario: Comments kept
+- **WHEN** an existing `bobbin.yaml` has comments and the human approves a new component
+- **THEN** the written file has every earlier line unchanged, comments included, plus the new component block
+
+#### Scenario: Nothing new
+- **WHEN** `bobbin.yaml` exists and every project the scan finds is already owned by a component
+- **THEN** the skill reports that the file is up to date and writes nothing
+
+### Requirement: Asks questions in the session
+`bobbin-scan` SHALL run in the main session so it can ask about anything it cannot infer. It SHALL check the proposal with the config validator before it shows it, and SHALL validate the written file with the config validator before finishing.
+
+#### Scenario: Ambiguous test command
+- **WHEN** a component has two plausible test commands
+- **THEN** the skill asks which one to use before proposing the steps
+
+#### Scenario: Invalid proposal not shown
+- **WHEN** the config validator reports an error for the proposal, such as a tracked file in no component
+- **THEN** the skill fixes the proposal or asks the human before it shows the proposal for approval
