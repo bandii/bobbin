@@ -55,9 +55,9 @@ Acceptance: `node plugin/scripts/scan.js detect|try|validate` in a temp git repo
 
 ## 3. Scan skill
 Story: skill
-Paths: plugin/skills/bobbin-scan/SKILL.md, docs/design.md
+Paths: plugin/skills/bobbin-scan/SKILL.md
 Depends: script
-Acceptance: headless `claude -p` runs in scratch repos write a valid `bobbin.yaml` after approval, write nothing after a decline, and add only the new component to an existing file
+Acceptance: `SKILL.md` holds the scan procedure of design.md Decisions 6 and 7, `claude plugin validate plugin` passes, and `node --test test/packaging/inventory.test.js` still passes
 
 - [ ] 3.1 Replace the placeholder `plugin/skills/bobbin-scan/SKILL.md` with the procedure in design.md Decisions 6 and 7:
   - frontmatter `name: bobbin-scan`, and a description that names `/bobbin:setup` and a user who asks to create or update `bobbin.yaml`;
@@ -70,24 +70,6 @@ Acceptance: headless `claude -p` runs in scratch repos write a valid `bobbin.yam
   - the models hint, with no component `models` unless asked.
 
   Verify that `claude plugin validate plugin` passes and that `node --test test/packaging/inventory.test.js` still passes.
-- [ ] 3.2 Headless check, run with `/openspec-apply-change` and not inside a worker (design §18: auto mode refuses a nested `claude -p` from a worker). Set up:
-  - a stable copy of `plugin/` outside the repo;
-  - a scratch git repo with `README.md`, `docs/guide.md`, and a node:test project `tools/` (a `package.json` with `"test": "node --test"` and one untagged test in `tools/test/`).
-
-  Run `claude -p "<prompt>" --plugin-dir <copy> --allowedTools Skill Read Glob Grep Edit Write "Bash(node:*)" "Bash(git:*)"`. The prompt asks for the scan and approves the proposal in advance. Confirm:
-  - `bobbin.yaml` exists and `node <copy>/scripts/scan.js validate` exits 0;
-  - it has a `tools` and a `repo` component, and no component `models`;
-  - the answer named the sample command before running it and gave the silent-success warning, because `node --test` exits 0 on the sample ID;
-  - no Bash call was denied (check the transcript), so a failure is not a permission problem;
-  - `git status --porcelain` lists only `bobbin.yaml`.
-- [ ] 3.3 Second and third headless runs in fresh copies of the same scratch repo:
-  - **Decline.** The prompt declines the proposal. Confirm that `bobbin.yaml` does not exist and `git status --porcelain` is empty.
-  - **Existing config.** Commit a `bobbin.yaml` with a comment line, a `notes` text and the `tools` and `repo` components. Add a second node:test project `lib/`. The prompt approves in advance. Confirm:
-    - `git diff bobbin.yaml` shows only added lines, all in one `lib` component block, and `full:` is unchanged;
-    - the comment and `notes` are unchanged;
-    - `validate` exits 0.
-
-  Record in `docs/design.md` §18 what the three runs showed and the Claude Code version.
 
 ## 4. Docs
 Story: docs
@@ -101,3 +83,30 @@ Depends: skill
 
   Verify each statement in §5.2 against a test name from 1.x or 2.x, or a step in `SKILL.md`.
 - [ ] 4.2 Update the README status line: the `bobbin-scan` skill and `plugin/scripts/scan.js` are implemented, and `/bobbin:setup` is still a placeholder. Verify that `node --test` passes from the repo root.
+
+## 5. Headless scan check
+Story: skill-check
+Paths: docs/design.md
+Depends: skill
+Acceptance: headless `claude -p` runs in scratch repos write a valid `bobbin.yaml` after approval, write nothing after a decline, and add only the new component to an existing file
+
+Not for a worker: a worker cannot start a nested `claude -p` (design §18). Run this group with `/openspec-apply-change`.
+
+- [ ] 5.1 Headless check, run with `/openspec-apply-change` and not inside a worker (design §18: auto mode refuses a nested `claude -p` from a worker). Set up:
+  - a stable copy of `plugin/` outside the repo;
+  - a scratch git repo with `README.md`, `docs/guide.md`, and a node:test project `tools/` (a `package.json` with `"test": "node --test"` and one untagged test in `tools/test/`).
+
+  Run `claude -p "<prompt>" --plugin-dir <copy> --allowedTools Skill Read Glob Grep Edit Write "Bash(node:*)" "Bash(git:*)"`. The prompt asks for the scan and approves the proposal in advance. Confirm:
+  - `bobbin.yaml` exists and `node <copy>/scripts/scan.js validate` exits 0;
+  - it has a `tools` and a `repo` component, and no component `models`;
+  - the answer named the sample command before running it and gave the silent-success warning, because `node --test` exits 0 on the sample ID;
+  - no Bash call was denied (check the transcript), so a failure is not a permission problem;
+  - `git status --porcelain` lists only `bobbin.yaml`.
+- [ ] 5.2 Second and third headless runs in fresh copies of the same scratch repo:
+  - **Decline.** The prompt declines the proposal. Confirm that `bobbin.yaml` does not exist and `git status --porcelain` is empty.
+  - **Existing config.** Commit a `bobbin.yaml` with a comment line, a `notes` text and the `tools` and `repo` components. Add a second node:test project `lib/`. The prompt approves in advance. Confirm:
+    - `git diff bobbin.yaml` shows only added lines, all in one `lib` component block, and `full:` is unchanged;
+    - the comment and `notes` are unchanged;
+    - `validate` exits 0.
+
+  Record in `docs/design.md` §18 what the three runs showed and the Claude Code version.
