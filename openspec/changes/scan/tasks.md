@@ -55,7 +55,7 @@ Acceptance: `node plugin/scripts/scan.js detect|try|validate` in a temp git repo
 
 ## 3. Scan skill
 Story: skill
-Paths: plugin/skills/bobbin-scan/SKILL.md
+Paths: plugin/skills/bobbin-scan/SKILL.md, test/packaging/scan-skill.test.js
 Depends: script
 Acceptance: `SKILL.md` holds the scan procedure of design.md Decisions 6 and 7, `claude plugin validate plugin` passes, and `node --test test/packaging/inventory.test.js` still passes
 
@@ -70,6 +70,12 @@ Acceptance: `SKILL.md` holds the scan procedure of design.md Decisions 6 and 7, 
   - the models hint, with no component `models` unless asked.
 
   Verify that `claude plugin validate plugin` passes and that `node --test test/packaging/inventory.test.js` still passes.
+- [ ] 3.2 Add `test/packaging/scan-skill.test.js` with `@scan.skill ...` tests that read `SKILL.md`:
+  - the frontmatter `name` is `bobbin-scan` and the description names `/bobbin:setup` and `bobbin.yaml`;
+  - every script call is `node "${CLAUDE_PLUGIN_ROOT}/scripts/scan.js"` with a `detect`, `try` or `validate` subcommand;
+  - `validate --stdin` uses a quoted heredoc (`<<'EOF'`).
+
+  Verify with the story step.
 
 ## 4. Docs
 Story: docs
