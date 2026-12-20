@@ -21,13 +21,13 @@ Depends: script
 Paths: plugin/skills/conductor/SKILL.md, test/packaging/conductor.test.js, docs/design.md
 Acceptance: the conductor skill says where the commit rules come from, gives the Conventional Commits fallback, passes `--message` to `integrate` and `commit-plan`, and handles a rejected message without counting an attempt
 
-- [ ] 2.1 In `plugin/skills/conductor/SKILL.md`:
+- [x] 2.1 In `plugin/skills/conductor/SKILL.md`:
   - add a short "Commit messages" section: follow the commit rules in the loaded instructions (`CLAUDE.md`, imports, `.claude/rules`); at the start of a run read root `AGENTS.md` once if it exists and was not loaded; `CLAUDE.md` wins on a conflict; otherwise write `<type>(<change>): <summary>` with the types from the commit-messages spec;
   - show how to pass a multi-line message as one argument with the Bash tool (quoted heredoc) and the PowerShell tool (single-quoted here-string);
   - add `--message` to the `integrate` and `commit-plan` lines and to steps 4 and 7;
   - in step 4.1, a stage `commit` whose message comes from a `commit-msg` hook is not a failed attempt: rewrite the message and call `integrate` again; after a second rejection, hold the story and ask (step 7). Same for `commit-plan`.
 
   Verify with tests in `test/packaging/conductor.test.js`, named `@commit-messages.conductor ...`: the body contains `--message`, `Conventional Commits`, `AGENTS.md` and `commit-msg`, and still contains no git write command.
-- [ ] 2.2 In `docs/design.md` §10, replace the fixed message `<change>: <story title>` with the new rule: the conductor writes the message from the repository's rules or Conventional Commits, the script adds the trailer, and a rejected message is rewritten once.
+- [x] 2.2 In `docs/design.md` §10, replace the fixed message `<change>: <story title>` with the new rule: the conductor writes the message from the repository's rules or Conventional Commits, the script adds the trailer, and a rejected message is rewritten once.
 
   Verify: `grep -n "Conventional Commits" docs/design.md` finds §10, and `grep -n "<change>: <story title>" docs/design.md` finds nothing.

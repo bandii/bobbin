@@ -15,14 +15,23 @@ Call them by absolute path. Each prints one JSON line.
   - `start <change> [--hint sequential|<n>]`: checks `bobbin.yaml` and the stories, creates the epic branch and worktree if missing. Returns `resumed`, `limit`, `note`, `warnings`, `stories` (each with `id`, `title`, `state` of done, running or todo, `models` with `worker` and `escalator`, and `leftover`), and `fixes` (leftover fix worktrees).
   - `ready <change> --running <ids> --held <ids> --limit <n>`: ids are comma separated. Returns `dispatch` (ids to start now), `waiting` (each with a reason), `done` and `stuck`.
   - `prepare <story-id> --change <change>`: creates the story worktree from the epic tip. Returns `worktree`, `paths`, `model`, `fix` and `brief`. Exit 1 with `stage: worktree-exists` means discard first.
-  - `integrate <story-id> --change <change>`: commits, rebases on the epic and checks paths and tagged tests. On failure it returns `ok: false` and a `stage` of `budget`, `empty`, `commit`, `conflict`, `paths` or `untagged`, with details.
+  - `integrate <story-id> --change <change> --message <text>`: commits, rebases on the epic and checks paths and tagged tests. On failure it returns `ok: false` and a `stage` of `budget`, `empty`, `commit`, `conflict`, `paths` or `untagged`, with details.
   - `merge <story-id> --change <change>`: ticks the story, fast-forwards the epic, removes the worktree. Returns `tip` and `ticked`.
   - `discard <story-id> --change <change>`: removes the worktree and branch. Safe when there is nothing to remove.
-  - `commit-plan <change>`: validates the epic's `tasks.md` and commits the change folder in the epic worktree.
+  - `commit-plan <change> --message <text>`: validates the epic's `tasks.md` and commits the change folder in the epic worktree.
 - `node "${CLAUDE_PLUGIN_ROOT}/scripts/tier.js" component <story-id> --change <change>`: tier 2 on an integrated story.
 - `node "${CLAUDE_PLUGIN_ROOT}/scripts/tier.js" full <change>`: tier 3 on the epic branch.
 
 Both `tier.js` forms print `ok`, `error`, `failed` (`component`, `name`, `tail`), `cutOff` and `steps`. Exit 0 is a pass, 1 a failed or cut-off step, 2 a run error. Run them from the repo root, as a Bash call with `run_in_background: true` and `timeout: 7200000`, then wait for the result. Never run them in the foreground.
+
+## Commit messages
+
+You write the message of every commit the scripts make.
+
+- Follow the commit rules in the loaded instructions (`CLAUDE.md`, its imports, `.claude/rules`). At the start of a run, read root `AGENTS.md` once if it exists and was not loaded. `CLAUDE.md` wins on a conflict.
+- With no commit rules, write a Conventional Commits message: `<type>(<change>): <summary>`. Types: `fix` for a fix story, `docs` for a plan edit, and for a story the one that fits its work (`feat`, `fix`, `refactor`, `test`, `docs`, `build`, `ci`, `perf`, `style`, `chore`).
+- Do not write the `Story:` trailer; the script adds it.
+- Pass a multi-line message as one argument. Bash tool: `--message "$(cat <<'EOF'` then the text, then `EOF` and `)"`. PowerShell tool: `--message @'` then the text, then `'@` at column 0.
 
 ## State you keep
 
@@ -48,7 +57,7 @@ Keep these in the conversation: attempts per story, failure notes per story, hel
    - `failed`: failed attempt (step 5).
    - `blocked`: hold the story, show the reason and ask (step 7). Do not retry before the human answers.
    - `done`: integrate one story at a time, and not while tier 3 runs or the epic is locked. Other finished stories wait their turn, in the order they returned.
-     1. Run `epic.js integrate <id> --change <change>`. Stage `budget` means the gate budget was used up: the attempt is failed, whatever `RESULT` said. Stages `conflict`, `empty`, `commit` and `untagged` are failed attempts too, with the details as the note. Stage `paths` is not retried: hold the story, list the files outside the allowed paths and ask (step 7).
+     1. Run `epic.js integrate <id> --change <change> --message <message>`. A stage `commit` whose output shows the message was rejected by a `commit-msg` hook is not a failed attempt: do not count it, rewrite the message to satisfy the hook and call `integrate` again. After a second rejection, hold the story and ask (step 7). Stage `budget` means the gate budget was used up: the attempt is failed, whatever `RESULT` said. Stages `conflict`, `empty`, `commit` and `untagged` are failed attempts too, with the details as the note. Stage `paths` is not retried: hold the story, list the files outside the allowed paths and ask (step 7).
      2. On ok, run `tier.js component <id> --change <change>` in the background and wait. A failure is a failed attempt, with `failed.tail` as the note.
      3. On a pass, run `epic.js merge <id> --change <change>`. Exit 1 means something is off: hold the story and ask.
      4. Then run `tier.js full <change>` in the background. The epic is busy until it reports: no worker starts and no story is integrated. Workers already running keep going. On a pass, go to step 3. On a failure, go to step 6.
@@ -73,7 +82,7 @@ Keep these in the conversation: attempts per story, failure notes per story, hel
    - Also ask, and stop the affected work, when: a worker returned `blocked` (show the reason), a diff left the allowed paths (list the files), a usage limit or session error interrupted work, a worktree or the repo is in an unexpected state, `bobbin.yaml` lacks steps or a command does not exist, or a full-run failure could not be fixed.
    - Run the decision:
      - Retry with a note: reset the attempt count, add the note and go to step 5.
-     - Edit or split, or fix the spec and re-plan: edit `tasks.md` (or the other change files) in the epic worktree `.bobbin/epics/<change>`, never in the main checkout. Propose the new story groups first. Show `git diff -- openspec/changes/<change>` (read-only), and after the human approves, run `epic.js commit-plan <change>`. Exit 1 means files outside the change folder are dirty: tell the human and stop. After a commit, run `epic.js start <change>` again to read the new stories.
+     - Edit or split, or fix the spec and re-plan: edit `tasks.md` (or the other change files) in the epic worktree `.bobbin/epics/<change>`, never in the main checkout. Propose the new story groups first. Show `git diff -- openspec/changes/<change>` (read-only), and after the human approves, run `epic.js commit-plan <change> --message <message>`. Exit 1 means files outside the change folder are dirty: tell the human and stop. If a `commit-msg` hook rejects the message, rewrite it and call `commit-plan` again; after a second rejection, ask the human. After a commit, run `epic.js start <change>` again to read the new stories.
      - Skip: add the story to the held list.
      - Stop: end the run with the summary of step 9's kind: branch, done stories, open stories. Do not remove anything.
    - Headless: when the `AskUserQuestion` tool is not available, or returns without an answer, nobody can be asked. At the first question, write the summary instead: story, stage, reason, and that `/bobbin:run <change>` resumes. Leave the branch and worktrees as they are, and end.

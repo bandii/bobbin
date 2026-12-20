@@ -52,6 +52,21 @@ test('@epic-execution.conductor body contains no git write command', () => {
   assert.ok(!/git\s+(commit|rebase|merge|worktree)/.test(body));
 });
 
+test('@commit-messages.conductor body passes --message, names the fallback, AGENTS.md and commit-msg', () => {
+  const { body } = skill();
+  assert.ok(body.includes('--message'));
+  assert.ok(body.includes('Conventional Commits'));
+  assert.ok(body.includes('AGENTS.md'));
+  assert.ok(body.includes('commit-msg'));
+  assert.ok(/integrate <id> --change <change> --message/.test(body));
+  assert.ok(/commit-plan <change> --message/.test(body));
+});
+
+test('@commit-messages.conductor body still contains no git write command', () => {
+  const { body } = skill();
+  assert.ok(!/git\s+(commit|rebase|merge|worktree|push|checkout|branch)/.test(body));
+});
+
 test('@epic-execution.conductor body names each failure-dialogue option', () => {
   const { body } = skill();
   for (const opt of ['Retry with a note', 'Edit or split', 'Fix the spec and re-plan', 'Skip', 'Stop']) {
