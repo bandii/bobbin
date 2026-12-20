@@ -47,12 +47,20 @@ function hasTrailer(message, id) {
   return message.split(/\r?\n/).some((l) => l.trim() === `Story: ${id}`);
 }
 
+// The message without its `Story:` lines and trailing blank lines; '' when nothing is left.
+function stripStoryLines(message) {
+  return message.split(/\r?\n/).filter((l) => !l.startsWith('Story:')).join('\n').replace(/\s+$/, '');
+}
+
 // --- integrate --------------------------------------------------------------------------------
 
 // Stages, in order: budget, empty, commit, conflict, paths, untagged. Each ends the call with
 // { ok: false, stage }. Returns { ok: false, error } for an error with nothing changed.
+// `overrides.message` is the commit message; without it the subject is `feat(<change>): <title>`
+// (`fix(...)` for a fix story). The commit always ends with exactly one `Story: <id>` trailer.
 function integrate(main, change, id, overrides = {}) {
-  const deps = { ...defaultDeps(), ...overrides };
+  const { message, ...rest } = overrides;
+  const deps = { ...defaultDeps(), ...rest };
   try {
     const { config, story } = context(deps, main, change, id);
     const wt = start.storyWorktree(main, id);
@@ -71,14 +79,15 @@ function integrate(main, change, id, overrides = {}) {
     }
 
     // Commit: one commit with the trailer. Work already committed (after a resume) is kept as is.
-    const subject = `${change}: ${story.title}`;
+    const given = message === undefined ? '' : stripStoryLines(message);
+    const subject = given || `${story.fix ? 'fix' : 'feat'}(${change}): ${story.title}`;
     const headMessage = ahead > 0 ? g(['log', '-1', '--format=%B']) : '';
     if (changed.length || ahead > 1 || (ahead === 1 && !hasTrailer(headMessage, id))) {
       try {
         const base = ahead > 0 ? g(['merge-base', epicRef, 'HEAD']).trim() : null;
         g(['add', '-A']);
         if (base) g(['reset', '--soft', base]);
-        g(['commit', '-q', '-m', subject, '-m', `Story: ${id}`]);
+        g(['commit', '-q', '-m', subject, '--trailer', `Story: ${id}`]);
       } catch (err) {
         return fail('commit', { id, message: err.message });
       }
@@ -175,8 +184,10 @@ function merge(main, change, id, overrides = {}) {
 // --- commit-plan ------------------------------------------------------------------------------
 
 // Validates and commits edits under the change folder of the epic worktree.
+// `overrides.message` is the commit message; without it the subject is `docs(<change>): edit plan`.
 function commitPlan(main, change, overrides = {}) {
-  const deps = { ...defaultDeps(), ...overrides };
+  const { message, ...rest } = overrides;
+  const deps = { ...defaultDeps(), ...rest };
   try {
     const cfg = deps.loadGateConfig(main);
     if (!cfg.ok) return { ok: false, error: cfg.message };
@@ -195,7 +206,7 @@ function commitPlan(main, change, overrides = {}) {
 
     if (dirty.length === 0) return { ok: true, change, committed: false, files: [] };
     deps.git(['add', '--', prefix], epic);
-    deps.git(['commit', '-q', '-m', `${change}: edit plan`], epic);
+    deps.git(['commit', '-q', '-m', message || `docs(${change}): edit plan`], epic);
     return { ok: true, change, committed: true, files: dirty, commit: deps.git(['rev-parse', 'HEAD'], epic).trim() };
   } catch (err) {
     return { ok: false, error: err.message };

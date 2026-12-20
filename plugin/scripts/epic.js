@@ -2,29 +2,30 @@
 // Epic script: the git and tasks.md steps of a run. Prints ONE JSON line on stdout.
 //   node epic.js start <change> [--hint sequential|<n>]
 //   node epic.js ready <change> [--running a,b] [--held a,b] [--limit <n>]
-//   node epic.js prepare|integrate|merge|discard <story-id> --change <change>
-//   node epic.js commit-plan <change>
+//   node epic.js prepare|merge|discard <story-id> --change <change>
+//   node epic.js integrate <story-id> --change <change> [--message <text>]
+//   node epic.js commit-plan <change> [--message <text>]
 // Exit 0 ok, 1 a reported problem (invalid stories, conflict, path violation, ...), 2 an error
-// or bad arguments. Takes change and story IDs only. Internal helper for the conductor, not a user CLI.
+// or bad arguments. Takes change and story IDs, and a commit message. Internal helper for the conductor, not a user CLI.
 // Behavior: openspec/changes/epic-execution (design.md, specs/plugin-packaging).
 
-const VALUE_OPTIONS = new Set(['--change', '--hint', '--running', '--held', '--limit']);
+const VALUE_OPTIONS = new Set(['--change', '--hint', '--running', '--held', '--limit', '--message']);
 const STORY_COMMANDS = new Set(['prepare', 'integrate', 'merge', 'discard']);
 const ALLOWED = {
   start: ['--hint'],
   ready: ['--running', '--held', '--limit'],
-  'commit-plan': [],
+  'commit-plan': ['--message'],
   prepare: ['--change'],
-  integrate: ['--change'],
+  integrate: ['--change', '--message'],
   merge: ['--change'],
   discard: ['--change'],
 };
 const USAGE = {
   start: 'start <change> [--hint sequential|<n>]',
   ready: 'ready <change> [--running a,b] [--held a,b] [--limit <n>]',
-  'commit-plan': 'commit-plan <change>',
+  'commit-plan': 'commit-plan <change> [--message <text>]',
   prepare: 'prepare <story-id> --change <change>',
-  integrate: 'integrate <story-id> --change <change>',
+  integrate: 'integrate <story-id> --change <change> [--message <text>]',
   merge: 'merge <story-id> --change <change>',
   discard: 'discard <story-id> --change <change>',
 };
@@ -62,6 +63,10 @@ function parseArgs(argv) {
   }
   if (!NAME.test(args.change)) throw new Error(`"${args.change}" is not a change name`);
   if (args.id !== undefined && !NAME.test(args.id)) throw new Error(`"${args.id}" is not a story ID`);
+  if (opts['--message'] !== undefined) {
+    if (!opts['--message'].trim()) throw new Error('--message must not be blank');
+    args.message = opts['--message'];
+  }
   const list = (v) => (v === undefined ? [] : v.split(',').map((s) => s.trim()).filter(Boolean));
   args.hint = opts['--hint'];
   args.running = list(opts['--running']);
@@ -107,9 +112,9 @@ function main() {
       }
       case 'prepare': result = P.prepare(main_, args.change, args.id); break;
       case 'discard': result = P.discard(main_, args.change, args.id); break;
-      case 'integrate': result = M.integrate(main_, args.change, args.id); break;
+      case 'integrate': result = M.integrate(main_, args.change, args.id, { message: args.message }); break;
       case 'merge': result = M.merge(main_, args.change, args.id); break;
-      default: result = M.commitPlan(main_, args.change);
+      default: result = M.commitPlan(main_, args.change, { message: args.message });
     }
     process.stdout.write(`${JSON.stringify(result)}\n`);
     return exitCode(result);

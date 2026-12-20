@@ -1,6 +1,6 @@
 'use strict';
 // Small git helpers for hooks and the conductor. Every call is an argument array run without a
-// shell; a failure throws an Error whose message carries git's stderr.
+// shell; a failure throws an Error whose message carries git's stderr, then its stdout.
 
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -16,7 +16,8 @@ function git(args, cwd) {
       windowsHide: true,
     });
   } catch (err) {
-    const detail = (err.stderr && String(err.stderr).trim()) || err.message;
+    const parts = [err.stderr, err.stdout].map((x) => (x ? String(x).trim() : '')).filter(Boolean);
+    const detail = parts.length ? parts.join('\n') : err.message;
     const e = new Error(`git ${args.join(' ')} failed: ${detail}`);
     e.status = err.status;
     throw e;

@@ -88,7 +88,7 @@ const epicTasks = (dir) => fs.readFileSync(path.join(epicDir(dir), 'openspec/cha
 
 // --- integrate --------------------------------------------------------------------------
 
-test('@epic-execution.merge worker finished: committed with the trailer, rebased and clean', () => {
+test('@epic-execution.merge @commit-messages.script worker finished: committed with the trailer, rebased and clean', () => {
   const dir = tempEpic();
   try {
     const wt = worker(dir, 'demo.one', GOOD);
@@ -100,7 +100,7 @@ test('@epic-execution.merge worker finished: committed with the trailer, rebased
     assert.equal(count(wt, 'bobbin/demo..HEAD'), 1);
     assert.equal(git(['merge-base', '--is-ancestor', 'bobbin/demo', 'HEAD'], wt), '');
     const msg = git(['log', '-1', '--format=%B'], wt);
-    assert.match(msg, /^demo: One/);
+    assert.match(msg, /^feat\(demo\): One/);
     assert.match(msg, /^Story: demo\.one$/m);
     assert.equal(r.base, tip(dir));
   } finally { cleanup(dir); }
@@ -371,7 +371,7 @@ test('@epic-execution.merge after merge the next story rebases cleanly on the ne
 
 // --- commit-plan ------------------------------------------------------------------------
 
-test('@epic-execution.merge commitPlan commits valid edits under the change folder', () => {
+test('@epic-execution.merge @commit-messages.script commitPlan commits valid edits under the change folder', () => {
   const dir = tempEpic();
   try {
     const epic = epicDir(dir);
@@ -383,7 +383,7 @@ test('@epic-execution.merge commitPlan commits valid edits under the change fold
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.equal(r.committed, true);
     assert.equal(count(dir, `${before}..bobbin/demo`), 1);
-    assert.equal(git(['log', '-1', '--format=%s', 'bobbin/demo'], dir).trim(), 'demo: edit plan');
+    assert.equal(git(['log', '-1', '--format=%s', 'bobbin/demo'], dir).trim(), 'docs(demo): edit plan');
     assert.equal(git(['status', '--porcelain'], epic).trim(), '');
     assert.match(git(['show', '--name-only', '--format=', 'bobbin/demo'], dir), /specs\/x\/spec\.md/);
   } finally { cleanup(dir); }
@@ -415,5 +415,80 @@ test('@epic-execution.merge commitPlan refuses when a file outside the change fo
     assert.equal(r.stage, 'outside');
     assert.deepEqual(r.files, ['src/one/stray.js']);
     assert.equal(tip(dir), before);
+  } finally { cleanup(dir); }
+});
+
+// --- commit messages --------------------------------------------------------------------
+
+const msgOf = (wt) => git(['log', '-1', '--format=%B'], wt);
+const trailerCount = (m) => m.split('\n').filter((l) => l.startsWith('Story:')).length;
+
+test('@commit-messages.script message without the trailer gets the story trailer', () => {
+  const dir = tempEpic();
+  try {
+    const wt = worker(dir, 'demo.one', GOOD);
+    const r = M.integrate(dir, 'demo', 'demo.one', { message: 'feat(demo): parse things' });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(git(['log', '-1', '--format=%s'], wt).trim(), 'feat(demo): parse things');
+    assert.match(msgOf(wt), /^Story: demo\.one$/m);
+    assert.equal(trailerCount(msgOf(wt)), 1);
+  } finally { cleanup(dir); }
+});
+
+test('@commit-messages.script message with its own trailers keeps them and adds the story trailer', () => {
+  const dir = tempEpic();
+  try {
+    const wt = worker(dir, 'demo.one', GOOD);
+    const r = M.integrate(dir, 'demo', 'demo.one', { message: 'feat(demo): parse things\n\nBody text.\n\nRefs: UP-12' });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const trailers = git(['log', '-1', '--format=%(trailers:only,unfold)'], wt).trim().split('\n');
+    assert.deepEqual(trailers, ['Refs: UP-12', 'Story: demo.one']);
+  } finally { cleanup(dir); }
+});
+
+test('@commit-messages.script wrong trailer in the message is dropped', () => {
+  const dir = tempEpic();
+  try {
+    const wt = worker(dir, 'demo.one', GOOD);
+    const r = M.integrate(dir, 'demo', 'demo.one', { message: 'feat(demo): parse things\n\nStory: demo.two' });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const m = msgOf(wt);
+    assert.equal(trailerCount(m), 1);
+    assert.match(m, /^Story: demo\.one$/m);
+    assert.doesNotMatch(m, /demo\.two/);
+  } finally { cleanup(dir); }
+});
+
+test('@commit-messages.script integrate without a message uses feat(change): title', () => {
+  const dir = tempEpic();
+  try {
+    const wt = worker(dir, 'demo.one', GOOD);
+    assert.equal(M.integrate(dir, 'demo', 'demo.one').ok, true);
+    assert.equal(git(['log', '-1', '--format=%s'], wt).trim(), 'feat(demo): One');
+  } finally { cleanup(dir); }
+});
+
+test('@commit-messages.script integrate of a fix story without a message uses fix(change): title', () => {
+  const dir = tempEpic();
+  try {
+    const wt = worker(dir, 'demo.fix-1', { 'src/one/f.js': 'exports.f = 1;\n' });
+    const r = M.integrate(dir, 'demo', 'demo.fix-1');
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(git(['log', '-1', '--format=%s'], wt).trim(), 'fix(demo): fix 1');
+    assert.match(msgOf(wt), /^Story: demo\.fix-1$/m);
+  } finally { cleanup(dir); }
+});
+
+test('@commit-messages.script commitPlan uses the given message, else docs(change): edit plan', () => {
+  const dir = tempEpic();
+  try {
+    const epic = epicDir(dir);
+    const file = path.join(epic, 'openspec/changes/demo/tasks.md');
+    fs.writeFileSync(file, tasksText().replace('second of one', 'reworded'));
+    assert.equal(M.commitPlan(dir, 'demo', { message: 'docs(demo): split story one' }).committed, true);
+    assert.equal(git(['log', '-1', '--format=%s', 'bobbin/demo'], dir).trim(), 'docs(demo): split story one');
+    fs.writeFileSync(file, tasksText().replace('second of one', 'reworded again'));
+    assert.equal(M.commitPlan(dir, 'demo').committed, true);
+    assert.equal(git(['log', '-1', '--format=%s', 'bobbin/demo'], dir).trim(), 'docs(demo): edit plan');
   } finally { cleanup(dir); }
 });

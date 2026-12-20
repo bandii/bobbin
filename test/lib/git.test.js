@@ -90,3 +90,41 @@ test('@hooks.runner git errors carry stderr', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('@commit-messages.script a commit-msg hook that prints to stdout reaches the integrate message', (t) => {
+  const repo = tempRepo();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const S = require('../../plugin/lib/epic-start.js');
+  const P = require('../../plugin/lib/epic-prepare.js');
+  const M = require('../../plugin/lib/epic-merge.js');
+  const node = (c) => [process.execPath, '-e', c];
+  fs.writeFileSync(path.join(repo, 'bobbin.yaml'), JSON.stringify({
+    components: {
+      lib: { paths: ['src/**', 'test/**'], tests: ['test/**'], story: [{ name: 'unit', cmd: node('0') }], component: [{ name: 'c', cmd: node('0') }] },
+      meta: { paths: ['bobbin.yaml', 'openspec/**', '.gitignore', 'a.txt', 'old.txt'], tests: 'none' },
+    },
+    parallel: { max_workers: 2 },
+  }));
+  fs.mkdirSync(path.join(repo, 'openspec', 'changes', 'demo'), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'openspec', 'changes', 'demo', 'tasks.md'),
+    ['## 1. One', 'Story: one', 'Paths: src/one/**, test/one/**', 'Acceptance: ok', '', '- [ ] 1.1 first', ''].join('\n'));
+  git(['add', '-A'], repo);
+  git(['commit', '-q', '-m', 'init'], repo);
+  const st = S.start(repo, 'demo', {});
+  assert.equal(st.ok, true, JSON.stringify(st));
+  const p = P.prepare(repo, 'demo', 'demo.one');
+  assert.equal(p.ok, true);
+  fs.mkdirSync(path.join(p.worktree, 'src', 'one'), { recursive: true });
+  fs.mkdirSync(path.join(p.worktree, 'test', 'one'), { recursive: true });
+  fs.writeFileSync(path.join(p.worktree, 'src', 'one', 'a.js'), 'exports.a = 1;\n');
+  fs.writeFileSync(path.join(p.worktree, 'test', 'one', 'a.test.js'), '// demo.one\n');
+  const hook = path.join(repo, '.git', 'hooks', 'commit-msg');
+  fs.mkdirSync(path.dirname(hook), { recursive: true });
+  fs.writeFileSync(hook, '#!/usr/bin/env node\nconsole.log("subject-case");\nprocess.exit(1);\n', { mode: 0o755 });
+
+  const r = M.integrate(repo, 'demo', 'demo.one');
+  assert.equal(r.ok, false);
+  assert.equal(r.stage, 'commit');
+  assert.match(r.message, /subject-case/);
+  assert.match(changedFiles(p.worktree).join(','), /src\/one\/a\.js/);
+});

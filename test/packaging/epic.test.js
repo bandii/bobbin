@@ -188,3 +188,40 @@ test('@epic-execution.script outside a repository exits 2 with an error', (t) =>
   assert.equal(status, 2);
   assert.equal(out.ok, false);
 });
+
+test('@commit-messages.script --message on merge exits 2', (t) => {
+  const repo = setup();
+  t.after(() => cleanup(repo));
+  run(repo, ['start', 'demo']);
+  run(repo, ['prepare', 'demo.one', '--change', 'demo']);
+  const before = snapshot(repo);
+  const r = run(repo, ['merge', 'demo.one', '--change', 'demo', '--message', 'x']);
+  assert.equal(r.status, 2);
+  assert.equal(r.out.ok, false);
+  assert.equal(snapshot(repo), before);
+});
+
+test('@commit-messages.script a blank --message on integrate exits 2 and the epic tip is unchanged', (t) => {
+  const repo = setup();
+  t.after(() => cleanup(repo));
+  run(repo, ['start', 'demo']);
+  const wt = run(repo, ['prepare', 'demo.one', '--change', 'demo']).out.worktree;
+  work(wt, 'one');
+  const tip = git(['rev-parse', 'bobbin/demo'], repo);
+  const r = run(repo, ['integrate', 'demo.one', '--change', 'demo', '--message', '  ']);
+  assert.equal(r.status, 2);
+  assert.equal(git(['rev-parse', 'bobbin/demo'], repo), tip);
+  assert.equal(git(['rev-list', '--count', 'bobbin/demo..HEAD'], wt).trim(), '0');
+});
+
+test('@commit-messages.script integrate --message commits the text with one Story trailer', (t) => {
+  const repo = setup();
+  t.after(() => cleanup(repo));
+  run(repo, ['start', 'demo']);
+  const wt = run(repo, ['prepare', 'demo.one', '--change', 'demo']).out.worktree;
+  work(wt, 'one');
+  const r = run(repo, ['integrate', 'demo.one', '--change', 'demo', '--message', 'feat(demo): my words']);
+  assert.equal(r.status, 0, JSON.stringify(r.out));
+  assert.equal(git(['log', '-1', '--format=%s'], wt).trim(), 'feat(demo): my words');
+  assert.equal(git(['log', '-1', '--format=%(trailers:only)'], wt).trim(), 'Story: demo.one');
+});

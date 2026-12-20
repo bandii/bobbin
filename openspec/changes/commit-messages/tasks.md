@@ -5,13 +5,13 @@ Story: script
 Paths: plugin/scripts/epic.js, plugin/lib/epic-merge.js, plugin/lib/git.js, test/lib/epic-merge.test.js, test/lib/git.test.js, test/packaging/epic.test.js
 Acceptance: `epic.js integrate <id> --change <c> --message <text>` commits that text with one `Story: <id>` trailer; without `--message` the subject is `feat(<c>): <title>`; all existing tests pass after their expected subjects are updated
 
-- [ ] 1.1 In `plugin/scripts/epic.js`, accept `--message <text>` for `integrate` and `commit-plan` only. A blank text is a bad argument (exit 2, nothing changed). Update the usage lines and the header comment ("Takes change and story IDs, and a commit message").
+- [x] 1.1 In `plugin/scripts/epic.js`, accept `--message <text>` for `integrate` and `commit-plan` only. A blank text is a bad argument (exit 2, nothing changed). Update the usage lines and the header comment ("Takes change and story IDs, and a commit message").
 
   Verify with tests in `test/packaging/epic.test.js`, named `@commit-messages.script ...`: `--message` on `merge` exits 2; `--message "  "` on `integrate` exits 2 and the epic tip is unchanged.
-- [ ] 1.2 In `plugin/lib/epic-merge.js`, give `integrate` and `commitPlan` an optional message. For a story, drop every line that starts with `Story:`, then run `git commit -q -m <message> --trailer "Story: <id>"`. Without a message, use `feat(<change>): <title>`, `fix(<change>): <title>` for a fix story, and `docs(<change>): edit plan` for a plan edit (design decisions 3 and 6).
+- [x] 1.2 In `plugin/lib/epic-merge.js`, give `integrate` and `commitPlan` an optional message. For a story, drop every line that starts with `Story:`, then run `git commit -q -m <message> --trailer "Story: <id>"`. Without a message, use `feat(<change>): <title>`, `fix(<change>): <title>` for a fix story, and `docs(<change>): edit plan` for a plan edit (design decisions 3 and 6).
 
   Verify with tests in `test/lib/epic-merge.test.js`, named `@commit-messages.script ...`, covering the spec scenarios "Message without the trailer", "Message with its own trailers", "Wrong trailer in the message", "Integrate without a message" and "Commit-plan without a message". Rename the existing tests whose expected subject changes (for example `demo: edit plan`) to carry `@commit-messages.script` too.
-- [ ] 1.3 In `plugin/lib/git.js`, put git's stdout after its stderr in the error message when the command fails, so a `commit-msg` hook that prints to stdout reaches the conductor.
+- [x] 1.3 In `plugin/lib/git.js`, put git's stdout after its stderr in the error message when the command fails, so a `commit-msg` hook that prints to stdout reaches the conductor.
 
   Verify with a test in `test/lib/git.test.js`, named `@commit-messages.script ...`: in a temp repo with a Node `commit-msg` hook that prints "subject-case" to stdout and exits 1, `integrate` stops at stage `commit` and its `message` contains "subject-case"; the worktree still holds the story's changes.
 
