@@ -73,3 +73,16 @@ For each component `bobbin-scan` SHALL propose `story`, `component` and `full` s
 #### Scenario: Invalid proposal not shown
 - **WHEN** the config validator reports an error for the proposal, such as a tracked file in no component
 - **THEN** the skill fixes the proposal or asks the human before it shows the proposal for approval
+
+## ADDED Requirements
+
+### Requirement: Hints at the end of the scan
+When run on its own, `bobbin-scan` SHALL end with the unlisted MCP servers hint and the update notices, as defined in project-setup and update-notices. When setup runs the scan, setup shows them once and the scan does not repeat them.
+
+#### Scenario: Scan on its own
+- **WHEN** the user runs `bobbin-scan` directly and a configured MCP server is not in `mcp`
+- **THEN** the scan's closing message lists the server
+
+#### Scenario: Scan inside setup
+- **WHEN** `/bobbin:setup` runs the scan
+- **THEN** the hint appears once, in setup's summary

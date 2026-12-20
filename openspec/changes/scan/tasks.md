@@ -98,7 +98,7 @@ Acceptance: headless `claude -p` runs in scratch repos write a valid `bobbin.yam
 
 Not for a worker: a worker cannot start a nested `claude -p` (design §18). Run this group with `/openspec-apply-change`.
 
-- [ ] 5.1 Headless check, run with `/openspec-apply-change` and not inside a worker (design §18: auto mode refuses a nested `claude -p` from a worker). Set up:
+- [x] 5.1 Headless check, run with `/openspec-apply-change` and not inside a worker (design §18: auto mode refuses a nested `claude -p` from a worker). Set up:
   - a stable copy of `plugin/` outside the repo;
   - a scratch git repo with `README.md`, `docs/guide.md`, and a node:test project `tools/` (a `package.json` with `"test": "node --test"` and one untagged test in `tools/test/`).
 
@@ -108,7 +108,7 @@ Not for a worker: a worker cannot start a nested `claude -p` (design §18). Run 
   - the answer named the sample command before running it and gave the silent-success warning, because `node --test` exits 0 on the sample ID;
   - no Bash call was denied (check the transcript), so a failure is not a permission problem;
   - `git status --porcelain` lists only `bobbin.yaml`.
-- [ ] 5.2 Second and third headless runs in fresh copies of the same scratch repo:
+- [x] 5.2 Second and third headless runs in fresh copies of the same scratch repo:
   - **Decline.** The prompt declines the proposal. Confirm that `bobbin.yaml` does not exist and `git status --porcelain` is empty.
   - **Existing config.** Commit a `bobbin.yaml` with a comment line, a `notes` text and the `tools` and `repo` components. Add a second node:test project `lib/`. The prompt approves in advance. Confirm:
     - `git diff bobbin.yaml` shows only added lines, all in one `lib` component block, and `full:` is unchanged;
