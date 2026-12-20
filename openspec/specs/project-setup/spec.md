@@ -21,6 +21,10 @@ Setup SHALL check the machine prerequisites the installer covers (Git, Node.js, 
 - **WHEN** `openspec` is present at another version than the tested one
 - **THEN** setup reports both versions and asks whether to continue
 
+#### Scenario: Newer than tested
+- **WHEN** the installed `openspec` is newer than the tested version
+- **THEN** setup says Bobbin is not tested with it, names the tested version, and gives the command to install that version, and it makes no network lookup
+
 ### Requirement: Initialize OpenSpec
 Setup SHALL initialize OpenSpec for Claude Code (`openspec init` with Claude Code selected) when the repository has no OpenSpec root, and SHALL tell the user which files it created. It SHALL use OpenSpec's default skill scope, which keeps the skills machine-wide, and SHALL NOT copy OpenSpec skills into the repository unless the user asks for project scope. Bobbin SHALL NOT run without OpenSpec and its skills.
 
@@ -96,3 +100,32 @@ Setup SHALL compare the servers named in `bobbin.yaml`'s `mcp` list with the MCP
 #### Scenario: Server not configured
 - **WHEN** `bobbin.yaml` lists `playwright` and no `playwright` server is configured for the repository or the user
 - **THEN** setup warns that workers cannot use `playwright` until the server is added, and continues
+
+### Requirement: Unlisted MCP servers hint
+Setup, and `bobbin-scan` when run on its own, SHALL list the MCP servers available to Claude Code in the repository that the `mcp` list of `bobbin.yaml` does not name, and SHALL tell the user to add the ones workers should use, for example the server of their IDE. Setup SHALL NOT guess which server is an IDE server and SHALL NOT change any Claude Code or `bobbin.yaml` setting for it. When no MCP server is available at all, setup SHALL say that an editor's own MCP server (JetBrains, VS Code and others) gives workers editing and refactoring tools, and that the user enables it in the editor and adds it with `claude mcp add`, using the command the editor shows.
+
+#### Scenario: Server available but not listed
+- **WHEN** Claude Code has a server `jetbrains` and the `mcp` list does not name it
+- **THEN** setup lists `jetbrains` as available to the session but not allowed to workers, and shows the entry to add
+
+#### Scenario: Everything listed
+- **WHEN** every available server is named in `mcp`
+- **THEN** setup shows no hint
+
+#### Scenario: No server at all
+- **WHEN** Claude Code has no MCP server in the repository
+- **THEN** setup shows the general editor hint and changes no file
+
+### Requirement: Bobbin updates are Claude Code's job
+Setup SHALL NOT check for newer Bobbin versions or update the plugin. It SHALL tell the user that Claude Code updates plugins, and that the user can turn on auto-update for the `bobbin` marketplace in `/plugin`, or run `claude plugin update bobbin`.
+
+#### Scenario: Pointer shown
+- **WHEN** setup runs
+- **THEN** its summary has one line with the auto-update switch and the update command, and no version lookup is made
+
+### Requirement: Hints only in setup and scan
+The MCP hint SHALL appear in `/bobbin:setup` and `bobbin-scan` only. `/bobbin:run`, `/bobbin:go` and `/bobbin:report` SHALL NOT show it, so a run stays free of warnings the user has already seen.
+
+#### Scenario: Run stays quiet
+- **WHEN** the user runs `/bobbin:run <change>` and a configured MCP server is not in `mcp`
+- **THEN** the run shows no MCP hint

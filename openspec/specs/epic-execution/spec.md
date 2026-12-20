@@ -165,6 +165,17 @@ The conductor SHALL list the entries of the top-level `mcp` list (see project-co
 - **WHEN** `bobbin.yaml` has no `mcp` list
 - **THEN** each worker's instructions say it may use no MCP tools
 
+### Requirement: Prefer MCP tools for editing
+When the `mcp` list is not empty, the conductor SHALL tell each worker to prefer the listed MCP servers' tools over `Bash` and the file tools for reading, searching, editing and refactoring, whenever such a tool works on files inside the worker's worktree. The worker SHALL fall back to the file tools when the MCP tool would change files outside its worktree. This is guidance and not a guard.
+
+#### Scenario: IDE server listed
+- **WHEN** `mcp` names a server that offers a rename-symbol tool
+- **THEN** the worker's instructions say to use it for a rename, not to edit each file
+
+#### Scenario: Tool reaches outside the worktree
+- **WHEN** an MCP edit tool resolves its paths in the main checkout and not in the worker's worktree
+- **THEN** the worker uses `Edit` and `Write` instead
+
 ### Requirement: Overlapping paths
 Two stories' paths SHALL count as overlapping when a path of one, with each wildcard replaced by a sample name, matches a path of the other, in either direction. A missed overlap SHALL only cost a rebase conflict, which counts as a failed attempt and is retried.
 
