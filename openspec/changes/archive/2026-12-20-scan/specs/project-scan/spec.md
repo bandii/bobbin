@@ -77,7 +77,7 @@ For each component `bobbin-scan` SHALL propose `story`, `component` and `full` s
 ## ADDED Requirements
 
 ### Requirement: Hints at the end of the scan
-When run on its own, `bobbin-scan` SHALL end with the unlisted MCP servers hint and the update notices, as defined in project-setup and update-notices. When setup runs the scan, setup shows them once and the scan does not repeat them.
+When run on its own, `bobbin-scan` SHALL end with the unlisted MCP servers hint, as defined in project-setup. When setup runs the scan, setup shows them once and the scan does not repeat them.
 
 #### Scenario: Scan on its own
 - **WHEN** the user runs `bobbin-scan` directly and a configured MCP server is not in `mcp`
