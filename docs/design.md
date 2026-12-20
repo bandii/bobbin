@@ -559,6 +559,7 @@ What the headless run showed:
 - [Epic tags and finer test categories](ideas/epic-test-tags.md): an epic (change) tag next to the story tag, so a focused set of tests can be run, for example when fixing a bug (§6, §9).
 - [A queue for heavy test runs](ideas/test-queue.md): batching full runs or resource slots, so heavy suites neither block the epic too long nor collide (§9, §10, §15).
 - [Checking for dependency updates](ideas/dependency-updates.md): report newer versions of OpenSpec, Node.js, companions and Bobbin itself, and offer upgrades only to tested versions (§4).
+- [Lessons learned about the target repository](ideas/lessons-learned.md): a short review agent at the end of a successful run writes `openspec/lessons.md`. OpenSpec's propose step and the planning step read it, so the same mistake does not cost another round (§6, §8, §12, §14).
 
 ## 19. References
 
