@@ -47,10 +47,10 @@ Depends: config
 Paths: plugin/lib/epic-start.js, plugin/skills/conductor/SKILL.md, test/lib/epic-start.test.js, test/packaging/conductor.test.js
 Acceptance: `epic.js start` returns the overall and conductor notes, and the conductor skill follows them within the limits of design decision 6
 
-- [ ] 4.1 In `start` of `plugin/lib/epic-start.js`, return `conductorNotes`: the texts of the overall note and then the conductor note, made with `noteText` and the main checkout as root (design decision 6).
+- [x] 4.1 In `start` of `plugin/lib/epic-start.js`, return `conductorNotes`: the texts of the overall note and then the conductor note, made with `noteText` and the main checkout as root (design decision 6).
 
   Verify with tests in `test/lib/epic-start.test.js`, named `@agent-notes.conductor ...`: with three roles the list holds the overall and conductor notes in this order and not the worker note; a pointer gives the absolute path in the main checkout; without notes the list is empty; a resumed run returns the notes too.
-- [ ] 4.2 In `plugin/skills/conductor/SKILL.md`, add `conductorNotes` to what `start` returns, add the section `## Notes from bobbin.yaml` with the five rules of design decision 6, point to it in step 1, and say in step 9 to do what the notes ask for before the branch is reported as ready.
+- [x] 4.2 In `plugin/skills/conductor/SKILL.md`, add `conductorNotes` to what `start` returns, add the section `## Notes from bobbin.yaml` with the five rules of design decision 6, point to it in step 1, and say in step 9 to do what the notes ask for before the branch is reported as ready.
 
   Verify with tests in `test/packaging/conductor.test.js`, named `@agent-notes.conductor ...`: the body names `conductorNotes`; the section exists; it says that notes never remove a check, that a missing skill does not stop the run, and that findings are shown to the human; step 9 mentions the notes.
 

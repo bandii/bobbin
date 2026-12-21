@@ -9,11 +9,12 @@ const path = require('path');
 const gitLib = require('./git.js');
 const gate = require('./gate.js');
 const models = require('./models.js');
-const { DIR, ensureBobbinDir } = require('./bobbin-dir.js');
-const { parseStories } = require('./stories.js');
-const { validateStories } = require('./validate-stories.js');
-const { checkConfig } = require('./validate-config.js');
-const { isGlob, matchGlob, samplePath, overlaps } = require('./glob.js');
+const {DIR, ensureBobbinDir} = require('./bobbin-dir.js');
+const {parseStories} = require('./stories.js');
+const {validateStories} = require('./validate-stories.js');
+const {checkConfig} = require('./validate-config.js');
+const {noteText} = require('./notes.js');
+const {isGlob, matchGlob, samplePath, overlaps} = require('./glob.js');
 
 const FIX_STORY = gate.FIX_STORY;
 
@@ -31,7 +32,11 @@ function defaultDeps() {
     exists: (p) => fs.existsSync(p),
     readFile: (p) => fs.readFileSync(p, 'utf8'),
     listDir: (p) => {
-      try { return fs.readdirSync(p); } catch { return []; }
+      try {
+        return fs.readdirSync(p);
+      } catch {
+        return [];
+      }
     },
     branchExists: gitLib.branchExists,
     changedFiles: gitLib.changedFiles,
@@ -42,7 +47,11 @@ function defaultDeps() {
     gateCounters: (main) => {
       const dir = path.join(main, DIR, 'gate');
       let names = [];
-      try { names = fs.readdirSync(dir); } catch { return []; }
+      try {
+        names = fs.readdirSync(dir);
+      } catch {
+        return [];
+      }
       return names.filter((n) => n.endsWith('.json')).map((n) => gate.readCounter(main, n.slice(0, -5)));
     },
   };
@@ -53,15 +62,19 @@ function defaultDeps() {
 // The stories of the change, from the epic worktree, else from the epic branch, else from the
 // main checkout's HEAD. Returns { ok, parsed, source } or { ok: false, error }.
 function readEpicStories(main, change, overrides = {}) {
-  const deps = { ...defaultDeps(), ...overrides };
+  const deps = {...defaultDeps(), ...overrides};
   const wtFile = path.join(epicPath(main, change), tasksRel(change));
   try {
-    if (deps.exists(wtFile)) return { ok: true, source: 'worktree', parsed: parseStories(change, deps.readFile(wtFile)) };
+    if (deps.exists(wtFile)) return {
+      ok: true,
+      source: 'worktree',
+      parsed: parseStories(change, deps.readFile(wtFile))
+    };
     const ref = deps.branchExists(epicBranch(change), main) ? epicBranch(change) : 'HEAD';
     const text = deps.git(['show', `${ref}:${tasksRel(change)}`], main);
-    return { ok: true, source: ref, parsed: parseStories(change, text) };
+    return {ok: true, source: ref, parsed: parseStories(change, text)};
   } catch (err) {
-    return { ok: false, error: `Cannot read ${tasksRel(change)} of change "${change}": ${err.message}` };
+    return {ok: false, error: `Cannot read ${tasksRel(change)} of change "${change}": ${err.message}`};
   }
 }
 
@@ -70,14 +83,23 @@ function readEpicStories(main, change, overrides = {}) {
 function findStory(stories, id, change) {
   const fix = new RegExp(`^${change.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.fix-(\\d+)$`).exec(id);
   if (fix) {
-    return { id, key: `fix-${fix[1]}`, title: `fix ${fix[1]}`, fix: true, number: Number(fix[1]), paths: null, depends: [], tasks: [] };
+    return {
+      id,
+      key: `fix-${fix[1]}`,
+      title: `fix ${fix[1]}`,
+      fix: true,
+      number: Number(fix[1]),
+      paths: null,
+      depends: [],
+      tasks: []
+    };
   }
   const found = (stories || []).find((s) => s.id === id);
   if (!found) {
     const known = (stories || []).map((s) => s.id).filter(Boolean).join(', ');
     throw new Error(`Unknown story "${id}" in change "${change}"${known ? `; known stories: ${known}` : ''}`);
   }
-  return { ...found, fix: false };
+  return {...found, fix: false};
 }
 
 // Components of the config that the story paths fall in (sample-path rule of insideComponents).
@@ -98,12 +120,12 @@ function storyModels(config, paths) {
   const names = storyComponents(config, paths);
   const sources = names.length ? names.map((n) => config.components[n].models || config.models) : [config.models];
   const pick = (role) => sources.map((m) => m[role]).reduce((a, b) => models.stronger(a, b));
-  return { worker: pick('worker'), escalator: pick('escalator') };
+  return {worker: pick('worker'), escalator: pick('escalator')};
 }
 
 // A fix story uses the fixer for every attempt.
 function fixModels(config) {
-  return { worker: config.models.fixer, escalator: config.models.fixer };
+  return {worker: config.models.fixer, escalator: config.models.fixer};
 }
 
 const isDone = (s) => s.tasks.length > 0 && s.tasks.every((t) => t.done);
@@ -128,29 +150,29 @@ function leftoverInfo(deps, main, change, id) {
 // --- start ------------------------------------------------------------------------------------
 
 function fail(stage, extra) {
-  return { ok: false, stage, ...extra };
+  return {ok: false, stage, ...extra};
 }
 
 // The effective worker limit from the hint (`sequential`, a number or nothing) and max_workers.
 function effectiveLimit(hint, max) {
-  if (hint === undefined || hint === null || hint === '') return { limit: max, note: null };
-  if (hint === 'sequential') return { limit: 1, note: null };
+  if (hint === undefined || hint === null || hint === '') return {limit: max, note: null};
+  if (hint === 'sequential') return {limit: 1, note: null};
   const n = Number(hint);
-  if (!Number.isInteger(n) || n < 1) return { error: `The hint "${hint}" must be "sequential" or a whole number of at least 1` };
-  if (n > max) return { limit: max, note: `The hint ${n} was lowered to max_workers ${max} from bobbin.yaml` };
-  return { limit: n, note: null };
+  if (!Number.isInteger(n) || n < 1) return {error: `The hint "${hint}" must be "sequential" or a whole number of at least 1`};
+  if (n > max) return {limit: max, note: `The hint ${n} was lowered to max_workers ${max} from bobbin.yaml`};
+  return {limit: n, note: null};
 }
 
 // args: { hint }. Never throws for a reported problem; returns { ok: false, stage, ... }.
 function start(main, change, args = {}, overrides = {}) {
-  const deps = { ...defaultDeps(), ...overrides };
+  const deps = {...defaultDeps(), ...overrides};
   try {
     const cfg = deps.checkConfig(main);
-    if (!cfg.ok) return fail('config', { errors: cfg.errors });
+    if (!cfg.ok) return fail('config', {errors: cfg.errors});
     const config = cfg.config;
 
     const lim = effectiveLimit(args.hint, config.parallel.max_workers);
-    if (lim.error) return fail('hint', { errors: [{ code: 'bad-hint', message: lim.error, where: 'hint' }] });
+    if (lim.error) return fail('hint', {errors: [{code: 'bad-hint', message: lim.error, where: 'hint'}]});
 
     const branch = epicBranch(change);
     const epic = epicPath(main, change);
@@ -159,13 +181,19 @@ function start(main, change, args = {}, overrides = {}) {
     if (!branchThere) {
       const prefix = `openspec/changes/${change}/`;
       const dirty = deps.changedFiles(main).filter((f) => f.startsWith(prefix));
-      if (dirty.length) return fail('uncommitted', { files: dirty });
+      if (dirty.length) return fail('uncommitted', {files: dirty});
     }
 
     const read = readEpicStories(main, change, deps);
-    if (!read.ok) return fail('stories', { errors: [{ code: 'tasks-unreadable', message: read.error, where: tasksRel(change) }] });
-    const checked = validateStories(read.parsed, { components: config.components });
-    if (!checked.ok) return fail('stories', { errors: checked.errors, warnings: checked.warnings });
+    if (!read.ok) return fail('stories', {
+      errors: [{
+        code: 'tasks-unreadable',
+        message: read.error,
+        where: tasksRel(change)
+      }]
+    });
+    const checked = validateStories(read.parsed, {components: config.components});
+    if (!checked.ok) return fail('stories', {errors: checked.errors, warnings: checked.warnings});
 
     // Nothing has been created above this line.
     deps.ensureBobbinDir(main, 'epics');
@@ -177,11 +205,25 @@ function start(main, change, args = {}, overrides = {}) {
     }
 
     const final = readEpicStories(main, change, deps);
-    if (!final.ok) return fail('stories', { errors: [{ code: 'tasks-unreadable', message: final.error, where: tasksRel(change) }] });
+    if (!final.ok) return fail('stories', {
+      errors: [{
+        code: 'tasks-unreadable',
+        message: final.error,
+        where: tasksRel(change)
+      }]
+    });
     const stories = final.parsed.stories.map((s) => {
       const hasWt = deps.exists(storyWorktree(main, s.id));
       const state = isDone(s) ? 'done' : hasWt ? 'running' : 'todo';
-      const out = { id: s.id, key: s.key, title: s.title, paths: s.paths, depends: s.depends, state, models: storyModels(config, s.paths) };
+      const out = {
+        id: s.id,
+        key: s.key,
+        title: s.title,
+        paths: s.paths,
+        depends: s.depends,
+        state,
+        models: storyModels(config, s.paths)
+      };
       if (hasWt) out.leftover = leftoverInfo(deps, main, change, s.id);
       return out;
     });
@@ -190,7 +232,7 @@ function start(main, change, args = {}, overrides = {}) {
       .listDir(path.join(main, DIR, 'worktrees'))
       .filter((n) => fixPattern.test(n))
       .sort()
-      .map((id) => ({ id, ...leftoverInfo(deps, main, change, id) }));
+      .map((id) => ({id, ...leftoverInfo(deps, main, change, id)}));
 
     return {
       ok: true,
@@ -203,9 +245,12 @@ function start(main, change, args = {}, overrides = {}) {
       stories,
       fixes,
       warnings: checked.warnings,
+      conductorNotes: [config.notes, (config.roleNotes || {}).conductor]
+        .map((n) => noteText(n, main))
+        .filter(Boolean),
     };
   } catch (err) {
-    return fail('error', { error: err.message });
+    return fail('error', {error: err.message});
   }
 }
 
@@ -213,12 +258,12 @@ function start(main, change, args = {}, overrides = {}) {
 
 // args: { running: [ids with a live worker], held: [ids], limit }
 function ready(main, change, args = {}, overrides = {}) {
-  const deps = { ...defaultDeps(), ...overrides };
+  const deps = {...defaultDeps(), ...overrides};
   try {
     const cfg = deps.loadGateConfig(main);
-    if (!cfg.ok) return { ok: false, error: cfg.message };
+    if (!cfg.ok) return {ok: false, error: cfg.message};
     const read = readEpicStories(main, change, deps);
-    if (!read.ok) return { ok: false, error: read.error };
+    if (!read.ok) return {ok: false, error: read.error};
 
     const running = args.running || [];
     const held = args.held || [];
@@ -226,7 +271,7 @@ function ready(main, change, args = {}, overrides = {}) {
     const groups = read.parsed.stories;
     const byKey = new Map(groups.map((g) => [g.key, g]));
     const doneIds = new Set(groups.filter(isDone).map((g) => g.id));
-    if (groups.every(isDone)) return { ok: true, done: true, stuck: false, dispatch: [], waiting: [] };
+    if (groups.every(isDone)) return {ok: true, done: true, stuck: false, dispatch: [], waiting: []};
 
     const hasWt = (g) => deps.exists(storyWorktree(main, g.id));
     // Stories with a worktree or a live worker are never dispatched; their paths still block.
@@ -259,16 +304,16 @@ function ready(main, change, args = {}, overrides = {}) {
       else if (claimed.some((ps) => ps.some((a) => (g.paths || []).some((b) => overlaps(a, b))))) reason = 'overlap';
       else if (dispatch.length >= slots) reason = 'limit';
       if (reason) {
-        waiting.push({ id: g.id, reason });
+        waiting.push({id: g.id, reason});
       } else {
         dispatch.push(g.id);
         claimed.push(g.paths || []);
       }
     }
     const stuck = dispatch.length === 0 && active.length === 0 && running.length === 0;
-    return { ok: true, done: false, stuck, dispatch, waiting };
+    return {ok: true, done: false, stuck, dispatch, waiting};
   } catch (err) {
-    return { ok: false, error: err.message };
+    return {ok: false, error: err.message};
   }
 }
 
