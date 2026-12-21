@@ -87,3 +87,13 @@ Acceptance: the docs describe the three roles, who gets which note, the opt-in s
 - [x] 6.3 In `docs/examples/compound-engineering.md`, correct the statements that are no longer true. Say that a note is enough to use a skill, and that the `skills` map shown is the optional strict form. Do not add a new sample.
 
   Verify: `grep -n "bobbin.yaml" docs/examples/compound-engineering.md` finds the text on `notes`; every sentence that says workers may call only listed skills also names the `skills.worker` setting.
+
+## 7. Wait for IDE hooks and linters
+Story: settle
+Depends: brief
+Paths: plugin/agents/bobbin-worker.md, test/packaging/worker.test.js
+Acceptance: the worker instructions say to let IDE hooks, formatters and linters finish before the final result, in every repository and without a setting in `bobbin.yaml`
+
+- [ ] 7.1 In `plugin/agents/bobbin-worker.md`, add rule 10: "**Let hooks and linters finish.** IDE hooks, formatters and linters can change files some seconds after your last edit. Before you finish, check `git status` and `git diff --stat` until two checks in a row, a few seconds apart, show the same. Keep formatting-only changes in your allowed paths, and fix what a linter reports. If files changed after you ran the story steps, run them again."
+
+  Verify in `test/packaging/worker.test.js` with a test named `@agent-notes.settle ...`: the body names hooks, formatters and linters, says to check until nothing changes, and says to run the story steps again after a change.
