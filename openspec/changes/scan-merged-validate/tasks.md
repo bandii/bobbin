@@ -5,7 +5,7 @@ Story: script
 Paths: plugin/lib/scan.js, plugin/scripts/scan.js, test/lib/scan.test.js, test/packaging/scan.test.js
 Acceptance: `scan.js validate --file <path inside .bobbin/>` checks that file, `--stdin` is gone, and `detect` prints `existing.componentsStyle` (design decisions 2 and 3); the other scan tests still pass
 
-- [ ] 1.1 Add `componentsStyle(text)` to `plugin/lib/scan.js` and export it. It returns `block` only for a top-level `components:` line with nothing after the colon except an optional `# comment`. It returns `flow` in every other case, including a missing `components:` line. Add `componentsStyle` to the `existing` shape in the header comment of the file.
+- [x] 1.1 Add `componentsStyle(text)` to `plugin/lib/scan.js` and export it. It returns `block` only for a top-level `components:` line with nothing after the colon except an optional `# comment`. It returns `flow` in every other case, including a missing `components:` line. Add `componentsStyle` to the `existing` shape in the header comment of the file.
 
   Verify with tests in `test/lib/scan.test.js`, named `@scan-merged-validate.script ...`:
   - `components:\n  api:\n    paths: ["src/**"]\n` is `block`;
@@ -15,7 +15,7 @@ Acceptance: `scan.js validate --file <path inside .bobbin/>` checks that file, `
   - a file with only an indented `  components:` line is `flow`;
   - CRLF line ends give the same results;
   - with an existing config `{ components: { lib: { paths: ['shared/**'], tests: 'none' }, repo: { paths: ['*'], tests: 'none' } } }` and workspace packages `web` and `shared` (`web` depends on `shared`), `existing.newComponents[0].component.depends_on` equals `['lib']`.
-- [ ] 1.2 In `plugin/scripts/scan.js`:
+- [x] 1.2 In `plugin/scripts/scan.js`:
   - Make `detect` read the raw text of `bobbin.yaml` when the file exists, and add `componentsStyle` to `existing`. Leave `existing` as `null` when there is no file.
   - Replace `validate --stdin` with `validate --file <path>`. The path is relative to the repo root and must resolve inside `.bobbin/`; any other path exits 2 with `{ ok: false, error }`. A missing file exits 2.
   - In `validate --file`, call `ensureBobbinDir` from `plugin/lib/bobbin-dir.js` before reading.
