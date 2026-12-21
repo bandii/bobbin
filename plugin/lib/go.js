@@ -1,0 +1,98 @@
+'use strict';
+// Next step of a change for /bobbin:go. Read-only: it looks at git, tasks.md and the skill
+// folders and changes nothing. Behavior: openspec/changes/guided-flow/design.md (decisions 2-4).
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { parseStories } = require('./stories.js');
+const { checkChange } = require('./validate-stories.js');
+const { checkArchive, activeChanges } = require('./archive.js');
+const gitLib = require('./git.js');
+
+const SKILLS = { propose: 'openspec-propose', archive: 'openspec-archive-change' };
+
+// Whether the tasks of a tasks.md text are all ticked: { any, unticked }.
+function taskState(markdown) {
+  const parsed = parseStories('x', markdown);
+  const tasks = [...parsed.outside, ...parsed.stories.flatMap((s) => s.tasks)];
+  return { any: tasks.length > 0, unticked: tasks.some((t) => !t.done) };
+}
+
+// tasks.md of the epic branch, or null when the branch has none.
+function epicTasks(repo, change) {
+  try {
+    return gitLib.git(['show', `bobbin/${change}:openspec/changes/${change}/tasks.md`], repo);
+  } catch (err) {
+    return null;
+  }
+}
+
+function skillsInstalled(repo, home) {
+  const dirs = [path.join(repo, '.claude', 'skills'), path.join(home, '.claude', 'skills')];
+  const has = (name) => dirs.some((d) => fs.existsSync(path.join(d, name, 'SKILL.md')));
+  return { propose: has(SKILLS.propose), archive: has(SKILLS.archive) };
+}
+
+function archivedFolder(repo, change) {
+  const dir = path.join(repo, 'openspec', 'changes', 'archive');
+  if (!fs.existsSync(dir)) return null;
+  const re = /^\d{4}-\d{2}-\d{2}-(.+)$/;
+  const hit = fs.readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name)
+    .sort()
+    .reverse()
+    .find((n) => { const m = re.exec(n); return m && m[1] === change; });
+  return hit ? `openspec/changes/archive/${hit}` : null;
+}
+
+// options: { home } the home folder to look for skills in (default: the user's home).
+function nextStep(cwd, change, options = {}) {
+  const home = options.home || os.homedir();
+  const repo = gitLib.topLevel(cwd);
+  const epicName = `bobbin/${change}`;
+  const exists = gitLib.branchExists(epicName, repo);
+  const epic = { exists, merged: exists ? gitLib.isMerged(epicName, repo) : false };
+  const result = { found: 'active', change, step: null, epic };
+  const withSkills = (step) => ({ ...result, step, skills: skillsInstalled(repo, home) });
+
+  const changeDir = path.join(repo, 'openspec', 'changes', change);
+  if (!fs.existsSync(changeDir) || change === 'archive') {
+    const archivedAs = archivedFolder(repo, change);
+    if (archivedAs) return { ...result, found: 'archived', archivedAs };
+    return { ...result, found: 'unknown' };
+  }
+
+  const tasksFile = path.join(changeDir, 'tasks.md');
+  if (!fs.existsSync(tasksFile)) return withSkills('propose'); // 1
+
+  const checked = checkChange(repo, change);
+  if (!checked.ok) return { ...result, step: 'stories', errors: checked.errors }; // 2
+
+  const prefix = `openspec/changes/${change}/`;
+  const uncommitted = gitLib.changedFiles(repo).filter((f) => f.startsWith(prefix));
+  if (uncommitted.length) return { ...result, step: 'commit', uncommitted }; // 3
+
+  const checkoutOpen = taskState(fs.readFileSync(tasksFile, 'utf8')).unticked;
+  if (exists && !epic.merged) {
+    const md = epicTasks(repo, change);
+    if (md !== null) {
+      const onEpic = taskState(md);
+      if (onEpic.unticked) return { ...result, step: 'run', resume: true }; // 4
+      if (onEpic.any && checkoutOpen) return { ...result, step: 'review' }; // 5
+    }
+  }
+  if (checkoutOpen) return { ...result, step: 'run', resume: exists }; // 6
+
+  const problems = checkArchive(repo, change);
+  if (problems.length) return { ...result, step: 'archive-blocked', problems }; // 7
+  return withSkills('archive'); // 8
+}
+
+// [{ change, step }] for every active change.
+function listChanges(cwd, options = {}) {
+  return activeChanges(cwd).map((change) => ({ change, step: nextStep(cwd, change, options).step }));
+}
+
+module.exports = { nextStep, listChanges };
