@@ -46,7 +46,7 @@ Depends: script
 Paths: plugin/skills/bobbin-scan/SKILL.md, test/packaging/scan-skill.test.js
 Acceptance: `bobbin-scan` run on its own ends with the unlisted MCP servers hint from `setup.js check`, and skips it when `/bobbin:setup` started it
 
-- [ ] 3.1 In `plugin/skills/bobbin-scan/SKILL.md`, add a last procedure step (design decision 7): unless `/bobbin:setup` started the scan, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/setup.js" check --servers <list>` with the session's server names, and list `mcp.unlisted` with the entry to add to `mcp`. With `mcp.none`, give the editor hint of the `project-setup` spec. Change no file for the hint.
+- [x] 3.1 In `plugin/skills/bobbin-scan/SKILL.md`, add a last procedure step (design decision 7): unless `/bobbin:setup` started the scan, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/setup.js" check --servers <list>` with the session's server names, and list `mcp.unlisted` with the entry to add to `mcp`. With `mcp.none`, give the editor hint of the `project-setup` spec. Change no file for the hint.
 
   Verify with tests in `test/packaging/scan-skill.test.js`, named `@setup-command.scan-hint ...`: the skill names `scripts/setup.js`, `--servers`, `unlisted` and `/bobbin:setup`. Change the existing test `every script call is node scan.js with a known subcommand` so that it also accepts `node "${CLAUDE_PLUGIN_ROOT}/scripts/setup.js" check`, and add `@setup-command.scan-hint` to its name. Then `node --test --test-name-pattern "@setup-command.scan-hint" test/packaging/*.test.js` passes.
 

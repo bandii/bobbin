@@ -26,13 +26,29 @@ test('@scan.skill description names /bobbin:setup and bobbin.yaml', () => {
   assert.ok(d[1].includes('bobbin.yaml'));
 });
 
-test('@scan.skill every script call is node scan.js with a known subcommand', () => {
-  const lines = text.split('\n').filter((l) => l.includes('scripts/scan.js'));
+test('@scan.skill @setup-command.scan-hint every script call is node scan.js with a known subcommand', () => {
+  const lines = text.split('\n').filter((l) => l.includes('scripts/scan.js') || l.includes('scripts/setup.js'));
   assert.ok(lines.length > 0);
   for (const l of lines) {
-    assert.match(l, /node "\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/scan\.js" (detect|try|validate)\b/, l);
+    assert.match(
+      l,
+      /node "\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/(scan\.js" (detect|try|validate)|setup\.js" check)\b/,
+      l
+    );
   }
-  assert.ok(!/(^|[^"])\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/scan\.js/.test(text.replace(/node "\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/scan\.js"/g, '')));
+  const bare = text
+    .replace(/node "\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/scan\.js"/g, '')
+    .replace(/node "\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/setup\.js"/g, '');
+  assert.ok(!/(^|[^"])\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/(scan|setup)\.js/.test(bare));
+});
+
+test('@setup-command.scan-hint skill ends with the unlisted MCP servers hint', () => {
+  assert.ok(text.includes('scripts/setup.js'));
+  assert.ok(text.includes('--servers'));
+  assert.ok(text.includes('unlisted'));
+  assert.ok(text.includes('/bobbin:setup'));
+  const procedure = text.slice(text.indexOf('## Procedure'), text.indexOf('## Writing the file'));
+  assert.match(procedure, /8\. \*\*MCP hint\.\*\*/);
 });
 
 test('@scan.skill validate --stdin uses a quoted heredoc', () => {

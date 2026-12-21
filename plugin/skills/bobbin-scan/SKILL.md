@@ -36,6 +36,7 @@ Do not add anything before `node` and do not pipe or redirect the output.
 5. **Show.** For a new file, show the whole YAML. For an existing file, show only the added component blocks. Mention that a component can get `models: { worker: opus }` or `models: { worker: haiku }` for harder or easier work. Add component `models` only when the human asks. If the proposal has a `full` step for an existing file, name it in chat; do not write it.
 6. **Approve.** Ask the human to approve. On a decline, write nothing and stop.
 7. **Write.** As below. Then run `validate` and report the result.
+8. **MCP hint.** Skip this step when `/bobbin:setup` started the scan (its skill arguments say so): setup shows the hint itself. Otherwise collect the distinct `<server>` parts of your own `mcp__<server>__<tool>` tools and run `node "${CLAUDE_PLUGIN_ROOT}/scripts/setup.js" check --servers <a,b>` (an empty value `--servers ""` when you have no such tool). List each name in `mcp.unlisted` as available to the session but not allowed to workers, and show the entry to add to `mcp` in `bobbin.yaml`. Do not guess which server is an IDE server. When `mcp.none` is true, say that an editor's own MCP server (JetBrains, VS Code and others) gives workers editing and refactoring tools, and that the user enables it in the editor and adds it with `claude mcp add`, using the command the editor shows. Change no file for the hint.
 
 ## Writing the file
 
