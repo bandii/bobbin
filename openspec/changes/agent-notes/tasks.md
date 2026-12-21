@@ -5,13 +5,13 @@ Story: config
 Paths: plugin/lib/notes.js, plugin/lib/validate-config.js, test/lib/notes.test.js, test/lib/validate-config.test.js
 Acceptance: `bobbin.yaml` accepts the notes roles of design decisions 1 to 3, a skills list that is not set is `null`, and `plugin/lib/notes.js` has the shared helper of design decision 4
 
-- [ ] 1.1 Create `plugin/lib/notes.js` with `noteText(note, root)` (design decision 4). Text is returned trimmed. `{ file }` gives "Read `<path.join(root, file)>` for these notes." Anything else gives null. Do not change `epic-prepare.js` in this story.
+- [x] 1.1 Create `plugin/lib/notes.js` with `noteText(note, root)` (design decision 4). Text is returned trimmed. `{ file }` gives "Read `<path.join(root, file)>` for these notes." Anything else gives null. Do not change `epic-prepare.js` in this story.
 
   Verify with tests in a new `test/lib/notes.test.js`, named `@agent-notes.config ...`: text with skill names comes back unchanged apart from outer whitespace; a pointer gives a line with the joined path; `undefined`, `null` and `''` give null.
-- [ ] 1.2 In `plugin/lib/validate-config.js`, accept the role map for top-level `notes` (design decisions 1 and 2). Set `config.notes` to the overall note and `config.roleNotes` to `{ worker, conductor }` (design decision 3).
+- [x] 1.2 In `plugin/lib/validate-config.js`, accept the role map for top-level `notes` (design decisions 1 and 2). Set `config.notes` to the overall note and `config.roleNotes` to `{ worker, conductor }` (design decision 3).
 
   Verify with tests in `test/lib/validate-config.test.js`, named `@agent-notes.config ...`: three roles, with text and with a pointer, land in `config.notes` and `config.roleNotes`; plain text and `{ file }` land in `config.notes` and leave both role notes undefined; a missing file under `conductor` fails with `missing-notes-file` and `where` equal to `notes.conductor`; `{ planner: "x" }` fails with `bad-notes` and names the three roles; `{ file, worker }`, `{}` and a role with a number fail with `bad-notes`; a component with `notes: { worker: "x" }` fails with `bad-notes` and a message that says "top level"; `{ worker: null }` is valid and counts as not set.
-- [ ] 1.3 In the same file, set `config.skills.worker` and `config.skills.planning` to `null` when the list is not set (design decisions 7 and 10). A `worker` key without a value fails with `bad-skills` and the hint of design decision 7.
+- [x] 1.3 In the same file, set `config.skills.worker` and `config.skills.planning` to `null` when the list is not set (design decisions 7 and 10). A `worker` key without a value fails with `bad-skills` and the hint of design decision 7.
 
   Verify with tests named `@agent-notes.config ...`: no `skills` gives `{ worker: null, planning: null }`; only `planning` gives `worker` equal to `null`; `worker: []` gives `[]`; `worker: null` fails with `bad-skills` and a message that contains `[]`. Replace the old test `@worker-skills.config no skills gives empty lists`.
 
