@@ -1,15 +1,17 @@
 'use strict';
-// Where the OpenSpec skills of Claude Code are installed: the repository or the user's home.
+// Helpers for the `skills` setting in bobbin.yaml: which skills a worker may call.
 
-const fs = require('fs');
-const path = require('path');
+const BOBBIN_PREFIX = 'bobbin:';
 
-const SKILLS = { propose: 'openspec-propose', archive: 'openspec-archive-change' };
+const isBobbinSkill = (name) => typeof name === 'string' && name.startsWith(BOBBIN_PREFIX);
 
-function skillsInstalled(repo, home) {
-  const dirs = [path.join(repo, '.claude', 'skills'), path.join(home, '.claude', 'skills')];
-  const has = (name) => dirs.some((d) => fs.existsSync(path.join(d, name, 'SKILL.md')));
-  return { propose: has(SKILLS.propose), archive: has(SKILLS.archive) };
+function isAllowed(list, name) {
+  if (typeof name !== 'string' || name === '') return false;
+  if (isBobbinSkill(name)) return false;
+  if (!Array.isArray(list)) return false;
+  return list.includes(name);
 }
 
-module.exports = { SKILLS, skillsInstalled };
+const permissionRules = (list) => (Array.isArray(list) ? list.map((name) => `Skill(${name})`) : []);
+
+module.exports = { isBobbinSkill, isAllowed, permissionRules };
