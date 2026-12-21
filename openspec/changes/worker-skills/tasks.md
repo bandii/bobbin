@@ -54,7 +54,7 @@ Depends: config
 Paths: plugin/lib/setup.js, test/lib/setup.test.js
 Acceptance: setup shows one `Skill(<name>)` rule for each entry of `skills.worker` and `skills.planning` (design decision 9)
 
-- [ ] 5.1 In `plugin/lib/setup.js`, extend `neededRules(config)` with `permissionRules` from `plugin/lib/skills.js` for both lists. The existing `Set` removes duplicates.
+- [x] 5.1 In `plugin/lib/setup.js`, extend `neededRules(config)` with `permissionRules` from `plugin/lib/skills.js` for both lists. The existing `Set` removes duplicates.
 
   Verify with a test in `test/lib/setup.test.js`, named `@worker-skills.setup ...`, built like the MCP rules test: with `skills: { worker: [db-migration, my-plugin:api-style], planning: [my-plugin:api-style, doc-review] }` the rules include `Skill(db-migration)`, `Skill(my-plugin:api-style)` and `Skill(doc-review)`, each once; without `skills` no rule starts with `Skill(`.
 
