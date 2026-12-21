@@ -63,7 +63,7 @@ Story: docs
 Paths: docs/design.md, README.md, docs/examples/compound-engineering.md
 Acceptance: `docs/design.md` and `README.md` describe the `skills` map, the guard on `Skill` calls, the advisory planning list and the gap for skills that run in their own subagent, and `docs/examples/compound-engineering.md` holds the example of design decision 10
 
-- [ ] 6.1 In `docs/design.md`:
+- [x] 6.1 In `docs/design.md`:
   - In the example config of §5.1, add after the `mcp` line:
     ```yaml
     skills:                    # default: none
@@ -76,9 +76,9 @@ Acceptance: `docs/design.md` and `README.md` describe the `skills` map, the guar
   - In the permission paragraph of §4, add the `Skill(<name>)` rules for both lists.
 
   Verify: `grep -n "skills" docs/design.md` finds the config example, the bullet, both table rows and the permission paragraph; `grep -n "NotebookEdit\` and \`Skill\`" docs/design.md` finds nothing outside the dated headless-test notes.
-- [ ] 6.2 In `README.md`, add a bullet "`worker-guard` and skills" next to the MCP bullet: workers may call only the skills listed under `skills.worker`; `bobbin:` skills can never be listed; the check fails closed; the `skills.planning` list only tells the planning step which skills to use and is not enforced; you add `Skill(<name>)` permission rules yourself. In the list of limits, add that the list limits which skills a worker calls, not what they do, and that a skill running in its own subagent is not checked by the guard. Link to `docs/examples/compound-engineering.md`.
+- [x] 6.2 In `README.md`, add a bullet "`worker-guard` and skills" next to the MCP bullet: workers may call only the skills listed under `skills.worker`; `bobbin:` skills can never be listed; the check fails closed; the `skills.planning` list only tells the planning step which skills to use and is not enforced; you add `Skill(<name>)` permission rules yourself. In the list of limits, add that the list limits which skills a worker calls, not what they do, and that a skill running in its own subagent is not checked by the guard. Link to `docs/examples/compound-engineering.md`.
 
   Verify: `grep -n "skills" README.md` finds both additions and the link.
-- [ ] 6.3 Create `docs/examples/compound-engineering.md` as in design decision 10: the `skills` map, one line per listed skill on why it fits its role, the skills left out (`ce-work`, `ce-commit`, `ce-commit-push-pr`, `lfg`) and why, why `ce-doc-review` is a planning skill, the checked version (3.32.2), and a note that Bobbin has no code that depends on Compound Engineering.
+- [x] 6.3 Create `docs/examples/compound-engineering.md` as in design decision 10: the `skills` map, one line per listed skill on why it fits its role, the skills left out (`ce-work`, `ce-commit`, `ce-commit-push-pr`, `lfg`) and why, why `ce-doc-review` is a planning skill, the checked version (3.32.2), and a note that Bobbin has no code that depends on Compound Engineering.
 
   Verify: the file exists; `grep -n "skills:" docs/examples/compound-engineering.md` finds the map; `grep -c "ce-commit\|lfg\|3.32.2" docs/examples/compound-engineering.md` is at least 3.
