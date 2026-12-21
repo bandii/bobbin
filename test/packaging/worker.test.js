@@ -15,50 +15,50 @@ function split(text) {
     const kv = /^([A-Za-z_-]+):\s*(.*)$/.exec(line);
     if (kv) front[kv[1]] = kv[2];
   }
-  return { front, body: m[2] };
+  return {front, body: m[2]};
 }
 
 test('@hooks.worker frontmatter names the worker, has no tools line and sets no model', () => {
-  const { front } = split(fs.readFileSync(FILE, 'utf8'));
+  const {front} = split(fs.readFileSync(FILE, 'utf8'));
   assert.equal(front.name, 'bobbin-worker');
   assert.ok(!('model' in front), 'the conductor passes the model per call');
   assert.ok(!('tools' in front), 'no tools allowlist, so MCP tools are inherited');
 });
 
 test('@worker-mcp.worker frontmatter has no tools line', () => {
-  const { front } = split(fs.readFileSync(FILE, 'utf8'));
+  const {front} = split(fs.readFileSync(FILE, 'utf8'));
   assert.ok(!('tools' in front));
 });
 
 test('@worker-skills.worker disallowedTools lists exactly the four tools', () => {
-  const { front } = split(fs.readFileSync(FILE, 'utf8'));
+  const {front} = split(fs.readFileSync(FILE, 'utf8'));
   const list = front.disallowedTools.split(',').map((s) => s.trim()).sort();
   assert.deepEqual(list, ['Agent', 'NotebookEdit', 'WebFetch', 'WebSearch']);
 });
 
-test('@worker-skills.worker body has the skill rule', () => {
-  const { body } = split(fs.readFileSync(FILE, 'utf8'));
-  assert.match(body, /Use only the skills the conductor lists/);
-  assert.match(body, /A hook blocks every other skill/);
+test('@agent-notes.brief body has the skill rule', () => {
+  const {body} = split(fs.readFileSync(FILE, 'utf8'));
+  assert.match(body, /Use skills as the conductor's Skills section says/);
+  assert.match(body, /`bobbin:` skills are always blocked/);
   assert.match(body, /A skill does not lift these rules/);
 });
 
 test('@worker-mcp.worker body has the MCP rule', () => {
-  const { body } = split(fs.readFileSync(FILE, 'utf8'));
+  const {body} = split(fs.readFileSync(FILE, 'utf8'));
   assert.match(body, /MCP/);
   assert.match(body, /RESULT: blocked/);
   assert.match(body, /conductor/);
 });
 
 test('@hooks.worker body defines the result block the gate reads', () => {
-  const { body } = split(fs.readFileSync(FILE, 'utf8'));
+  const {body} = split(fs.readFileSync(FILE, 'utf8'));
   for (const s of ['STORY:', 'RESULT:', 'REASON:', 'done', 'blocked', 'failed']) assert.ok(body.includes(s), s);
   assert.match(body, /cd <worktree> &&/);
   assert.match(body, /Never write to git/);
 });
 
 test('@gate-and-tier-rules.guard the worker is told that only read-only git and git restore are allowed', () => {
-  const { body } = split(fs.readFileSync(FILE, 'utf8'));
+  const {body} = split(fs.readFileSync(FILE, 'utf8'));
   assert.match(body, /Only read-only git is allowed/);
   assert.match(body, /git restore <file>/);
 });

@@ -21,13 +21,13 @@ Depends: config
 Paths: plugin/lib/epic-prepare.js, plugin/agents/bobbin-worker.md, test/lib/epic-prepare.test.js, test/packaging/worker.test.js
 Acceptance: the brief holds the overall, worker and component notes in this order, never the conductor notes, and its Skills section follows design decision 9
 
-- [ ] 2.1 In `plugin/lib/epic-prepare.js`, use `noteText` from `plugin/lib/notes.js`, add the worker note after the overall note, and end the `## Notes` section with the text of design decision 5. Apply it to fix stories too.
+- [x] 2.1 In `plugin/lib/epic-prepare.js`, use `noteText` from `plugin/lib/notes.js`, add the worker note after the overall note, and end the `## Notes` section with the text of design decision 5. Apply it to fix stories too.
 
   Verify with tests in `test/lib/epic-prepare.test.js`, named `@agent-notes.brief ...`: with all three roles set, the brief holds the overall, worker and component notes in this order and does not hold the conductor note; a worker note that names a skill is unchanged; a worker pointer gives the absolute path in the worktree; the closing text is present; a fix story's brief holds the overall and worker notes; a config without notes has no `## Notes` section. Update the existing pointer assertion in `@epic-execution.prepare brief has paths, notes and test tagging with the ID filled in` to the new wording.
-- [ ] 2.2 In `skillsLine`, handle `null` as in design decision 9.
+- [x] 2.2 In `skillsLine`, handle `null` as in design decision 9.
 
   Verify with tests named `@agent-notes.brief ...`: without `skills` the brief says "You may use any installed skill except `bobbin:` skills"; with only `planning` it says the same and does not name the planning skill; with `worker: []` it says "You may use no skills."; with a list it names the entries. Replace the tests `@worker-skills.worker brief without skills says none` and `@worker-skills.worker planning-only skills are not in the brief`.
-- [ ] 2.3 In `plugin/agents/bobbin-worker.md`, replace rule 9 with the text of design decision 9. In the list of what the conductor gives, name the overall, worker and component notes.
+- [x] 2.3 In `plugin/agents/bobbin-worker.md`, replace rule 9 with the text of design decision 9. In the list of what the conductor gives, name the overall, worker and component notes.
 
   Verify in `test/packaging/worker.test.js`: replace `@worker-skills.worker body has the skill rule` with `@agent-notes.brief body has the skill rule`, which checks the new first sentence, that `bobbin:` skills are always blocked, and that a skill does not lift the rules.
 

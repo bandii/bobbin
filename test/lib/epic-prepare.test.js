@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { git } = require('../../plugin/lib/git.js');
+const {git} = require('../../plugin/lib/git.js');
 const S = require('../../plugin/lib/epic-start.js');
 const P = require('../../plugin/lib/epic-prepare.js');
 
@@ -34,20 +34,24 @@ function tasks(groups) {
 }
 
 // A repo with a started epic. opts: groups, yaml, single
-function tempEpic({ groups, extra = '', tasksText } = {}) {
+function tempEpic({groups, extra = '', tasksText} = {}) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'epic-prepare-')));
   const g = (a) => git(a, dir);
   g(['init', '-q']);
   g(['config', 'user.name', 'T']);
   g(['config', 'user.email', 't@example.com']);
   g(['config', 'commit.gpgsign', 'false']);
-  fs.mkdirSync(path.join(dir, 'openspec/changes/demo'), { recursive: true });
-  fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'openspec/changes/demo'), {recursive: true});
+  fs.mkdirSync(path.join(dir, 'src'), {recursive: true});
   fs.writeFileSync(path.join(dir, 'bobbin.yaml'), YAML(extra));
   fs.writeFileSync(path.join(dir, 'src/app-notes.md'), 'app notes\n');
   fs.writeFileSync(path.join(dir, 'src/x.txt'), 'x\n');
   fs.writeFileSync(path.join(dir, 'openspec/changes/demo/tasks.md'),
-    tasksText || tasks(groups || [{ key: 'one', paths: 'src/one/**' }, { key: 'two', paths: 'src/two/**', depends: 'one' }]));
+    tasksText || tasks(groups || [{key: 'one', paths: 'src/one/**'}, {
+      key: 'two',
+      paths: 'src/two/**',
+      depends: 'one'
+    }]));
   g(['add', '-A']);
   g(['commit', '-q', '-m', 'init']);
   const r = S.start(dir, 'demo', {});
@@ -56,12 +60,15 @@ function tempEpic({ groups, extra = '', tasksText } = {}) {
 }
 
 const cleanup = (dir) => {
-  try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ }
+  try {
+    fs.rmSync(dir, {recursive: true, force: true});
+  } catch { /* best effort */
+  }
 };
 
 function gateFile(dir, name, data) {
   const d = path.join(dir, '.bobbin', 'gate');
-  fs.mkdirSync(d, { recursive: true });
+  fs.mkdirSync(d, {recursive: true});
   fs.writeFileSync(path.join(d, name), JSON.stringify(data));
   return path.join(d, name);
 }
@@ -78,7 +85,7 @@ function epicCommit(dir, file, text) {
 // --- prepare ----------------------------------------------------------------------------
 
 test('@epic-execution.prepare single-story change gets its worktree next to the epic without a clash', () => {
-  const dir = tempEpic({ tasksText: '## 1. Only\nPaths: src/**\n\n- [ ] 1.1 do it\n' });
+  const dir = tempEpic({tasksText: '## 1. Only\nPaths: src/**\n\n- [ ] 1.1 do it\n'});
   try {
     const epic = path.join(dir, '.bobbin', 'epics', 'demo');
     const r = P.prepare(dir, 'demo', 'demo');
@@ -89,32 +96,38 @@ test('@epic-execution.prepare single-story change gets its worktree next to the 
     assert.equal(git(['branch', '--show-current'], r.worktree).trim(), 'bobbin-story/demo');
     assert.equal(r.base, git(['rev-parse', 'bobbin/demo'], dir).trim());
     assert.deepEqual(r.paths, ['src/**']);
-    assert.deepEqual(r.model, { worker: 'sonnet', escalator: 'opus' });
-  } finally { cleanup(dir); }
+    assert.deepEqual(r.model, {worker: 'sonnet', escalator: 'opus'});
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('@epic-execution.prepare stale counter from an earlier attempt is removed', () => {
   const dir = tempEpic();
   try {
-    const stale = gateFile(dir, 'agent-1.json', { failures: 3, exhausted: true, story: 'demo.one' });
+    const stale = gateFile(dir, 'agent-1.json', {failures: 3, exhausted: true, story: 'demo.one'});
     const r = P.prepare(dir, 'demo', 'demo.one');
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.ok(!fs.existsSync(stale));
     assert.deepEqual(r.cleared, ['agent-1.json']);
-  } finally { cleanup(dir); }
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('@epic-execution.prepare parallel stories keep the count file of another story', () => {
   const dir = tempEpic();
   try {
-    const other = gateFile(dir, 'agent-2.json', { failures: 3, exhausted: true, story: 'demo.two' });
-    const orphan = gateFile(dir, 'agent-3.json', { failures: 1, exhausted: false, story: null });
-    const mine = gateFile(dir, 'agent-1.json', { failures: 3, exhausted: true, story: 'demo.one' });
+    const other = gateFile(dir, 'agent-2.json', {failures: 3, exhausted: true, story: 'demo.two'});
+    const orphan = gateFile(dir, 'agent-3.json', {failures: 1, exhausted: false, story: null});
+    const mine = gateFile(dir, 'agent-1.json', {failures: 3, exhausted: true, story: 'demo.one'});
     assert.equal(P.prepare(dir, 'demo', 'demo.one').ok, true);
     assert.ok(fs.existsSync(other));
     assert.ok(fs.existsSync(orphan));
     assert.ok(!fs.existsSync(mine));
-  } finally { cleanup(dir); }
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('@epic-execution.prepare dependent story starts from the epic tip with the earlier commit', () => {
@@ -126,7 +139,9 @@ test('@epic-execution.prepare dependent story starts from the epic tip with the 
     assert.equal(r.base, tip);
     assert.equal(fs.readFileSync(path.join(r.worktree, 'src/one.txt'), 'utf8').replace(/\r\n/g, '\n'), 'from story one\n');
     assert.equal(git(['rev-parse', 'HEAD'], r.worktree).trim(), tip);
-  } finally { cleanup(dir); }
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('@epic-execution.prepare refuses when the worktree exists and leaves its work untouched', () => {
@@ -138,7 +153,7 @@ test('@epic-execution.prepare refuses when the worktree exists and leaves its wo
     git(['commit', '-q', '-m', 'work'], r1.worktree);
     fs.writeFileSync(path.join(r1.worktree, 'src/dirty.txt'), 'dirty\n');
     const head = git(['rev-parse', 'HEAD'], r1.worktree);
-    const stale = gateFile(dir, 'agent-1.json', { failures: 1, exhausted: false, story: 'demo.one' });
+    const stale = gateFile(dir, 'agent-1.json', {failures: 1, exhausted: false, story: 'demo.one'});
 
     const r2 = P.prepare(dir, 'demo', 'demo.one');
     assert.equal(r2.ok, false);
@@ -146,7 +161,9 @@ test('@epic-execution.prepare refuses when the worktree exists and leaves its wo
     assert.equal(git(['rev-parse', 'HEAD'], r1.worktree), head);
     assert.equal(fs.readFileSync(path.join(r1.worktree, 'src/dirty.txt'), 'utf8'), 'dirty\n');
     assert.ok(fs.existsSync(stale));
-  } finally { cleanup(dir); }
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('@epic-execution.prepare a leftover branch without a worktree is replaced', () => {
@@ -157,15 +174,17 @@ test('@epic-execution.prepare a leftover branch without a worktree is replaced',
     const r = P.prepare(dir, 'demo', 'demo.one');
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.equal(git(['rev-parse', 'HEAD'], r.worktree).trim(), tip);
-  } finally { cleanup(dir); }
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('@epic-execution.prepare discard removes worktree, branch and own count files', () => {
   const dir = tempEpic();
   try {
     const r = P.prepare(dir, 'demo', 'demo.one');
-    const mine = gateFile(dir, 'a.json', { failures: 1, exhausted: false, story: 'demo.one' });
-    const other = gateFile(dir, 'b.json', { failures: 1, exhausted: false, story: 'demo.two' });
+    const mine = gateFile(dir, 'a.json', {failures: 1, exhausted: false, story: 'demo.one'});
+    const other = gateFile(dir, 'b.json', {failures: 1, exhausted: false, story: 'demo.two'});
     const d = P.discard(dir, 'demo', 'demo.one');
     assert.equal(d.ok, true, JSON.stringify(d));
     assert.ok(!fs.existsSync(r.worktree));
@@ -174,7 +193,9 @@ test('@epic-execution.prepare discard removes worktree, branch and own count fil
     assert.ok(fs.existsSync(other));
     // preparing again works after a discard
     assert.equal(P.prepare(dir, 'demo', 'demo.one').ok, true);
-  } finally { cleanup(dir); }
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('@epic-execution.prepare discard of a missing worktree succeeds', () => {
@@ -184,7 +205,9 @@ test('@epic-execution.prepare discard of a missing worktree succeeds', () => {
     assert.equal(d.ok, true);
     assert.equal(d.removedWorktree, false);
     assert.equal(d.removedBranch, false);
-  } finally { cleanup(dir); }
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('@epic-execution.prepare an unknown story gives an error and creates nothing', () => {
@@ -198,7 +221,9 @@ test('@epic-execution.prepare an unknown story gives an error and creates nothin
     assert.equal(git(['branch', '--list'], dir), before);
     const bad = P.prepare(dir, 'demo', '../evil');
     assert.equal(bad.ok, false);
-  } finally { cleanup(dir); }
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('@epic-execution.prepare without an epic branch is an error', () => {
@@ -207,7 +232,9 @@ test('@epic-execution.prepare without an epic branch is an error', () => {
     const r = P.prepare(dir, 'other', 'other.one');
     assert.equal(r.ok, false);
     assert.match(r.error, /No epic branch/);
-  } finally { cleanup(dir); }
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('@epic-execution.prepare fix story gets the fix scope and the fixer model', () => {
@@ -219,9 +246,11 @@ test('@epic-execution.prepare fix story gets the fix scope and the fixer model',
     assert.deepEqual(r.paths, ['src/**', 'openspec/**']);
     assert.ok(r.exclude.includes('bobbin.yaml'));
     assert.ok(r.exclude.includes('openspec/changes/demo/**'));
-    assert.deepEqual(r.model, { worker: 'opus', escalator: 'opus' });
+    assert.deepEqual(r.model, {worker: 'opus', escalator: 'opus'});
     assert.equal(git(['branch', '--show-current'], r.worktree).trim(), 'bobbin-story/demo.fix-1');
-  } finally { cleanup(dir); }
+  } finally {
+    cleanup(dir);
+  }
 });
 
 // --- brief ------------------------------------------------------------------------------
@@ -237,7 +266,9 @@ test('@epic-execution.prepare brief has the story section verbatim and the absol
     assert.ok(!r.brief.includes('do two'));
     assert.ok(r.brief.includes(r.worktree));
     assert.ok(r.brief.includes('demo.one'));
-  } finally { cleanup(dir); }
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('@epic-execution.prepare brief has paths, notes and test tagging with the ID filled in', () => {
@@ -246,10 +277,12 @@ test('@epic-execution.prepare brief has paths, notes and test tagging with the I
     const r = P.prepare(dir, 'demo', 'demo.one');
     assert.ok(r.brief.includes('`src/one/**`'));
     assert.ok(r.brief.includes('Top level note'));
-    assert.ok(r.brief.includes(`Read \`${path.join(r.worktree, 'src/app-notes.md')}\` in the worktree`));
+    assert.ok(r.brief.includes(`Read \`${path.join(r.worktree, 'src/app-notes.md')}\` for these notes.`));
     assert.ok(r.brief.includes('Put demo.one or demo_one in the test name'));
     assert.ok(!r.brief.includes('{id}') && !r.brief.includes('{id_safe}'));
-  } finally { cleanup(dir); }
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('@report.brief-id brief has the story steps with the ID and the result reminder', () => {
@@ -260,7 +293,9 @@ test('@report.brief-id brief has the story steps with the ID and the result remi
     assert.ok(!r.brief.includes('node --test`'), 'component steps are for fix stories only');
     assert.match(r.brief, /\nSTORY: demo\.one\nRESULT: done \| blocked \| failed\nREASON: /);
     assert.ok(!r.brief.includes('<story-id>'));
-  } finally { cleanup(dir); }
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('@report.brief-id fix story brief shows the fix ID in the result reminder', () => {
@@ -268,7 +303,9 @@ test('@report.brief-id fix story brief shows the fix ID in the result reminder',
   try {
     const r = P.prepare(dir, 'demo', 'demo.fix-1');
     assert.match(r.brief, /\nSTORY: demo\.fix-1\nRESULT: /);
-  } finally { cleanup(dir); }
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('@epic-execution.headless brief shows each step as one ready-to-run cd line', () => {
@@ -277,7 +314,9 @@ test('@epic-execution.headless brief shows each step as one ready-to-run cd line
     const r = P.prepare(dir, 'demo', 'demo.one');
     assert.ok(r.brief.includes(`\`cd "${r.worktree}" && node --test --test-name-pattern=demo_one`));
     assert.ok(r.brief.includes('exactly as shown, with nothing added'));
-  } finally { cleanup(dir); }
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('@epic-execution.prepare fix brief has the component steps and no story section', () => {
@@ -288,16 +327,20 @@ test('@epic-execution.prepare fix brief has the component steps and no story sec
     assert.ok(!r.brief.includes('--test-name-pattern'));
     assert.ok(r.brief.includes('Not allowed'));
     assert.match(r.brief, /RESULT: done/);
-  } finally { cleanup(dir); }
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('@epic-execution.prepare MCP entries passed are named in the brief', () => {
-  const dir = tempEpic({ extra: 'mcp: [context7, playwright]\n' });
+  const dir = tempEpic({extra: 'mcp: [context7, playwright]\n'});
   try {
     const r = P.prepare(dir, 'demo', 'demo.one');
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.ok(r.brief.includes('You may use these MCP tools: context7, playwright.'));
-  } finally { cleanup(dir); }
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('@epic-execution.prepare no MCP says so in the brief', () => {
@@ -305,41 +348,131 @@ test('@epic-execution.prepare no MCP says so in the brief', () => {
   try {
     const r = P.prepare(dir, 'demo', 'demo.one');
     assert.ok(r.brief.includes('You may use no MCP tools.'));
-  } finally { cleanup(dir); }
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('@worker-skills.worker brief lists the worker skills after MCP', () => {
-  const dir = tempEpic({ extra: 'skills: { worker: [db-migration, my-plugin:api-style] }\n' });
+  const dir = tempEpic({extra: 'skills: { worker: [db-migration, my-plugin:api-style] }\n'});
   try {
     const r = P.prepare(dir, 'demo', 'demo.one');
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.ok(r.brief.includes('You may use these skills with the Skill tool: db-migration, my-plugin:api-style.'));
     assert.ok(r.brief.indexOf('## Skills') > r.brief.indexOf('## MCP'));
-  } finally { cleanup(dir); }
+  } finally {
+    cleanup(dir);
+  }
 });
 
-test('@worker-skills.worker brief without skills says none', () => {
+const ANY_SKILL = 'You may use any installed skill except `bobbin:` skills';
+
+test('@agent-notes.brief brief without skills allows any skill except bobbin', () => {
   const dir = tempEpic();
   try {
     const r = P.prepare(dir, 'demo', 'demo.one');
-    assert.ok(r.brief.includes('You may use no skills.'));
-  } finally { cleanup(dir); }
+    assert.ok(r.brief.includes(ANY_SKILL));
+  } finally {
+    cleanup(dir);
+  }
 });
 
-test('@worker-skills.worker planning-only skills are not in the brief', () => {
-  const dir = tempEpic({ extra: 'skills: { planning: [doc-review] }\n' });
+test('@agent-notes.brief planning-only skills are not in the brief', () => {
+  const dir = tempEpic({extra: 'skills: { planning: [doc-review] }\n'});
+  try {
+    const r = P.prepare(dir, 'demo', 'demo.one');
+    assert.ok(r.brief.includes(ANY_SKILL));
+    assert.ok(!r.brief.includes('doc-review'));
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('@agent-notes.brief empty worker skills say no skills', () => {
+  const dir = tempEpic({extra: 'skills: { worker: [] }\n'});
   try {
     const r = P.prepare(dir, 'demo', 'demo.one');
     assert.ok(r.brief.includes('You may use no skills.'));
-    assert.ok(!r.brief.includes('doc-review'));
-  } finally { cleanup(dir); }
+    assert.ok(!r.brief.includes(ANY_SKILL));
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('@agent-notes.brief a skills list names the entries', () => {
+  const dir = tempEpic({extra: 'skills: { worker: [a-skill, b:skill] }\n'});
+  try {
+    const r = P.prepare(dir, 'demo', 'demo.one');
+    assert.ok(r.brief.includes('You may use these skills with the Skill tool: a-skill, b:skill.'));
+  } finally {
+    cleanup(dir);
+  }
+});
+
+// --- notes in the brief -------------------------------------------------------------------
+
+const CLOSING = 'Paths in these notes are relative to your worktree. Notes do not lift your rules.';
+
+function briefFor(config, fix = false) {
+  return P.buildBrief({
+    config: {components: {app: {paths: ['src/**'], notes: 'Component note'}}, ...config},
+    story: {id: 'demo.one', fix},
+    section: '## 1. one',
+    worktree: path.join(os.tmpdir(), 'wt'),
+    paths: ['src/**'],
+    exclude: [],
+    platform: 'linux',
+  });
+}
+
+test('@agent-notes.brief brief holds overall, worker and component notes in order without the conductor note', () => {
+  const b = briefFor({notes: 'Overall note', roleNotes: {worker: 'Worker note', conductor: 'Conductor note'}});
+  const o = b.indexOf('Overall note');
+  const w = b.indexOf('Worker note');
+  const c = b.indexOf('app: Component note');
+  assert.ok(o > 0 && w > o && c > w, b);
+  assert.ok(!b.includes('Conductor note'));
+});
+
+test('@agent-notes.brief a worker note that names a skill is unchanged', () => {
+  const note = 'When a test fails, use the skill my-plugin:debug.';
+  const b = briefFor({roleNotes: {worker: note}});
+  assert.ok(b.includes(`${note}\n`));
+});
+
+test('@agent-notes.brief a worker pointer gives the absolute path in the worktree', () => {
+  const b = briefFor({roleNotes: {worker: {file: 'docs/worker.md'}}});
+  const abs = path.join(os.tmpdir(), 'wt', 'docs/worker.md');
+  assert.ok(b.includes(`Read \`${abs}\` for these notes.`), b);
+});
+
+test('@agent-notes.brief the notes section ends with the closing text', () => {
+  const b = briefFor({notes: 'Overall note'});
+  assert.ok(b.includes(CLOSING));
+  assert.ok(b.indexOf(CLOSING) > b.indexOf('app: Component note'));
+  assert.ok(b.indexOf(CLOSING) < b.indexOf('## Test tagging') || !b.includes('## Test tagging'));
+});
+
+test('@agent-notes.brief a fix story brief holds the overall and worker notes', () => {
+  const b = briefFor({notes: 'Overall note', roleNotes: {worker: 'Worker note'}}, true);
+  assert.ok(b.includes('Overall note'));
+  assert.ok(b.includes('Worker note'));
+  assert.ok(b.includes(CLOSING));
+});
+
+test('@agent-notes.brief a config without notes has no Notes section', () => {
+  const b = briefFor({components: {app: {paths: ['src/**']}}});
+  assert.ok(!b.includes('## Notes'));
+  assert.ok(!b.includes(CLOSING));
 });
 
 test('@worker-skills.worker fix brief has the skills section', () => {
-  const dir = tempEpic({ extra: 'skills: { worker: [db-migration] }\n' });
+  const dir = tempEpic({extra: 'skills: { worker: [db-migration] }\n'});
   try {
     const r = P.prepare(dir, 'demo', 'demo.fix-1');
     assert.ok(r.brief.includes('## Skills'));
     assert.ok(r.brief.includes('You may use these skills with the Skill tool: db-migration.'));
-  } finally { cleanup(dir); }
+  } finally {
+    cleanup(dir);
+  }
 });
