@@ -1,8 +1,8 @@
 'use strict';
-// The numbers of the run report: cost(usage, models) prices token counts, compute(data) turns
+// The numbers of the run report: addUsage sums token counts, compute(data) turns
 // plain data into story rows and run totals (pure), collect(main, change, deps) gathers the data
 // from tasks.md, git, worktrees and the transcripts. Read-only. Rules: openspec/changes/report
-// (design.md decisions 6, 7 and 8).
+// (design.md decisions 6, 7 and 8; drop-models-json decision 2).
 
 const fs = require('fs');
 const path = require('path');
@@ -19,7 +19,7 @@ function escapeRe(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-// --- cost -------------------------------------------------------------------------------------
+// --- usage -------------------------------------------------------------------------------------
 
 function addUsage(into, from) {
   for (const [model, u] of Object.entries(from || {})) {
@@ -27,32 +27,6 @@ function addUsage(into, from) {
     for (const k of Object.keys(t)) t[k] += (u && u[k]) || 0;
   }
   return into;
-}
-
-// usage: { fullModelId: { input, output, cacheWrite5m, cacheWrite1h, cacheRead } }.
-// Returns { prices_date, models: { id: { tokens, cost } }, total, unknown }. The cost of an
-// unknown model is 'unknown'; its tokens stay and the total leaves them out.
-function cost(usage, models = modelsLib.loadModels()) {
-  const list = (models && models.models) || [];
-  const out = { prices_date: models ? models.prices_date : null, models: {}, total: 0, unknown: [] };
-  for (const [id, u] of Object.entries(usage || {})) {
-    const tokens = { ...EMPTY(), ...u };
-    const entry = list.find((m) => m.model === id);
-    if (!entry || !entry.prices) {
-      out.models[id] = { tokens, cost: 'unknown' };
-      out.unknown.push(id);
-      continue;
-    }
-    const p = entry.prices;
-    const c = (tokens.input * p.input
-      + tokens.output * p.output
-      + tokens.cacheWrite5m * p.cache_write_5m
-      + tokens.cacheWrite1h * p.cache_write_1h
-      + tokens.cacheRead * p.cache_read) / 1e6;
-    out.models[id] = { tokens, cost: c };
-    out.total += c;
-  }
-  return out;
 }
 
 // --- compute ----------------------------------------------------------------------------------
@@ -75,11 +49,10 @@ function waitedIn(sessions, a, b) {
 const percent = (n, d) => (d > 0 ? Math.round((n / d) * 100) : null);
 
 // data: { change, stories (parsed story groups), commits (Story: trailer values), worktrees (folder
-// names), sessions (findRuns records), models, known }.
+// names), sessions (findRuns records), known }.
 function compute(data) {
   const change = data.change;
-  const models = data.models || modelsLib.loadModels();
-  const stories = data.stories || [];
+    const stories = data.stories || [];
   const sessions = data.sessions || [];
   const trailers = new Set(data.commits || []);
   const worktrees = new Set(data.worktrees || []);
@@ -107,8 +80,8 @@ function compute(data) {
     const aliases = attempts.map((w) => w.model).filter(Boolean);
     let escalated = false;
     if (aliases.length > 1) {
-      const first = modelsLib.rank(aliases[0], models);
-      escalated = aliases.slice(1).some((a) => modelsLib.rank(a, models) > first);
+      const first = modelsLib.rank(aliases[0]);
+      escalated = aliases.slice(1).some((a) => modelsLib.rank(a) > first);
     }
     const recorded = tierResults.filter((t) => t.story === id);
     const usage = {};
@@ -130,7 +103,6 @@ function compute(data) {
       gateBlocks: attempts.reduce((n, w) => n + (w.gateBlocks || 0), 0),
       flaky: recorded.length ? recorded.reduce((n, t) => n + (t.flaky || []).length, 0) : NOT_RECORDED,
       usage,
-      cost: cost(usage, models),
       time,
     });
     return r;
@@ -240,13 +212,12 @@ function compute(data) {
       tokens: noSessions
         ? MISSING
         : {
-          conductor: { usage: conductorUsage, cost: cost(conductorUsage, models) },
-          workers: { usage: workerUsage, cost: cost(workerUsage, models) },
-          all: { usage: allUsage, cost: cost(allUsage, models) },
+          conductor: { usage: conductorUsage },
+          workers: { usage: workerUsage },
+          all: { usage: allUsage },
         },
     },
     missing,
-    prices_date: models.prices_date,
   };
 }
 
@@ -267,14 +238,12 @@ function defaultDeps() {
     readEpicStories: epicStart.readEpicStories,
     projectDir: transcripts.projectDir,
     findRuns: transcripts.findRuns,
-    loadModels: modelsLib.loadModels,
   };
 }
 
 // Gathers what compute needs. Reads only; changes no file.
 function collect(main, change, overrides = {}) {
   const deps = { ...defaultDeps(), ...overrides };
-  const models = deps.loadModels();
 
   const read = deps.readEpicStories(main, change);
   const stories = read && read.ok ? read.parsed.stories : [];
@@ -288,7 +257,7 @@ function collect(main, change, overrides = {}) {
   const worktrees = deps.listDir(path.join(main, '.bobbin', 'worktrees'));
 
   const found = deps.projectDir(main, { env: deps.env, platform: deps.platform });
-  const sessions = found.dir ? deps.findRuns(found.dir, change, { models }) : [];
+  const sessions = found.dir ? deps.findRuns(found.dir, change) : [];
 
   const folder = `openspec/changes/${change}`;
   let known = deps.exists(path.join(main, 'openspec', 'changes', change)) || sessions.length > 0;
@@ -311,10 +280,9 @@ function collect(main, change, overrides = {}) {
     commits,
     worktrees,
     sessions,
-    models,
     projectDir: found.dir,
     projectTried: found.tried,
   };
 }
 
-module.exports = { cost, compute, collect, addUsage };
+module.exports = { compute, collect, addUsage };

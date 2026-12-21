@@ -5,9 +5,7 @@ const assert = require('node:assert/strict');
 
 const { compute } = require('../../plugin/lib/report.js');
 const { render } = require('../../plugin/lib/report-markdown.js');
-const { loadModels } = require('../../plugin/lib/models.js');
 
-const models = loadModels();
 const u = (input, output = 0) => ({ input, output, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0 });
 const story = (key, done = true) => ({ id: `demo.${key}`, key, title: key, tasks: [{ done }] });
 const worker = (storyId, alias, extra = {}) => ({
@@ -33,7 +31,7 @@ const session = (workers = [], extra = {}) => ({
   tierResults: [],
   ...extra,
 });
-const base = (over) => ({ change: 'demo', stories: [], commits: [], worktrees: [], sessions: [], models, ...over });
+const base = (over) => ({ change: 'demo', stories: [], commits: [], worktrees: [], sessions: [], ...over });
 const DATE = '2026-12-19';
 
 function rich() {
@@ -47,7 +45,7 @@ function rich() {
   }));
 }
 
-test('@report.markdown @report.time render shows the story table, totals and the cost heading', () => {
+test('@drop-models-json.report @report.markdown @report.time render shows the story table, totals and the tokens heading', () => {
   const md = render(rich(), { date: DATE });
   assert.match(md, /# .*demo.*2026-12-19/);
   for (const col of ['State', 'Attempts', 'Models', 'Escalated', 'Failed verifications', 'Flaky reruns', 'Time']) {
@@ -57,13 +55,13 @@ test('@report.markdown @report.time render shows the story table, totals and the
   for (const label of ['Done', 'First-attempt pass rate', 'Escalation rate', 'Fix stories', 'Red-epic episodes', 'Questions', 'Sessions', 'Wall-clock time', 'Waiting for the human', 'Active time']) {
     assert.ok(md.includes(`| ${label} |`), label);
   }
-  assert.ok(md.includes(`Estimated cost (USD, prices of ${models.prices_date})`));
+  assert.ok(md.includes('## Tokens'));
   assert.ok(md.includes('claude-haiku-5-5'));
 });
 
-test('@report.markdown @report.time render prints words, never 0, for unknown, not recorded and n/a', () => {
+test('@drop-models-json.report @report.markdown @report.time render prints words, never 0, for not recorded and n/a', () => {
   const md = render(rich(), { date: DATE });
-  assert.match(md, /claude-mystery-9 \| 7 \| 8 \| 0 \| 0 \| 0 \| unknown \|/);
+  assert.match(md, /claude-mystery-9 \| 7 \| 8 \| 0 \| 0 \| 0 \|/);
   assert.ok(md.includes('not recorded'));
   const none = render(compute(base({ stories: [story('a', false)] })), { date: DATE });
   assert.match(none, /\| demo\.a \| to do \| missing \| missing \| missing \| missing \| missing \| missing \|/);
@@ -75,7 +73,7 @@ test('@report.markdown @report.time render prints words, never 0, for unknown, n
   assert.match(empty, /\| First-attempt pass rate \| n\/a \|/);
 });
 
-test('@report.markdown render names the missing sessions, stories and cleanupPeriodDays', () => {
+test('@drop-models-json.report @report.markdown render names the missing sessions, stories and cleanupPeriodDays', () => {
   const md = render(rich(), { date: DATE });
   assert.ok(md.includes('## Missing data'));
   assert.ok(md.includes('demo.b'));
@@ -142,4 +140,18 @@ test('@report.time render shows the split of the active time and the check runs'
   assert.match(md, /\| Full-suite checks \| none \|/);
   const old = render(compute(base({ stories: [story('a')], sessions: [session([])] })), { date: DATE });
   assert.ok(!old.includes('workers building'));
+});
+
+test('@drop-models-json.report render has a Tokens section with total rows, no dollar sign and no cost', () => {
+  const md = render(rich(), { date: DATE });
+  assert.ok(md.includes('## Tokens'));
+  assert.match(md, /\| conductor \| total \| 2,000 \| 100 \| 0 \| 0 \| 0 \|/);
+  assert.match(md, /\| all \| total \| 3,007 \| 608 \| 0 \| 0 \| 0 \|/);
+  assert.ok(!md.includes('$'));
+  assert.ok(!/cost/i.test(md));
+});
+
+test('@drop-models-json.report render without a session says Tokens: missing', () => {
+  const md = render(compute(base({ stories: [story('a', false)] })), { date: DATE });
+  assert.ok(md.includes('Tokens: missing'));
 });

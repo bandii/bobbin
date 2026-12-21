@@ -1,7 +1,7 @@
 'use strict';
 // Markdown text of the run report. render(report, { date }) takes the object of report.compute and
 // returns a string. Pure: no I/O, same input gives the same output. Words (missing, not recorded,
-// unknown, n/a) are printed as words, never as 0. Rules: openspec/changes/report design.md 6 to 8.
+// n/a) are printed as words, never as 0. Rules: openspec/changes/report design.md 6 to 8, and drop-models-json decision 2 (tokens only, no cost).
 
 const MISSING = 'missing';
 
@@ -22,7 +22,6 @@ function duration(msValue) {
 
 const count = (n) => (isWord(n) ? n : n === null || n === undefined ? 'n/a' : String(n));
 const num = (n) => (isWord(n) ? n : n === null || n === undefined ? 'n/a' : Number(n).toLocaleString('en-US'));
-const money = (c) => (isWord(c) ? c : c === null || c === undefined ? 'unknown' : `$${Number(c).toFixed(4)}`);
 const percent = (p) => (isWord(p) ? p : p === null || p === undefined ? 'n/a' : `${p}%`);
 
 function table(head, rows) {
@@ -39,16 +38,23 @@ function storyRow(r) {
   return [r.id, r.state, count(r.attempts), models, escalated, count(r.gateBlocks), count(r.flaky), duration(r.time)];
 }
 
-function tokenRows(label, usageCost) {
+const FIELDS = ['input', 'output', 'cacheWrite5m', 'cacheWrite1h', 'cacheRead'];
+
+// usage: { modelId: { input, output, cacheWrite5m, cacheWrite1h, cacheRead } }. One row per model,
+// then a total row that sums them.
+function tokenRows(label, usage) {
   const rows = [];
-  for (const [id, m] of Object.entries((usageCost && usageCost.models) || {})) {
-    const t = m.tokens;
-    rows.push([label, id, num(t.input), num(t.output), num(t.cacheWrite5m), num(t.cacheWrite1h), num(t.cacheRead), money(m.cost)]);
+  const sum = Object.fromEntries(FIELDS.map((k) => [k, 0]));
+  const entries = Object.entries(usage || {});
+  for (const [id, t] of entries) {
+    for (const k of FIELDS) sum[k] += (t && t[k]) || 0;
+    rows.push([label, id, ...FIELDS.map((k) => num((t && t[k]) || 0))]);
   }
+  if (entries.length) rows.push([label, 'total', ...FIELDS.map((k) => num(sum[k]))]);
   return rows;
 }
 
-const TOKEN_HEAD = ['Source', 'Model', 'Input', 'Output', 'Cache write 5m', 'Cache write 1h', 'Cache read', 'Cost'];
+const TOKEN_HEAD = ['Source', 'Model', 'Input', 'Output', 'Cache write 5m', 'Cache write 1h', 'Cache read'];
 
 function render(report, { date } = {}) {
   const t = report.totals;
@@ -100,25 +106,25 @@ function render(report, { date } = {}) {
     out.push('The three `-` rows add up to the active time. Check rows count each run in full, so they can overlap with workers and with each other.', '');
   }
 
-  out.push(`## Estimated cost (USD, prices of ${report.prices_date})`, '');
+  out.push('## Tokens', '');
   if (isWord(t.tokens)) {
-    out.push(`Tokens and cost: ${t.tokens} (no conductor session found).`);
+    out.push(`Tokens: ${t.tokens} (no conductor session found).`);
   } else {
-    const rows = [...tokenRows('conductor', t.tokens.conductor.cost), ...tokenRows('workers', t.tokens.workers.cost)];
-    if (rows.length) out.push(...table(TOKEN_HEAD, rows), '');
-    const total = t.tokens.all.cost;
-    out.push(`Total estimated cost: ${money(total.total)}`);
-    if (total.unknown.length) {
-      out.push('', `The total leaves out the tokens of unknown models: ${total.unknown.join(', ')}. Their cost is shown as unknown.`);
-    }
+    const rows = [
+      ...tokenRows('conductor', t.tokens.conductor.usage),
+      ...tokenRows('workers', t.tokens.workers.usage),
+      ...tokenRows('all', t.tokens.all.usage),
+    ];
+    if (rows.length) out.push(...table(TOKEN_HEAD, rows));
+    else out.push('No tokens recorded.');
   }
   out.push('');
 
-  const withUsage = all.filter((r) => r.cost && r.cost.models && Object.keys(r.cost.models).length);
+  const withUsage = all.filter((r) => r.usage && !isWord(r.usage) && Object.keys(r.usage).length);
   if (withUsage.length) {
     out.push('## Tokens per story', '');
     const rows = [];
-    for (const r of withUsage) rows.push(...tokenRows(r.id, r.cost));
+    for (const r of withUsage) rows.push(...tokenRows(r.id, r.usage));
     out.push(...table(['Story', ...TOKEN_HEAD.slice(1)], rows), '');
   }
 

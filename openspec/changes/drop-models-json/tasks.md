@@ -5,13 +5,13 @@ Story: report
 Paths: plugin/lib/report.js, plugin/lib/report-markdown.js, plugin/commands/report.md, plugin/skills/conductor/SKILL.md, test/lib/report.test.js, test/lib/report-markdown.test.js, test/packaging/report.test.js
 Acceptance: the report shows conductor, worker and total tokens per model and no cost, as in design decision 2
 
-- [ ] 1.1 In `plugin/lib/report.js`, remove `cost()`, the `cost` fields, `prices_date` and every use of `loadModels` (design decision 2). Call `modelsLib.rank(alias)` without a list, and call `findRuns` without `models`. Do not change `plugin/lib/models.js` or `plugin/lib/transcripts.js` in this story.
+- [x] 1.1 In `plugin/lib/report.js`, remove `cost()`, the `cost` fields, `prices_date` and every use of `loadModels` (design decision 2). Call `modelsLib.rank(alias)` without a list, and call `findRuns` without `models`. Do not change `plugin/lib/models.js` or `plugin/lib/transcripts.js` in this story.
 
   Verify in `test/lib/report.test.js`: remove the four `cost:` tests and the `loadModels` import. Add tests named `@drop-models-json.report ...`: the conductor, worker and total usage of one model are right; a model ID the plugin has never seen keeps its tokens; an attempt with `haiku` and then `sonnet` still counts as escalated; no story row has a `cost` field.
-- [ ] 1.2 In `plugin/lib/report-markdown.js`, rename the section to `## Tokens`, remove the `Cost` columns, the total cost line and `money`, and add the `total` rows (design decision 2). Correct the header comment.
+- [x] 1.2 In `plugin/lib/report-markdown.js`, rename the section to `## Tokens`, remove the `Cost` columns, the total cost line and `money`, and add the `total` rows (design decision 2). Correct the header comment.
 
   Verify in `test/lib/report-markdown.test.js` with tests named `@drop-models-json.report ...`: the text has `## Tokens` and a `total` row with the summed tokens; it has no `$` and no `cost`, in upper or lower case; without a session it says `Tokens: missing`. Update the old tests that expect the cost heading and the `unknown` cost, and remove the `loadModels` import.
-- [ ] 1.3 Remove "cost" from the description in `plugin/commands/report.md` and from the `/bobbin:report` line in `plugin/skills/conductor/SKILL.md`.
+- [x] 1.3 Remove "cost" from the description in `plugin/commands/report.md` and from the `/bobbin:report` line in `plugin/skills/conductor/SKILL.md`.
 
   Verify with a test in `test/packaging/report.test.js`, named `@drop-models-json.report ...`: neither the command file nor the `/bobbin:report` line of the conductor skill contains the word "cost".
 

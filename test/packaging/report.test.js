@@ -103,3 +103,12 @@ test('@report.command report.md keeps its argument-hint, names the script and is
   assert.match(text, /scripts\/report\.js/);
   assert.doesNotMatch(text, /placeholder/i);
 });
+
+test('@drop-models-json.report the report command and its conductor line do not mention cost', () => {
+  const cmd = fs.readFileSync(path.join(PLUGIN, 'commands', 'report.md'), 'utf8');
+  assert.doesNotMatch(cmd, /cost/i);
+  const skill = fs.readFileSync(path.join(PLUGIN, 'skills', 'conductor', 'SKILL.md'), 'utf8');
+  const line = skill.split(/\r?\n/).find((l) => l.includes('/bobbin:report'));
+  assert.ok(line);
+  assert.doesNotMatch(line, /cost/i);
+});
