@@ -34,6 +34,10 @@ components:
     paths: ["*", "docs/**"]
     tests: none                   # root files and docs
 
+# MCP servers every worker may use (top level only; a component cannot set its own list).
+# The name must match the server name in your Claude session.
+mcp: [webstorm, rider, jetbrains_air_ide]
+
 full:
   - { name: all, cmd: ["node", "--test"], timeout_minutes: 15 }
 
