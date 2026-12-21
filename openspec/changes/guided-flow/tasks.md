@@ -35,6 +35,6 @@ Story: docs
 Paths: docs/design.md
 Acceptance: `docs/design.md` names the go script in §7 and §8.2 and describes the order of the steps
 
-- [ ] 3.1 In `docs/design.md` §7, add the go script to the `/bobbin:go` row ("Command; script `plugin/scripts/go.js`"). In §8.2, add one paragraph after the table: the go script reads the state and prints the next step, the story check comes before the commit step, "all done" is read from the epic branch's `tasks.md`, and the archive check is the one of `archive-gate`.
+- [x] 3.1 In `docs/design.md` §7, add the go script to the `/bobbin:go` row ("Command; script `plugin/scripts/go.js`"). In §8.2, add one paragraph after the table: the go script reads the state and prints the next step, the story check comes before the commit step, "all done" is read from the epic branch's `tasks.md`, and the archive check is the one of `archive-gate`.
 
   Verify: `grep -n "scripts/go.js" docs/design.md` finds §7 and §8.2.

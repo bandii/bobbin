@@ -252,7 +252,7 @@ A separate `/bobbin:plan` command was dropped: with the setup rule writing stori
 | `/bobbin:setup` | Command + skill | Install check and repo setup (§4) |
 | `bobbin-scan` | Skill | Writes and updates `bobbin.yaml` (§5.2); script `plugin/scripts/scan.js` |
 | planning | Skill | Used by `/bobbin:run` when stories are missing or invalid: turns `tasks.md` groups into valid stories, checking and copying with `plugin/scripts/stories.js` (§6) |
-| `/bobbin:go [change \| file \| text]` | Command | Guided flow: does the next step of a change, from proposal to archive (§8.2) |
+| `/bobbin:go [change \| file \| text]` | Command; script `plugin/scripts/go.js` | Guided flow: does the next step of a change, from proposal to archive (§8.2) |
 | `/bobbin:run <change>` | Command + skill | Conductor: works through the change (§8 to §11, §13) |
 | `/bobbin:report <change>` | Command | Progress and numbers from `tasks.md`, git and transcripts (§14) |
 | `bobbin-worker` | Subagent | Implements one story in its worktree. Inherits the session's tools, including MCP tools; `disallowedTools` removes `Agent`, `WebFetch`, `WebSearch`, `NotebookEdit` and `Skill`, and `worker-guard` limits MCP calls to the `mcp` list. Also used, with another prompt and model, as escalator and fixer. Reports `done`, `blocked` or `failed` with a reason. |
@@ -306,6 +306,8 @@ The steps above can be done by hand, or with one command that you call again and
 | committed, stories not all done | starts or resumes `/bobbin:run <change>` |
 | all done, epic branch not merged | says the epic is ready for review, and stops. You merge |
 | merged | offers `/bobbin:report <change> --save`, runs the archive gate's check itself (the hook sees only typed prompts), archives with OpenSpec's archive skill, and asks you to commit |
+
+The go script (`plugin/scripts/go.js`) reads the state and prints the next step. The story check comes before the commit step. "All done" is read from `tasks.md` on the epic branch, and the archive check is the one of `archive-gate`.
 
 It calls the existing skills and commands and copies none of their logic, so every gate applies unchanged. The first version takes typed text and local files as sources; trackers such as Jira stay a [parked idea](ideas/external-trackers.md). The spec is `guided-flow`.
 
