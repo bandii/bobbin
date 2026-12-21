@@ -2,10 +2,10 @@
 
 ## 1. Setup script
 Story: script
-Paths: plugin/lib/setup.js, plugin/scripts/setup.js, test/lib/setup.test.js, test/packaging/setup-script.test.js
+Paths: plugin/lib/setup.js, plugin/scripts/setup.js, plugin/lib/skills.js, plugin/lib/go.js, test/lib/setup.test.js, test/packaging/setup-script.test.js
 Acceptance: `node plugin/scripts/setup.js check [--servers <a,b>]` prints one JSON line with the result of design decision 3 and changes no file; `setup.js prepare` writes only `.bobbin/.gitignore`; bad arguments exit 2
 
-- [ ] 1.1 Create `plugin/lib/setup.js` with `checkSetup(repo, opts)` and `prepare(repo)` (design decisions 2 to 6). Take `{ home, run, platform, nodeVersion }` as options. Reuse `skillsInstalled` from `plugin/lib/go.js`, `ensureBobbinDir` from `plugin/lib/bobbin-dir.js`, `checkConfig` from `plugin/lib/validate-config.js`, `permissionRules` from `plugin/lib/mcp.js` and the helpers of `plugin/lib/git.js`; do not copy their logic. Read the tested versions from `plugin/tested-versions.json`. Export the story rule text as `STORY_RULES`.
+- [ ] 1.1 Create `plugin/lib/setup.js` with `checkSetup(repo, opts)` and `prepare(repo)` (design decisions 2 to 6). Take `{ home, run, platform, nodeVersion }` as options. Reuse `skillsInstalled` from `plugin/lib/skills.js`, `ensureBobbinDir` from `plugin/lib/bobbin-dir.js`, `checkConfig` from `plugin/lib/validate-config.js`, `permissionRules` from `plugin/lib/mcp.js` and the helpers of `plugin/lib/git.js`; do not copy their logic. Read the tested versions from `plugin/tested-versions.json`. Export the story rule text as `STORY_RULES`. First move `skillsInstalled` and its skill names out of `plugin/lib/go.js` into a new `plugin/lib/skills.js` that exports them, and make `go.js` require it; change nothing else in `go.js`, and the existing tests in `test/lib/go.test.js` must still pass unchanged.
 
   Verify with tests in `test/lib/setup.test.js`, named `@setup-command.script ...`, in temp git repos built like `test/lib/go.test.js`, with a temp home and a fake `run`:
   - machine states: all ready; `openspec` missing (with the installer `fix` for `win32` and for `linux`); Node.js below the tested version is `too-old`; `openspec` older is `other-version` and newer is `newer`, both with the `npm install -g @fission-ai/openspec@<tested>` fix; `machineReady` is false only for `missing` and `too-old`;

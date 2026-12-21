@@ -2,7 +2,7 @@
 
 ## Context
 
-`plugin/commands/setup.md` is a placeholder. The `project-setup` spec defines the behavior. The installer (`install/install.js`) has the machine checks, but it is not part of the installed plugin, so the plugin cannot call it. `plugin/lib/go.js` already finds the OpenSpec skills (`skillsInstalled`), `plugin/lib/bobbin-dir.js` already writes `.bobbin/.gitignore`, `plugin/lib/validate-config.js` checks `bobbin.yaml`, and `plugin/lib/mcp.js` builds MCP permission rules.
+`plugin/commands/setup.md` is a placeholder. The `project-setup` spec defines the behavior. The installer (`install/install.js`) has the machine checks, but it is not part of the installed plugin, so the plugin cannot call it. `plugin/lib/go.js` already finds the OpenSpec skills (`skillsInstalled`, a private helper that this change moves to `plugin/lib/skills.js` so setup can share it), `plugin/lib/bobbin-dir.js` already writes `.bobbin/.gitignore`, `plugin/lib/validate-config.js` checks `bobbin.yaml`, and `plugin/lib/mcp.js` builds MCP permission rules.
 
 ## Goals / Non-Goals
 
@@ -50,7 +50,7 @@ The lib takes `{ home, run, platform, nodeVersion }` as options, so tests use a 
 ```
 
 - **machine.** Items `git`, `node`, `openspec` and `openspec-skills`, with the states of the installer: `ready`, `missing`, `too-old` (Node.js below `tested-versions.json`), `other-version` (`openspec` older than tested) and `newer` (`openspec` newer than tested). Every non-ready item has `fix`: the installer command for the platform (`install/install.ps1` on Windows, `install/install.sh` elsewhere), and for `openspec` also `npm install -g @fission-ai/openspec@<tested>`. No network lookup. `machineReady` is false when an item is `missing` or `too-old`.
-- **openspec.** `initialized` is true when `openspec/config.yaml` or `openspec/config.yml` exists. `skills` reuses `skillsInstalled` from `plugin/lib/go.js`: `openspec-propose` must exist.
+- **openspec.** `initialized` is true when `openspec/config.yaml` or `openspec/config.yml` exists. `skills` reuses `skillsInstalled` from `plugin/lib/skills.js`: `openspec-propose` must exist.
 - **storyRule.** The rule text is a constant in `plugin/lib/setup.js`: the first three `tasks` rules of this repository's `openspec/config.yaml` (not the "Bobbin only" fourth rule). `present` is true when `openspec/config.yaml` contains the first line of the first rule. `snippet` is the YAML list items to insert under `rules.tasks`.
 - **bobbinDir.** `gitignore` is true when `.bobbin/.gitignore` exists. `ignored` is the result of `git check-ignore -q .bobbin/worktrees`. A user rule that already ignores `.bobbin/` also counts.
 - **config.** From `checkConfig(repoRoot)`. `exists` is false when the file is missing.
