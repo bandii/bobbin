@@ -1,0 +1,206 @@
+'use strict';
+// State of a project for /bobbin:setup. `checkSetup` reads only; `prepare` writes .bobbin/.gitignore.
+// Behavior: openspec/changes/setup-command/design.md (decisions 2-6).
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const gitLib = require('./git.js');
+const { skillsInstalled } = require('./skills.js');
+const { DIR, ensureBobbinDir } = require('./bobbin-dir.js');
+const { checkConfig } = require('./validate-config.js');
+const { permissionRules } = require('./mcp.js');
+
+const TESTED_FILE = path.join(__dirname, '..', 'tested-versions.json');
+
+// The first three `tasks` rules of this repository's openspec/config.yaml. A test compares them.
+const STORY_RULES = [
+  'Each `##` group is one story for /bobbin:run. Directly under the heading write `Story: <key>`\n'
+    + '(lowercase letters, digits, hyphens; unique in the change) and `Paths: <glob>, <glob>` (the only\n'
+    + 'files the story may touch), and when needed `Depends: <key>, <key>` and `Acceptance: <text>`.\n'
+    + 'A change with a single group may leave out `Story`; it is one story named after the change.\n',
+  'Size each story for one worker attempt in a fresh context; split a group that spans several\n'
+    + 'components or independent behaviors. Declare Depends only where a story needs another\'s result.\n',
+  'Every task states how it is verified, with tests a worker can run. A worker cannot start a\n'
+    + 'Claude session, so never put a headless `claude -p` run in a task.\n',
+];
+
+// YAML list items to insert under `rules.tasks` (4 spaces of indent, as in openspec/config.yaml).
+const STORY_SNIPPET = STORY_RULES
+  .map((rule) => `    - |\n${rule.replace(/\n$/, '').split('\n').map((l) => `      ${l}`).join('\n')}\n`)
+  .join('');
+
+function parseVersion(text) {
+  const m = /(\d+)\.(\d+)(?:\.(\d+))?/.exec(String(text || ''));
+  return m ? `${m[1]}.${m[2]}.${m[3] || 0}` : null;
+}
+
+function compareVersions(a, b) {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) < (pb[i] || 0) ? -1 : 1;
+  }
+  return 0;
+}
+
+// Runs a version command: { ok, stdout, stderr }. The arguments are fixed constants.
+function realRun(argv) {
+  const win = process.platform === 'win32';
+  const r = spawnSync(argv[0], argv.slice(1), {
+    encoding: 'utf8',
+    shell: win, // npm installs openspec as a .cmd shim on Windows
+    windowsHide: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: 30 * 1000,
+  });
+  return { ok: !r.error && r.status === 0, stdout: r.stdout || '', stderr: r.stderr || '' };
+}
+
+function machineChecks(repo, home, opts, tested) {
+  const run = opts.run || realRun;
+  const platform = opts.platform || process.platform;
+  const nodeVersion = opts.nodeVersion || process.versions.node;
+  const installer = platform === 'win32' ? 'install/install.ps1' : 'install/install.sh';
+  const installerFix = `run ${installer} from the Bobbin repository`;
+  const versionOf = (argv) => {
+    const r = run(argv);
+    return r && r.ok ? parseVersion(r.stdout || r.stderr) : null;
+  };
+  const item = (id, state, extra = {}) => {
+    const out = { id, state, ...extra };
+    if (state !== 'ready' && !out.fix) out.fix = installerFix;
+    return out;
+  };
+
+  const git = versionOf(['git', '--version']);
+  const items = [git ? item('git', 'ready', { found: git }) : item('git', 'missing')];
+
+  const node = parseVersion(nodeVersion);
+  if (!node) items.push(item('node', 'missing', { expected: `>= ${tested.node}` }));
+  else if (compareVersions(node, tested.node) < 0) items.push(item('node', 'too-old', { found: node, expected: `>= ${tested.node}` }));
+  else items.push(item('node', 'ready', { found: node }));
+
+  const npmFix = `npm install -g @fission-ai/openspec@${tested.openspec}`;
+  const spec = versionOf(['openspec', '--version']);
+  if (!spec) items.push(item('openspec', 'missing', { expected: tested.openspec, fix: `${npmFix} (or ${installerFix})` }));
+  else if (compareVersions(spec, tested.openspec) < 0) items.push(item('openspec', 'other-version', { found: spec, expected: tested.openspec, fix: npmFix }));
+  else if (compareVersions(spec, tested.openspec) > 0) items.push(item('openspec', 'newer', { found: spec, expected: tested.openspec, fix: npmFix }));
+  else items.push(item('openspec', 'ready', { found: spec }));
+
+  items.push(skillsInstalled(repo, home).propose
+    ? item('openspec-skills', 'ready', { found: 'installed' })
+    : item('openspec-skills', 'missing'));
+  return items;
+}
+
+function readJson(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (err) {
+    return null;
+  }
+}
+
+function allowedRules(repo, home) {
+  const files = [
+    path.join(repo, '.claude', 'settings.json'),
+    path.join(repo, '.claude', 'settings.local.json'),
+    path.join(home, '.claude', 'settings.json'),
+  ];
+  const out = new Set();
+  for (const f of files) {
+    const data = readJson(f);
+    const allow = data && data.permissions && data.permissions.allow;
+    if (Array.isArray(allow)) for (const r of allow) if (typeof r === 'string') out.add(r);
+  }
+  return out;
+}
+
+function stepPrograms(config) {
+  const steps = [...config.full];
+  for (const c of Object.values(config.components)) steps.push(...c.story, ...c.component);
+  const programs = [];
+  for (const s of steps) {
+    for (const key of ['cmd', 'windows', 'macos']) {
+      if (Array.isArray(s[key]) && s[key].length) programs.push(s[key][0]);
+    }
+  }
+  return programs;
+}
+
+function neededRules(config) {
+  const rules = ['Edit(/.bobbin/worktrees/**)', 'Bash(cd:*)', 'Bash(node:*)', 'Bash(git:*)'];
+  if (config) {
+    for (const p of stepPrograms(config)) rules.push(`Bash(${p}:*)`);
+    rules.push(...permissionRules(config.mcp));
+  }
+  return [...new Set(rules)];
+}
+
+function isIgnored(repo) {
+  try {
+    gitLib.git(['check-ignore', '-q', `${DIR}/worktrees`], repo);
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
+function readIfExists(file) {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch (err) {
+    return null;
+  }
+}
+
+// opts: { home, run, platform, nodeVersion, servers } (servers: array of names, or undefined).
+function checkSetup(repo, opts = {}) {
+  const home = opts.home || os.homedir();
+  const tested = readJson(TESTED_FILE);
+  const machine = machineChecks(repo, home, opts, tested);
+
+  const specConfig = ['config.yaml', 'config.yml'].map((n) => path.join(repo, 'openspec', n)).find((f) => fs.existsSync(f));
+  const text = specConfig ? readIfExists(specConfig) : null;
+  const firstLine = STORY_RULES[0].split('\n')[0];
+
+  const cfg = checkConfig(repo);
+  const exists = !(cfg.errors.length === 1 && cfg.errors[0].code === 'config-missing');
+  const config = cfg.ok ? cfg.config : null;
+
+  const present = allowedRules(repo, home);
+  const permissions = neededRules(config).map((rule) => ({ rule, present: present.has(rule) }));
+
+  let mcp = null;
+  if (Array.isArray(opts.servers)) {
+    const listed = [...new Set((config ? config.mcp : []).map((e) => e.server))];
+    mcp = {
+      missing: listed.filter((s) => !opts.servers.includes(s)),
+      unlisted: opts.servers.filter((s) => !listed.includes(s)),
+      none: opts.servers.length === 0,
+    };
+  }
+
+  return {
+    ok: true,
+    machine,
+    machineReady: !machine.some((m) => m.state === 'missing' || m.state === 'too-old'),
+    openspec: { initialized: Boolean(specConfig), skills: skillsInstalled(repo, home).propose },
+    storyRule: { present: text !== null && text.includes(firstLine), snippet: STORY_SNIPPET },
+    bobbinDir: { gitignore: fs.existsSync(path.join(repo, DIR, '.gitignore')), ignored: isIgnored(repo) },
+    config: { exists, ok: cfg.ok, errors: cfg.errors, warnings: cfg.warnings },
+    permissions,
+    mcp,
+  };
+}
+
+// Writes .bobbin/.gitignore (through ensureBobbinDir) and nothing else.
+function prepare(repo) {
+  const created = !fs.existsSync(path.join(repo, DIR, '.gitignore'));
+  ensureBobbinDir(repo);
+  return { ok: true, created, ignored: isIgnored(repo) };
+}
+
+module.exports = { STORY_RULES, STORY_SNIPPET, checkSetup, prepare };

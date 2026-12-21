@@ -10,7 +10,7 @@ const { checkChange } = require('./validate-stories.js');
 const { checkArchive, activeChanges } = require('./archive.js');
 const gitLib = require('./git.js');
 
-const SKILLS = { propose: 'openspec-propose', archive: 'openspec-archive-change' };
+const { skillsInstalled } = require('./skills.js');
 
 // Whether the tasks of a tasks.md text are all ticked: { any, unticked }.
 function taskState(markdown) {
@@ -26,12 +26,6 @@ function epicTasks(repo, change) {
   } catch (err) {
     return null;
   }
-}
-
-function skillsInstalled(repo, home) {
-  const dirs = [path.join(repo, '.claude', 'skills'), path.join(home, '.claude', 'skills')];
-  const has = (name) => dirs.some((d) => fs.existsSync(path.join(d, name, 'SKILL.md')));
-  return { propose: has(SKILLS.propose), archive: has(SKILLS.archive) };
 }
 
 function archivedFolder(repo, change) {
