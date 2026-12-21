@@ -228,7 +228,7 @@ Options:
   5. Stop the run
 ```
 
-Interrupted? Run the same command again. It continues from the ticked checkboxes on the epic branch.
+Interrupted? Run the same command again. It continues from the ticked checkboxes on the epic branch. This also covers a machine that went to sleep or restarted; if the session is still open after wake-up, it simply carries on (design §13).
 
 ## 6. Review, report, archive
 

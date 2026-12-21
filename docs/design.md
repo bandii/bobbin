@@ -402,6 +402,13 @@ Each question says what happened, which story and stage, and the options with th
 
 `/bobbin:run <change>` is re-entrant. When the epic branch exists, it continues from it: ticked stories stay done, a leftover story worktree is inspected and reported before it is resumed or discarded, and tier 3 runs before anything merges.
 
+**When the machine sleeps.** Bobbin keeps no state of its own: the epic branch, the ticked checkboxes and the worktrees are on disk, so sleep loses nothing. Two cases:
+
+- *The session is still open after wake-up* (lid closed, then opened). Claude Code carries on. A request cut by the lost network is retried by Claude Code; if it still fails, the conductor treats it as a session error (§12) and asks. A test that ran across the sleep may time out and count as one failed attempt; the normal retries cover it.
+- *The session is gone* (reboot, update, terminal closed). Start Claude Code again and run `/bobbin:run <change>` (or `/bobbin:go`). It continues as above. A story that was half done is reported and resumed or discarded, so at most that story's work is redone.
+
+Not tested yet (§18). To avoid the interruption, keep the machine awake during a long run, for example with PowerToys Awake on Windows or `caffeinate -i claude` on macOS. Bobbin does not change power settings itself.
+
 You can also run it headless (`claude -p "/bobbin:run <change>"`). The conductor cannot ask there, so it stops at the first question, leaves the branch and worktrees as they are, and exits with a summary.
 
 ## 14. Report and metrics
