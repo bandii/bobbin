@@ -21,10 +21,10 @@ Depends: report
 Paths: plugin/models.json, plugin/lib/models.js, plugin/lib/transcripts.js, plugin/lib/validate-config.js, plugin/scripts/scan.js, test/lib/models.test.js, test/lib/transcripts.test.js, test/lib/validate-config.test.js, test/packaging/inventory.test.js
 Acceptance: `plugin/models.json` is gone, and names, order and the alias of a worker work without it
 
-- [ ] 2.1 In `plugin/lib/transcripts.js`, find the alias from the family name in the model ID (design decision 3). Remove the `models` option of `findRuns` and the `modelsData` parameter.
+- [x] 2.1 In `plugin/lib/transcripts.js`, find the alias from the family name in the model ID (design decision 3). Remove the `models` option of `findRuns` and the `modelsData` parameter.
 
   Verify in `test/lib/transcripts.test.js` with tests named `@drop-models-json.models ...`, each with a worker whose metadata has no model: `claude-opus-5-6` gives `opus`; `us.anthropic.claude-sonnet-5-6` gives `sonnet`; `claude-mystery-9` gives `null`. A worker with `haiku` in its metadata keeps `haiku`.
-- [ ] 2.2 Reduce `plugin/lib/models.js` to design decision 1 and delete `plugin/models.json`. Remove the `models` option from `plugin/lib/validate-config.js` and from the call in `plugin/scripts/scan.js`. Remove `models.json` from the list in `test/packaging/inventory.test.js`.
+- [x] 2.2 Reduce `plugin/lib/models.js` to design decision 1 and delete `plugin/models.json`. Remove the `models` option from `plugin/lib/validate-config.js` and from the call in `plugin/scripts/scan.js`. Remove `models.json` from the list in `test/packaging/inventory.test.js`.
 
   Verify in `test/lib/models.test.js`: replace the test `models.json lists aliases with all prices and a date` with `@drop-models-json.models ...`, which checks the exact order of the four names. In `test/lib/validate-config.test.js`, add a test named `@drop-models-json.models ...`: `worker: gpt-4` fails with `unknown-model`, and the message lists the four names in order. In `test/packaging/inventory.test.js`, add a test named `@drop-models-json.models ...`: `plugin/models.json` does not exist, and no `.js` file in `plugin/` outside `vendor` contains `models.json` or `loadModels`.
 
