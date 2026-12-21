@@ -234,6 +234,9 @@ function toolResultText(b) {
     return blockText(b);
 }
 
+// The form of a tier.js call. The conductor quotes the script path, so a quote may follow the name.
+const TIER_CALL = /\btier\.js["']?\s+(?:\S+\s+)*?(full|component)\b/;
+
 function conductorRecord(entries, change) {
     const questionIds = new Set();
     const fixes = [];
@@ -257,7 +260,7 @@ function conductorRecord(entries, change) {
                         for (const m of cmd.matchAll(re)) if (!fixes.includes(m[1])) fixes.push(m[1]);
                     }
                     if (cmd.includes('tier.js')) {
-                        const fm = /\btier\.js\s+(?:\S+\s+)*?(full|component)\b/.exec(cmd);
+                        const fm = TIER_CALL.exec(cmd);
                         if (fm && !runById.has(id)) {
                             const run = {id, form: fm[1], story: null, exitCode: null};
                             if (fm[1] === 'component') {
@@ -404,7 +407,7 @@ function runTiming(entries, change, workers, sum) {
                 const cmd = b.input && typeof b.input.command === 'string' ? b.input.command : '';
                 const run = b.name === 'Bash' && (cmd.includes('epic.js') || cmd.includes('tier.js')) && cmd.includes(change);
                 const bg = b.name === 'Bash' && !!(b.input && b.input.run_in_background === true);
-                const fm = run && cmd.includes('tier.js') ? /\btier\.js\s+(?:\S+\s+)*?(full|component)\b/.exec(cmd) : null;
+                const fm = run && cmd.includes('tier.js') ? TIER_CALL.exec(cmd) : null;
                 const tier = fm ? {form: fm[1], at: t, end: null} : null;
                 if (tier && t !== null) checks.push(tier);
                 calls.set(b.id, {run, bg, ask: b.name === 'AskUserQuestion', at: t, tier});

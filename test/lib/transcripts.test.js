@@ -462,3 +462,31 @@ test('@report.time active time splits into workers building, checks only and con
     assert.deepStrictEqual(run.split.component, {runs: 1, ms: 3 * MIN, longestMs: 3 * MIN});
     assert.deepStrictEqual(run.split.full, {runs: 1, ms: 2 * MIN, longestMs: 2 * MIN});
 });
+
+test('@report.transcripts tier.js calls with a quoted script path are counted and timed', () => {
+    for (const q of ['"', "'"]) {
+        const script = `node ${q}D:/some repo/plugin/scripts/tier.js${q}`;
+        const d = tmp();
+        conductor(d, 's1', [
+            RUN(at(0)),
+            tool('c1', 'Bash', {
+                command: `${script} component demo.a --change demo`,
+                run_in_background: true
+            }, 'm1', at(1)),
+            result('c1', at(1, 1), 'running in background'),
+            endTurn(at(1, 2)),
+            note('c1', at(3)),
+            tool('c2', 'Bash', {command: `${script} full demo`}, 'm2', at(4)),
+            result('c2', at(5)),
+        ]);
+        const [run] = T.findRuns(d, 'demo');
+        const MIN = 60 * 1000;
+        assert.deepStrictEqual(run.tierRuns.map(({form, story}) => ({form, story})), [
+            {form: 'component', story: 'demo.a'},
+            {form: 'full', story: null},
+        ]);
+        assert.deepStrictEqual(run.split.component, {runs: 1, ms: 2 * MIN, longestMs: 2 * MIN});
+        assert.deepStrictEqual(run.split.full, {runs: 1, ms: MIN, longestMs: MIN});
+        assert.strictEqual(run.split.checkingMs, 3 * MIN);
+    }
+});
