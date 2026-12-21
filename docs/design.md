@@ -85,7 +85,8 @@ Two steps: the installer prepares the machine once, `/bobbin:setup` prepares eac
    - initializes OpenSpec for Claude Code if needed, keeping OpenSpec's skills machine-wide rather than copying them into the repo;
    - adds, after asking, a `tasks` rule to `openspec/config.yaml`, so `/openspec-propose` writes `tasks.md` groups in the story format (§6);
    - runs the `bobbin-scan` skill (§5.2) to propose `bobbin.yaml`, which you review;
-   - shows the permission rules to add to your Claude Code settings, and does not write them: allow file edits under `.bobbin/worktrees/**` and the commands named in `bobbin.yaml` (plus read-only git commands). Plugin subagents cannot set their own permission mode, and without these rules every worker tool call would prompt you, which defeats parallel workers. The same goes for the MCP servers workers may use (the `mcp` list in `bobbin.yaml`): you add the servers and their permission rules. Bobbin never edits Claude Code settings.
+   - shows the permission rules to add to your Claude Code settings, and does not write them: allow file edits under `.bobbin/worktrees/**`, `Bash(cd:*)`, `Bash(node:*)` and `Bash(git:*)`, and the commands named in `bobbin.yaml`. `Bash(git:*)` is broad on purpose: test runs showed workers stop on compound and unusual git commands, and the `worker-guard` hook already blocks every git write for workers, so the rule gives no new write access. Plugin subagents cannot set their own permission mode, and without these rules every worker tool call would prompt you, which defeats parallel workers. The same goes for the MCP servers workers may use (the `mcp` list in `bobbin.yaml`): you add the permission rules. Which MCP servers exist comes from the session's own `mcp__<server>__<tool>` tool names, not from config files. Bobbin never edits Claude Code settings.
+   - The checks and rule lists come from the script `plugin/scripts/setup.js`; the `/bobbin:setup` command runs it and does the edits.
 
 `/bobbin:setup` is safe to run again. It reports what is already in place.
 
@@ -249,7 +250,7 @@ A separate `/bobbin:plan` command was dropped: with the setup rule writing stori
 
 | Part | Type | Function |
 |---|---|---|
-| `/bobbin:setup` | Command + skill | Install check and repo setup (§4) |
+| `/bobbin:setup` | Command; script `plugin/scripts/setup.js` | Install check and repo setup (§4) |
 | `bobbin-scan` | Skill | Writes and updates `bobbin.yaml` (§5.2); script `plugin/scripts/scan.js` |
 | planning | Skill | Used by `/bobbin:run` when stories are missing or invalid: turns `tasks.md` groups into valid stories, checking and copying with `plugin/scripts/stories.js` (§6) |
 | `/bobbin:go [change \| file \| text]` | Command; script `plugin/scripts/go.js` | Guided flow: does the next step of a change, from proposal to archive (§8.2) |

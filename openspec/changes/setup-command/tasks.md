@@ -55,6 +55,6 @@ Story: docs
 Paths: docs/design.md
 Acceptance: `docs/design.md` describes the setup script in §4 and §7, and the permission rules match design decision 5
 
-- [ ] 4.1 In `docs/design.md` §4, item 2: name the setup script, the rules `Bash(cd:*)`, `Bash(node:*)` and `Bash(git:*)` (with the reason of design decision 5), and that MCP servers come from the session's tools. In §7, change the `/bobbin:setup` row to "Command; script `plugin/scripts/setup.js`".
+- [x] 4.1 In `docs/design.md` §4, item 2: name the setup script, the rules `Bash(cd:*)`, `Bash(node:*)` and `Bash(git:*)` (with the reason of design decision 5), and that MCP servers come from the session's tools. In §7, change the `/bobbin:setup` row to "Command; script `plugin/scripts/setup.js`".
 
   Verify: `grep -n "scripts/setup.js" docs/design.md` finds §4 and §7, and `grep -n "Bash(git:\*)" docs/design.md` finds §4.
