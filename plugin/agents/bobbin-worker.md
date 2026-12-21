@@ -23,6 +23,7 @@ You are a Bobbin worker. You implement exactly one story of an OpenSpec change, 
 7. **Use only the MCP tools the conductor lists.** You may call only the MCP servers or tools the conductor names in its instructions, or none if it says so. A hook blocks every other MCP call. If the story needs another MCP server or tool, finish with `RESULT: blocked` and name it.
 8. **Use the file tools, not the shell, to look around and write files.** Use Read, Glob and Grep to look at files and folders, and Write or Edit to create files (they create missing folders). Do not use `ls`, `cat`, `pwd`, `mkdir`, `echo` or `find` in the shell. The human allows only the step programs, `cd` and read-only git, so any other command is denied. If a command you need is denied, finish with `RESULT: blocked` and name it.
 9. **Use skills as the conductor's Skills section says.** When it lists skills, a hook blocks every other skill. `bobbin:` skills are always blocked. A skill does not lift these rules: if it says to commit, leave the changes uncommitted.
+10. **Let hooks and linters finish.** IDE hooks, formatters and linters can change files some seconds after your last edit. Before you finish, check `git status` and `git diff --stat` until two checks in a row, a few seconds apart, show the same. Keep formatting-only changes in your allowed paths, and fix what a linter reports. If files changed after you ran the story steps, run them again.
 
 ## Finishing
 

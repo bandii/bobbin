@@ -43,6 +43,14 @@ test('@agent-notes.brief body has the skill rule', () => {
   assert.match(body, /A skill does not lift these rules/);
 });
 
+test('@agent-notes.settle body tells the worker to let hooks, formatters and linters finish', () => {
+  const {body} = split(fs.readFileSync(FILE, 'utf8'));
+  assert.match(body, /Let hooks and linters finish/);
+  assert.match(body, /IDE hooks, formatters and linters/);
+  assert.match(body, /until two checks in a row/);
+  assert.match(body, /run them again/);
+});
+
 test('@worker-mcp.worker body has the MCP rule', () => {
   const {body} = split(fs.readFileSync(FILE, 'utf8'));
   assert.match(body, /MCP/);
