@@ -8,7 +8,7 @@ No own CLI, server or ticket store: the OpenSpec change is the plan, git is the 
 /bobbin:setup              prepare the repo
 /bobbin:go [change|text]   do the next step: propose, run, archive
 /bobbin:run <change>       build, verify and merge the stories
-/bobbin:report <change>    attempts, models, tokens, cost, time
+/bobbin:report <change>    attempts, models, tokens, time
 ```
 
 ## Install

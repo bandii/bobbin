@@ -34,9 +34,9 @@ Depends: report, models
 Paths: README.md, docs/design.md, docs/diagrams.md, docs/quick-start.md, docs/ideas/lessons-learned.md
 Acceptance: the docs describe a report with tokens and without cost
 
-- [ ] 3.1 In `docs/design.md`, remove "estimated cost" from the per-run numbers. Replace the **Cost** paragraph with one sentence: the report shows tokens and no cost, because prices change with model releases. Keep the dated spike results as they are, because they record what was measured then.
+- [x] 3.1 In `docs/design.md`, remove "estimated cost" from the per-run numbers. Replace the **Cost** paragraph with one sentence: the report shows tokens and no cost, because prices change with model releases. Keep the dated spike results as they are, because they record what was measured then.
 
   Verify: `grep -n "models.json" docs/design.md` finds only the line in the dated results that starts with "**Tokens match.**".
-- [ ] 3.2 Remove cost from the report descriptions in `README.md`, `docs/diagrams.md`, `docs/quick-start.md` (feature 8 and the `est. cost` column of the example) and the open question on the report in `docs/ideas/lessons-learned.md`.
+- [x] 3.2 Remove cost from the report descriptions in `README.md`, `docs/diagrams.md`, `docs/quick-start.md` (feature 8 and the `est. cost` column of the example) and the open question on the report in `docs/ideas/lessons-learned.md`.
 
   Verify: `grep -n "est. cost" docs/quick-start.md` finds nothing, and `grep -nE "report.*cost" README.md docs/diagrams.md docs/quick-start.md docs/ideas/lessons-learned.md` finds nothing.
