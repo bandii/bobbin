@@ -44,7 +44,7 @@ Depends: config
 Paths: plugin/skills/planning/SKILL.md, test/packaging/planning-skill.test.js
 Acceptance: the planning skill reads `skills.planning`, may call only those skills, and keeps its rules (design decision 8)
 
-- [ ] 4.1 In `plugin/skills/planning/SKILL.md`, extend step 4 ("Read") to read `skills.planning` from `bobbin.yaml`, and add the skills line of design decision 8 to step 5: with a non-empty list the step may call those skills and no others; a skill does not lift the rules (only `tasks.md`, never `bobbin.yaml`, no commit); with no list it calls no skills.
+- [x] 4.1 In `plugin/skills/planning/SKILL.md`, extend step 4 ("Read") to read `skills.planning` from `bobbin.yaml`, and add the skills line of design decision 8 to step 5: with a non-empty list the step may call those skills and no others; a skill does not lift the rules (only `tasks.md`, never `bobbin.yaml`, no commit); with no list it calls no skills.
 
   Verify with tests in a new `test/packaging/planning-skill.test.js`, named `@worker-skills.planning ...`: the skill text mentions `skills.planning`; it says to call no other skills; it says a skill does not lift the rules and names `tasks.md` and commit; it says to call no skills when the list is empty.
 
