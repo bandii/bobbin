@@ -141,3 +141,66 @@ test('@worker-mcp.guard a worker outside any git repo fails closed on an MCP cal
 test('@worker-mcp.guard the git check still fails open on a non-repo cwd', () => {
   assert.equal(run('git status').status, 0);
 });
+
+// --- worker-skills: Skill calls are checked against skills.worker ---
+
+function runSkill(yaml, skill, extra = {}) {
+  const dir = mcpRepo(yaml);
+  try {
+    const toolInput = skill === undefined ? {} : { skill };
+    return run('', { cwd: dir, tool_name: 'Skill', tool_input: toolInput, ...extra });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+const WITH_SKILLS = `${BASE}skills:\n  worker: [db-migration, my-plugin:api-style]\n  planning: [planner-only]\n`;
+
+test('@worker-skills.guard a worker may call a listed skill', () => {
+  const r = runSkill(WITH_SKILLS, 'db-migration');
+  assert.equal(r.status, 0);
+  assert.equal(r.stderr, '');
+  assert.equal(runSkill(WITH_SKILLS, 'my-plugin:api-style').status, 0);
+});
+
+test('@worker-skills.guard an unlisted skill is blocked and the reason names it and the allowed ones', () => {
+  const r = runSkill(WITH_SKILLS, 'frontend-design');
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /frontend-design/);
+  assert.match(r.stderr, /db-migration/);
+  assert.match(r.stderr, /my-plugin:api-style/);
+});
+
+test('@worker-skills.guard a skill listed only in skills.planning is blocked', () => {
+  assert.equal(runSkill(WITH_SKILLS, 'planner-only').status, 2);
+});
+
+test('@worker-skills.guard without a skills map every worker skill is blocked', () => {
+  const r = runSkill(BASE, 'db-migration');
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /allows no skills/);
+});
+
+test('@worker-skills.guard a Bobbin skill is always blocked, even with an invalid bobbin.yaml', () => {
+  const r = runSkill(WITH_SKILLS, 'bobbin:conductor');
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /never run Bobbin skills/);
+  const bad = runSkill('components: [unclosed\n  x: : :\n', 'bobbin:conductor');
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /never run Bobbin skills/);
+});
+
+test('@worker-skills.guard an invalid bobbin.yaml blocks a worker skill call with the error', () => {
+  const r = runSkill('components: [unclosed\n  x: : :\n', 'db-migration');
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /bobbin\.yaml/);
+});
+
+test('@worker-skills.guard a missing tool_input.skill is blocked', () => {
+  assert.equal(runSkill(WITH_SKILLS, undefined).status, 2);
+});
+
+test('@worker-skills.guard the main session may call any skill', () => {
+  const r = runSkill(WITH_SKILLS, 'bobbin:planning', { agent_type: undefined, agent_id: undefined });
+  assert.equal(r.status, 0);
+  assert.equal(r.stderr, '');
+});

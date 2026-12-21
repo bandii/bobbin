@@ -18,10 +18,10 @@ Depends: config
 Paths: plugin/hooks/worker-guard.js, plugin/hooks/hooks.json, test/packaging/worker-guard.test.js, test/packaging/hooks.test.js
 Acceptance: `worker-guard` checks every worker `Skill` call against `skills.worker`, always blocks `bobbin:` skills, fails closed, and leaves main-session calls alone
 
-- [ ] 2.1 In `plugin/hooks/hooks.json`, change the `PreToolUse` matcher to `Bash|mcp__.*|Skill`.
+- [x] 2.1 In `plugin/hooks/hooks.json`, change the `PreToolUse` matcher to `Bash|mcp__.*|Skill`.
 
   Verify: in `test/packaging/hooks.test.js`, update the matcher assertion to `'Bash|mcp__.*|Skill'` and add `@worker-skills.guard` to that test's name.
-- [ ] 2.2 In `plugin/hooks/worker-guard.js`, add `checkSkill(input)` and call it for `tool_name === 'Skill'` from a worker (design decision 5). Check `bobbin:` first, then load the config with `loadGateConfig` from the main checkout and test the name against `config.skills.worker` with `isAllowed` from `plugin/lib/skills.js`. Fail closed on any error. Update the header comment.
+- [x] 2.2 In `plugin/hooks/worker-guard.js`, add `checkSkill(input)` and call it for `tool_name === 'Skill'` from a worker (design decision 5). Check `bobbin:` first, then load the config with `loadGateConfig` from the main checkout and test the name against `config.skills.worker` with `isAllowed` from `plugin/lib/skills.js`. Fail closed on any error. Update the header comment.
 
   Verify with tests in `test/packaging/worker-guard.test.js`, named `@worker-skills.guard ...`, built like the `@worker-mcp.guard` tests (temp git repo with a `bobbin.yaml`, hook input with `tool_name: 'Skill'` and `tool_input: { skill: <name> }`): a skill in `skills.worker` exits 0; an unlisted skill exits 2 and stderr names the skill and lists the allowed ones; a skill listed only in `skills.planning` exits 2; no `skills` map exits 2 with "allows no skills"; `bobbin:conductor` exits 2 with "never run Bobbin skills", also when `bobbin.yaml` is invalid; an invalid `bobbin.yaml` exits 2 with the error; a missing `tool_input.skill` exits 2; the main session (no `agent_type`) calling `bobbin:planning` exits 0.
 
