@@ -350,3 +350,61 @@ test('@worker-mcp.config the mcp examples in design.md and quick-start.md valida
     assert.deepEqual(r.errors, []);
   }
 });
+
+const withSkills = (skills) => validateConfig(minimal({ skills }), opts({ trackedFiles: null }));
+
+test('@worker-skills.config skills map is valid and lands in config.skills', () => {
+  const skills = {
+    worker: ['db-migration', 'my-plugin:api-style', 'apps/web:deploy'],
+    planning: ['compound-engineering:ce-doc-review'],
+  };
+  const r = withSkills(skills);
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.config.skills, skills);
+});
+
+test('@worker-skills.config no skills gives empty lists', () => {
+  const r = validateConfig(minimal(), opts({ trackedFiles: null }));
+  assert.deepEqual(r.config.skills, { worker: [], planning: [] });
+  assert.deepEqual(withSkills({ planning: ['a'] }).config.skills.worker, []);
+});
+
+test('@worker-skills.config skills as a plain list fails with a hint', () => {
+  const r = withSkills(['db-migration']);
+  assert.deepEqual(codes(r.errors), ['bad-skills']);
+  assert.match(r.errors[0].message, /worker:/);
+});
+
+test('@worker-skills.config unknown skills key fails and names worker and planning', () => {
+  const r = withSkills({ conductor: ['a'] });
+  assert.deepEqual(codes(r.errors), ['bad-skills']);
+  assert.match(r.errors[0].message, /worker/);
+  assert.match(r.errors[0].message, /planning/);
+});
+
+test('@worker-skills.config bad skills lists and entries fail', () => {
+  for (const skills of [{ worker: 'db-migration' }, { worker: [''] }, { worker: ['a b'] }]) {
+    assert.deepEqual(codes(withSkills(skills).errors), ['bad-skills']);
+  }
+});
+
+test('@worker-skills.config a leading slash fails and the hint drops it', () => {
+  const r = withSkills({ worker: ['/db-migration'] });
+  assert.deepEqual(codes(r.errors), ['bad-skills']);
+  assert.match(r.errors[0].message, /write "db-migration"/);
+});
+
+test('@worker-skills.config Bobbin skills fail in both lists', () => {
+  for (const skills of [{ worker: ['bobbin:conductor'] }, { planning: ['bobbin:run'] }]) {
+    const r = withSkills(skills);
+    assert.deepEqual(codes(r.errors), ['bad-skills']);
+    assert.match(r.errors[0].message, /Bobbin skill/);
+  }
+});
+
+test('@worker-skills.config a component with skills gives component-skills', () => {
+  const data = { components: { app: { paths: ['**'], tests: 'none', skills: { worker: ['a'] } } } };
+  const r = validateConfig(data, opts({ trackedFiles: null }));
+  assert.deepEqual(r.errors, []);
+  assert.ok(codes(r.warnings).includes('component-skills'));
+});

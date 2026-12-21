@@ -191,6 +191,18 @@ test('@setup-command.script permissions: a missing bobbin.yaml gives only the fi
   assert.deepEqual(r.permissions.map((p) => p.rule), ['Edit(/.bobbin/worktrees/**)', 'Bash(cd:*)', 'Bash(node:*)', 'Bash(git:*)']);
 });
 
+test('@worker-skills.setup skill rules: one per name, deduplicated, none without skills', (t) => {
+  const repo = repoWith(t, { 'bobbin.yaml': `${PERM_YAML}skills:\n  worker: [db-migration, "my-plugin:api-style"]\n  planning: ["my-plugin:api-style", doc-review]\n` });
+  const r = check(t, {}, repo);
+  assert.equal(r.config.ok, true, JSON.stringify(r.config.errors));
+  const rules = r.permissions.map((p) => p.rule);
+  for (const name of ['db-migration', 'my-plugin:api-style', 'doc-review']) {
+    assert.equal(rules.filter((x) => x === `Skill(${name})`).length, 1, name);
+  }
+  const plain = check(t, {}, repoWith(t, { 'bobbin.yaml': PERM_YAML }));
+  assert.ok(!plain.permissions.some((p) => p.rule.startsWith('Skill(')));
+});
+
 test('@setup-command.script mcp: missing, unlisted and none', (t) => {
   const repo = repoWith(t, { 'bobbin.yaml': `${YAML}mcp: [context7, playwright]\n` });
   const r = check(t, { servers: ['context7', 'jetbrains'] }, repo);
