@@ -19,7 +19,7 @@ This page explains the main ideas and walks through one change. For the full des
    - A worker can't run git write commands.
    - A change can't be archived before its work is merged.
 7. **Retries and fallback, then you decide.** Worker attempts come first, then a stronger model. After that, the conductor (your own session) asks you what to do.
-8. **Numbers without an extra log.** `/bobbin:report` reads what Claude Code already records: attempts, models, tokens, cost and time.
+8. **Numbers without an extra log.** `/bobbin:report` reads what Claude Code already records: attempts, models, tokens and time.
 
 ## Requirements
 
@@ -244,9 +244,9 @@ When every story is merged and the full suite is green, the conductor tells you.
    ```text
    add-csv-export: 2/2 stories done, 1 session, 41 min
 
-   story     state  attempts  models        failed checks  tokens (in/out)  est. cost
-   endpoint  done   1         sonnet        1              812k / 38k       $2.90
-   button    done   3         sonnet, opus  4              1.9M / 95k       $9.70
+   story     state  attempts  models        failed checks  tokens (in/out)
+   endpoint  done   1         sonnet        1              812k / 38k
+   button    done   3         sonnet, opus  4              1.9M / 95k
 
    first-attempt pass rate 50%   escalations 1   fix stories 0   questions to you 1
    ```

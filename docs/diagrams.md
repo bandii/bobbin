@@ -27,7 +27,7 @@ flowchart LR
     stories --> commit1["Commit the change folder<br/>YOU"]
     commit1 --> run["Run the stories<br/>Bobbin conductor"]
     run --> review["Review the epic branch,<br/>open and merge a PR<br/>YOU"]
-    review --> report["Report: attempts, cost, time<br/>Bobbin"]
+    review --> report["Report: attempts, tokens, time<br/>Bobbin"]
     report --> archive["Archive the change<br/>OpenSpec, checked by Bobbin"]
     archive --> commit2["Commit the archive<br/>YOU"]
 

@@ -1,5 +1,5 @@
 ---
-description: Show progress, attempts, models, tokens, cost and time of a change's run
+description: Show progress, attempts, models, tokens and time of a change's run
 argument-hint: <change> [--save]
 ---
 

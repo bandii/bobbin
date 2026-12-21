@@ -7,45 +7,10 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
-const { cost, compute, collect } = require('../../plugin/lib/report.js');
-const { loadModels } = require('../../plugin/lib/models.js');
+const { compute, collect } = require('../../plugin/lib/report.js');
 const { slug } = require('../../plugin/lib/transcripts.js');
 
-const models = loadModels();
 const M = 1e6;
-
-// --- cost -------------------------------------------------------------------------------------
-
-test('@report.numbers cost: one million input tokens of haiku cost the input price', () => {
-  const haiku = models.models.find((m) => m.model === 'claude-haiku-5-5');
-  const r = cost({ 'claude-haiku-5-5': { input: M, output: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0 } }, models);
-  assert.equal(r.models['claude-haiku-5-5'].cost, haiku.prices.input);
-  assert.equal(r.total, haiku.prices.input);
-});
-
-test('@report.numbers cost: 5m writes, 1h writes, reads and output use their own prices', () => {
-  const p = models.models.find((m) => m.model === 'claude-sonnet-5-5').prices;
-  const one = (k) => cost({ 'claude-sonnet-5-5': { input: 0, output: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, ...k } }, models).total;
-  assert.equal(one({ cacheWrite5m: M }), p.cache_write_5m);
-  assert.equal(one({ cacheWrite1h: M }), p.cache_write_1h);
-  assert.equal(one({ cacheRead: M }), p.cache_read);
-  assert.equal(one({ output: M }), p.output);
-});
-
-test('@report.numbers cost: an unknown model keeps its tokens and costs unknown', () => {
-  const r = cost({
-    'claude-mystery-9': { input: 5, output: 6, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0 },
-    'claude-haiku-5-5': { input: M, output: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0 },
-  }, models);
-  assert.equal(r.models['claude-mystery-9'].cost, 'unknown');
-  assert.equal(r.models['claude-mystery-9'].tokens.input, 5);
-  assert.deepEqual(r.unknown, ['claude-mystery-9']);
-  assert.equal(r.total, 0.1);
-});
-
-test('@report.numbers cost: the result names the prices date', () => {
-  assert.equal(cost({}, models).prices_date, models.prices_date);
-});
 
 // --- compute ----------------------------------------------------------------------------------
 
@@ -74,7 +39,7 @@ const session = (workers = [], extra = {}) => ({
   subagentsMissing: false,
   ...extra,
 });
-const base = (over) => ({ change: 'demo', stories: [], commits: [], worktrees: [], sessions: [], models, ...over });
+const base = (over) => ({ change: 'demo', stories: [], commits: [], worktrees: [], sessions: [], ...over });
 
 test('@report.numbers compute: totals of six stories, five first-attempt passes and one escalation', () => {
   const keys = ['a', 'b', 'c', 'd', 'e', 'f'];
@@ -189,9 +154,41 @@ test('@report.numbers compute: tokens split into conductor and workers', () => {
     stories: [story('a')],
     sessions: [session([worker('demo.a', 'haiku', { usage: u(M) })], { usage: u(M) })],
   }));
-  assert.equal(r.totals.tokens.conductor.cost.total, 0.1);
-  assert.equal(r.totals.tokens.workers.cost.total, 0.1);
   assert.equal(r.totals.tokens.all.usage['claude-haiku-5-5'].input, 2 * M);
+});
+
+const use = (input, output = 0) => ({ input, output, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0 });
+
+test('@drop-models-json.report compute: conductor, worker and total usage of one model are right', () => {
+  const r = compute(base({
+    stories: [story('a')],
+    sessions: [session([worker('demo.a', 'haiku', { usage: { m1: use(30, 4) } })], { usage: { m1: use(10, 1) } })],
+  }));
+  assert.equal(r.totals.tokens.conductor.usage.m1.input, 10);
+  assert.equal(r.totals.tokens.workers.usage.m1.input, 30);
+  assert.equal(r.totals.tokens.all.usage.m1.input, 40);
+  assert.equal(r.totals.tokens.all.usage.m1.output, 5);
+});
+
+test('@drop-models-json.report compute: a model ID the plugin has never seen keeps its tokens', () => {
+  const r = compute(base({
+    stories: [story('a')],
+    sessions: [session([worker('demo.a', 'haiku', { usage: { 'claude-mystery-9': use(5, 6) } })])],
+  }));
+  assert.equal(r.totals.tokens.workers.usage['claude-mystery-9'].input, 5);
+  assert.equal(r.rows[0].usage['claude-mystery-9'].output, 6);
+});
+
+test('@drop-models-json.report compute: an attempt with haiku and then sonnet is still escalated', () => {
+  const ws = [worker('demo.a', 'haiku'), worker('demo.a', 'sonnet', { start: '2026-12-19T10:10:00.000Z' })];
+  const r = compute(base({ stories: [story('a')], sessions: [session(ws)] }));
+  assert.equal(r.rows[0].escalated, true);
+});
+
+test('@drop-models-json.report compute: no story row has a cost field', () => {
+  const r = compute(base({ stories: [story('a')], sessions: [session([worker('demo.a', 'haiku')])] }));
+  for (const row of [...r.rows, ...r.fixRows]) assert.ok(!('cost' in row));
+  assert.ok(!('prices_date' in r));
 });
 
 // --- collect ----------------------------------------------------------------------------------

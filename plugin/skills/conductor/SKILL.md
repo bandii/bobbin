@@ -91,6 +91,6 @@ Keep these in the conversation: attempts per story, failure notes per story, hel
    - the epic branch `bobbin/<change>` is ready for review;
    - how many stories were merged;
    - to consider a pull request from it into the main branch;
-   - `/bobbin:report <change>` shows attempts, models, tokens, cost and time.
+   - `/bobbin:report <change>` shows attempts, models, tokens and time.
 
    If stories are held, list them with their reasons instead of saying the branch is ready.

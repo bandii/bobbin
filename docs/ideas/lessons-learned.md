@@ -96,5 +96,5 @@ Option 2 fits the "review the PR" step better. Option 1 needs no new script code
 - How does the agent tell a lesson about the repository from a lesson about Bobbin itself? The second kind belongs in a Bobbin issue, not in the memo.
 - What is the size limit, in lines or in words, and does a script check it?
 - Should headless runs (`claude -p`) run the review, or leave it for the next session?
-- How does `/bobbin:report` show the review agent's tokens and cost: as part of the run, or apart?
+- How does `/bobbin:report` show the review agent's tokens: as part of the run, or apart?
 - Could a wrong lesson do harm, for example a lesson that tells the planner to merge stories that should stay apart? The human sees each memo diff, which is the guard.
