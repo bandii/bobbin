@@ -181,6 +181,40 @@ test('@epic-execution.script an unknown subcommand and an unknown story exit 2 a
   assert.equal(snapshot(repo), before);
 });
 
+test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup cleanup exits 0 after a merge, 1 for an unmerged epic, 2 for a bad flag', (t) => {
+  const repo = setup();
+  t.after(() => cleanup(repo));
+  run(repo, ['start', 'demo']);
+  for (const key of ['one', 'two']) {
+    const id = `demo.${key}`;
+    work(run(repo, ['prepare', id, '--change', 'demo']).out.worktree, key);
+    assert.equal(run(repo, ['integrate', id, '--change', 'demo']).status, 0);
+    assert.equal(run(repo, ['merge', id, '--change', 'demo']).status, 0);
+  }
+
+  let before = snapshot(repo);
+  let r = run(repo, ['cleanup', 'demo', '--dry-run']);
+  assert.equal(r.status, 1, JSON.stringify(r.out));
+  assert.equal(r.out.epic, 'unmerged');
+  assert.equal(snapshot(repo), before);
+
+  r = run(repo, ['cleanup', 'demo', '--foo']);
+  assert.equal(r.status, 2);
+  assert.equal(snapshot(repo), before);
+
+  git(['merge', '-q', '--ff-only', 'bobbin/demo'], repo);
+  before = snapshot(repo);
+  r = run(repo, ['cleanup', 'demo', '--dry-run']);
+  assert.equal(r.status, 0, JSON.stringify(r.out));
+  assert.equal(snapshot(repo), before);
+
+  r = run(repo, ['cleanup', 'demo']);
+  assert.equal(r.status, 0, JSON.stringify(r.out));
+  assert.equal(r.out.epic, 'merged');
+  assert.equal(git(['worktree', 'list', '--porcelain'], repo).split('\n').filter((l) => l.startsWith('worktree ')).length, 1);
+  assert.equal(git(['branch', '--list', 'bobbin/*'], repo).trim(), '');
+});
+
 test('@epic-execution.script outside a repository exits 2 with an error', (t) => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-epic-none-')));
   t.after(() => cleanup(dir));

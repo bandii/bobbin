@@ -5,16 +5,19 @@
 //   node epic.js prepare|merge|discard <story-id> --change <change>
 //   node epic.js integrate <story-id> --change <change> [--message <text>]
 //   node epic.js commit-plan <change> [--message <text>]
-// Exit 0 ok, 1 a reported problem (invalid stories, conflict, path violation, ...), 2 an error
+//   node epic.js cleanup <change> [--dry-run] [--force]
+// Exit 0 ok, 1 a reported problem (invalid stories, conflict, path violation, needs --force, ...), 2 an error
 // or bad arguments. Takes change and story IDs, and a commit message. Internal helper for the conductor, not a user CLI.
 // Behavior: openspec/changes/epic-execution (design.md, specs/plugin-packaging).
 
 const VALUE_OPTIONS = new Set(['--change', '--hint', '--running', '--held', '--limit', '--message']);
+const FLAG_OPTIONS = new Set(['--dry-run', '--force']);
 const STORY_COMMANDS = new Set(['prepare', 'integrate', 'merge', 'discard']);
 const ALLOWED = {
   start: ['--hint'],
   ready: ['--running', '--held', '--limit'],
   'commit-plan': ['--message'],
+  cleanup: ['--dry-run', '--force'],
   prepare: ['--change'],
   integrate: ['--change', '--message'],
   merge: ['--change'],
@@ -24,6 +27,7 @@ const USAGE = {
   start: 'start <change> [--hint sequential|<n>]',
   ready: 'ready <change> [--running a,b] [--held a,b] [--limit <n>]',
   'commit-plan': 'commit-plan <change> [--message <text>]',
+  cleanup: 'cleanup <change> [--dry-run] [--force]',
   prepare: 'prepare <story-id> --change <change>',
   integrate: 'integrate <story-id> --change <change> [--message <text>]',
   merge: 'merge <story-id> --change <change>',
@@ -36,7 +40,9 @@ function parseArgs(argv) {
   const opts = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a.startsWith('--')) {
+    if (FLAG_OPTIONS.has(a)) {
+      opts[a] = true;
+    } else if (a.startsWith('--')) {
       if (!VALUE_OPTIONS.has(a)) throw new Error(`unknown option ${a}`);
       const v = argv[++i];
       if (v === undefined || v.startsWith('--')) throw new Error(`${a} needs a value`);
@@ -68,6 +74,8 @@ function parseArgs(argv) {
     args.message = opts['--message'];
   }
   const list = (v) => (v === undefined ? [] : v.split(',').map((s) => s.trim()).filter(Boolean));
+  args.dryRun = opts['--dry-run'] === true;
+  args.force = opts['--force'] === true;
   args.hint = opts['--hint'];
   args.running = list(opts['--running']);
   args.held = list(opts['--held']);
@@ -79,7 +87,8 @@ function parseArgs(argv) {
   return args;
 }
 
-function exitCode(result) {
+function exitCode(result, args) {
+  if (args.sub === 'cleanup' && result.ok && !args.force && result.needsForce.length) return 1;
   if (result.ok) return 0;
   return result.error ? 2 : 1;
 }
@@ -110,6 +119,7 @@ function main() {
         result = S.ready(main_, args.change, { running: args.running, held: args.held, limit });
         break;
       }
+      case 'cleanup': result = require('../lib/epic-cleanup.js').cleanup(main_, args.change, { dryRun: args.dryRun, force: args.force }); break;
       case 'prepare': result = P.prepare(main_, args.change, args.id); break;
       case 'discard': result = P.discard(main_, args.change, args.id); break;
       case 'integrate': result = M.integrate(main_, args.change, args.id, { message: args.message }); break;
@@ -117,7 +127,7 @@ function main() {
       default: result = M.commitPlan(main_, args.change, { message: args.message });
     }
     process.stdout.write(`${JSON.stringify(result)}\n`);
-    return exitCode(result);
+    return exitCode(result, args);
   } catch (err) {
     process.stdout.write(`${JSON.stringify({ ok: false, error: err && err.message ? err.message : String(err) })}\n`);
     return 2;
