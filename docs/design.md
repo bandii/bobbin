@@ -170,9 +170,9 @@ Rules:
 Writes or updates `bobbin.yaml`. It is a skill, not an agent, so it runs in the main session and can ask you questions. All detection and checks go through one script, `plugin/scripts/scan.js` (logic in `plugin/lib/scan.js`), so one permission rule `Bash(node:*)` covers the skill. The skill writes the file itself, and only after you approve (SKILL.md steps 6 and 7).
 
 **Script subcommands** (SKILL.md "Script calls"; tests `@scan.script`, `@scan.skill every script call is node scan.js with a known subcommand`):
-- `detect` prints `{ ok, projects, proposal, questions, existing }` and changes nothing, so it also finds an untracked new project.
+- `detect` prints `{ ok, projects, proposal, questions, existing }` and changes nothing. It also finds an untracked new project. With an existing `bobbin.yaml`, `existing.componentsStyle` is `block` when `components:` stands alone on its line (a comment may follow), and `flow` for anything else (`@scan-merged-validate.script componentsStyle: block and flow cases`).
 - `try '<step JSON>'` runs one story step with the sample ID `bobbin-scan.sample` and prints the exit code, a tail of the output and `zeroMatchCode` (pytest exit 5 and Microsoft.Testing.Platform exit 8 are the documented zero-tests codes). A step that exits non-zero is still reported with exit 0 of the script; a program that cannot start exits 2.
-- `validate` checks the `bobbin.yaml` on disk, and `validate --stdin` checks proposed YAML passed in a quoted heredoc. Both use `plugin/lib/validate-config.js`; an error exits 1 and nothing is written (`@scan.script Proposal validated from stdin`).
+- `validate` checks the `bobbin.yaml` on disk, and `validate --file <path>` checks proposed YAML in a scratch file; the skill writes it to `.bobbin/scan/bobbin.yaml` with the Write tool. The path must be inside `.bobbin/`; any other path exits 2. `validate --file` creates `.bobbin/.gitignore` when it is missing, so git ignores the scratch file; it writes nothing else. Both forms use `plugin/lib/validate-config.js`, and a validation error exits 1 (`@scan.script Proposal validated from a file: unowned file exits 1 and nothing is written`).
 
 **Detection rules** (`@scan.detect`):
 - Markers are `*.sln`, `*.csproj`, `package.json`, `pyproject.toml` and `go.mod`. A root `package.json` with `workspaces` is not a project. Two projects with the same name get their folder name added.
@@ -204,8 +204,9 @@ Writes or updates `bobbin.yaml`. It is a skill, not an agent, so it runs in the 
 
 **Updates are text-only** (SKILL.md "Writing the file"):
 - A new file starts with the comment `# Proposed by bobbin-scan; owned by you. Edit freely.`.
-- An existing file is changed with a text edit only, never by loading and dumping the YAML, so comments, `notes` and values stay. Each approved component block is inserted at the end of `components:`.
-- When `components:` is in flow style, the skill shows the block and asks you to paste it.
+- An existing file is changed with a text edit only, never by loading and dumping the YAML, so comments, `notes` and values stay.
+- Before it shows an addition, the skill validates the merged text: the existing file with the new component blocks inserted at the end of `components:` (SKILL.md step 4). The proposal alone can give a false error (it depends on a component that only the file has) or miss a real one (a dependency cycle through an existing component).
+- `existing.componentsStyle` from `detect` decides what happens after you approve. For `block`, the skill inserts exactly the validated blocks at the same place. For `flow`, it does not edit the file; it shows the blocks and asks you to paste them. It says so right after `detect`.
 - A tag note for a new framework goes into the new component's own `test_tagging`. The skill never writes to `full:`; for an existing file it only names the step in chat.
 - After writing it runs `validate`; on failure it shows the errors and does not change the file again on its own.
 - It does not guess component `models`; it adds them only when you ask.
@@ -566,7 +567,7 @@ What the headless run showed:
 - **Existing config.** A committed `bobbin.yaml` with a comment line, `notes`, flow-style steps and the `tools` and `repo` components, plus a committed second project `lib/`. The prompt approved in advance. `git diff bobbin.yaml` showed only added lines, one `lib` block at the end of `components:`. The comment, `notes` and `full:` were unchanged, and `validate` exited 0. The answer pointed out that `full:` still runs only the `tools` tests.
 - Two Bash calls were denied in the existing-config run:
   - The model appended `; echo "exit=$?"` to the `try` call, and that part needed approval. It then ran the plain call, which worked. `SKILL.md` already says to run each call alone.
-  - `validate --stdin <<'EOF'` with flow-style YAML (`{ name: test, cmd: [...] }`) was refused by Claude Code's own shell check ("Contains brace with quote character (expansion obfuscation)"). That check applies whatever the allow rules say. The session validated a block-style rewrite instead, which also dropped the comment line, then wrote the flow-style block. So the text validated before the write was not the text written. The check after the write, on the file on disk, passed. Open: `validate --stdin` needs a form that survives this check for flow-style files, for example validating a block-style rendering of only the new block merged into the parsed file, or reading the proposal from a file the skill writes outside the repo.
+  - `validate --stdin <<'EOF'` with flow-style YAML (`{ name: test, cmd: [...] }`) was refused by Claude Code's own shell check ("Contains brace with quote character (expansion obfuscation)"). That check applies whatever the allow rules say. The session validated a block-style rewrite instead, which also dropped the comment line, then wrote the flow-style block. So the text validated before the write was not the text written. The check after the write, on the file on disk, passed. Solved by the change `scan-merged-validate`: the skill writes the text to a scratch file and checks it with `validate --file` (§5.2).
 - Globs: the proposal uses `tools/test/**/*.test.js`, which Node 22 and newer expand themselves.
 
 **Parked ideas** (not designed yet):

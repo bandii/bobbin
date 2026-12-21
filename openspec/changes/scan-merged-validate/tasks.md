@@ -37,7 +37,7 @@ Depends: script
 Paths: plugin/skills/bobbin-scan/SKILL.md, test/packaging/scan-skill.test.js, docs/design.md
 Acceptance: the skill validates the merged text through `validate --file` before it shows an addition to an existing file, and decides flow style from `existing.componentsStyle` (design decisions 1 to 3); docs/design.md §5.2 matches
 
-- [ ] 2.1 Change `plugin/skills/bobbin-scan/SKILL.md`:
+- [x] 2.1 Change `plugin/skills/bobbin-scan/SKILL.md`:
   - Script calls: replace the `validate --stdin` heredoc with two steps. Write the YAML to `.bobbin/scan/bobbin.yaml` with the Write tool. Then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/scan.js" validate --file .bobbin/scan/bobbin.yaml`.
   - Step 1: when `existing.componentsStyle` is `flow`, say so at once. The skill still asks the questions and validates, but in "Writing the file" it shows the blocks to paste.
   - Step 4: for a new file, validate the whole proposal. For an existing file, read `bobbin.yaml`, insert the new component blocks at the end of the `components:` map, and validate that merged text. Errors from the merged text are real. Fix the blocks or ask the human.
@@ -47,7 +47,7 @@ Acceptance: the skill validates the merged text through `validate --file` before
   - Replace `@scan.skill validate --stdin uses a quoted heredoc` with `@scan-merged-validate.skill validate uses a scratch file`: the text names `.bobbin/scan/bobbin.yaml`, the Write tool and `validate --file`, and has no `--stdin` and no `<<'EOF'`.
   - New tests named `@scan-merged-validate.skill ...`: the text names `componentsStyle` with both values `block` and `flow`; the step-4 text says "merged".
   - The other `@scan.skill` tests still pass unchanged.
-- [ ] 2.2 Update `docs/design.md`:
+- [x] 2.2 Update `docs/design.md`:
   - §5.2 "Script subcommands": `validate --file` with the `.bobbin/` rule, and `existing.componentsStyle` in the `detect` output.
   - §5.2 "Updates are text-only": the merged-text check before the review, and the flow-style decision from `componentsStyle`.
   - The headless scan test note on the refused heredoc: keep the observation and replace the "Open:" sentence with one line that says this change solved it with `validate --file`.
