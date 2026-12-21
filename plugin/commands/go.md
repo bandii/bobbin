@@ -10,7 +10,7 @@ Run this command from the repository root. It finds the next step of a change an
 `$ARGUMENTS` is one of these. Take the first that fits:
 
 1. Empty: run `node "${CLAUDE_PLUGIN_ROOT}/scripts/go.js"`. It prints `{ ok, changes: [{ change, step }] }`. With 0 changes, ask for a source (a change name, a file or text). With 1, continue it. With several, list them with their steps and ask which one.
-2. One word that is a valid change name (lowercase letters, digits and hyphens): run `node "${CLAUDE_PLUGIN_ROOT}/scripts/go.js" <word>`. With `found: active`, continue that change. With `found: archived`, say so (the result names the folder in `archivedAs`) and stop. With `found: unknown`, go to 3.
+2. One word that is a valid change name (lowercase letters, digits and hyphens): run `node "${CLAUDE_PLUGIN_ROOT}/scripts/go.js" <word>`. With `found: active`, continue that change. With `found: archived`, say so (the result names the folder in `archivedAs`), run the cleanup step, and stop. With `found: unknown`, go to 3.
 3. A path to an existing file, relative to the repository root: the file is the source.
 4. Anything else: the whole argument is the text source.
 
@@ -18,19 +18,34 @@ Pass only a valid change name to the script. Never put free text or a file name 
 
 ## Act on the step
 
-For a change, run `go.js <change>` and act on its `step`:
+For a change, run `go.js <change>` and act on its `step`. After each step, run `go.js <change>` again, until a step ends the call.
 
 | `step` | What you do |
 |---|---|
-| `propose` | Call the skill `openspec-propose` with the `Skill` tool: with the source, or, for an existing change without `tasks.md`, with the change name so the skill continues it. Then run `go.js <change>` again and act on the new step. |
-| `stories` | Show `errors`. Call the skill `bobbin:planning` with the change. Then run `go.js <change>` again and act on the new step. |
-| `commit` | Show the diff of the change folder and its untracked files (`uncommitted`). Ask the human to commit them. Suggest a fresh session for the next `/bobbin:go`. Stop. |
-| `run` | Call the skill `bobbin:conductor` with the change (with `resume: true` it continues the run). The conductor owns the rest of the session. |
-| `review` | Say the epic is ready. Suggest a pull request from `bobbin/<change>`. Stop. |
-| `archive-blocked` | Show `problems`. Stop. |
-| `archive` | Offer to run `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.js" <change> --save`. Call the skill `openspec-archive-change` with the change. Ask the human to commit the report and the archive together. Stop. |
+| `propose` | Call the skill `openspec-propose` with the `Skill` tool: with the source, or, for an existing change without `tasks.md`, with the change name so the skill continues it. Then check again. |
+| `stories` | Show `errors`. Call the skill `bobbin:planning` with the change. Then check again. |
+| `commit` | Show the diff of the change folder and its untracked files (`uncommitted`). Ask the human to commit them. Then ask with `AskUserQuestion`: "I committed, continue here" or "Stop, I start a fresh session". With "continue", check again. With "stop", suggest `/bobbin:go <change>` in a fresh session, because the run needs the room, and end. |
+| `run` | Call the skill `bobbin:conductor` with the change (with `resume: true` it continues the run). Then check again. |
+| `review` | Say the epic is ready. Suggest a pull request from `bobbin/<change>`. Then ask with `AskUserQuestion`: "I merged it, archive now" or "Stop". With "merged", check again. With "stop", end. |
+| `archive-blocked` | Show `problems`. When the only problem is the unmerged epic branch, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/epic.js" cleanup <change> --dry-run` and show `lost`. Ask: "It was squash-merged, clean up and archive" or "Stop". With the first answer, run `epic.js cleanup <change> --force` and check again. Otherwise end. |
+| `archive` | Offer to run `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.js" <change> --save`. Call the skill `openspec-archive-change` with the change. Run the cleanup step. Ask the human to commit the report and the archive together. End. |
 
 Call every skill with the `Skill` tool. Do not run the script again between the report and the archive.
+
+Steps that end the call: `archive`, and `archive-blocked` unless the human chose the squash-merge cleanup. Steps that check again: `propose`, `stories`, `run`, and `commit` and `review` after "continue" or "merged".
+
+After "I committed, continue here" or "I merged it, archive now", when the check returns the same step, name what is still missing (the uncommitted files, or that the branch is not merged) and ask again. For `review`, remind the human to pull the main branch after a merge on the server.
+
+`propose`, `stories`, `run` and the cleanup run at most once per call. When the check returns one of them again, show the result and end.
+
+## Cleanup step
+
+Use this step at the points named above. Use the change name:
+
+1. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/epic.js" cleanup <change> --dry-run`.
+2. When it lists nothing, say nothing.
+3. When `needsForce` is empty, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/epic.js" cleanup <change>` and name what was removed.
+4. Otherwise show `needsForce` and `lost`, and ask with `AskUserQuestion`: "Remove them anyway" or "Keep them". With "Remove them anyway", run `node "${CLAUDE_PLUGIN_ROOT}/scripts/epic.js" cleanup <change> --force`.
 
 ## Missing skills
 
@@ -38,6 +53,6 @@ For `propose` and `archive` the result has `skills`. When the skill you need is 
 
 ## Rules
 
-- Never write to git: no `commit`, `merge`, `push` or `worktree`. The human commits.
+- Never run a git write command yourself: no `commit`, `merge`, `push` or `worktree`. The only git writes are the epic script's cleanup. The human commits.
 - Never edit `tasks.md`. The conductor ticks the boxes.
 - Headless: when `AskUserQuestion` is not available or returns no answer, write a summary of the state and the next step, and end.

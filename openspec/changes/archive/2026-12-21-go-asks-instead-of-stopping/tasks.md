@@ -18,7 +18,7 @@ Depends: cleanup
 Paths: plugin/commands/go.md, test/packaging/go.test.js
 Acceptance: `/bobbin:go` checks the next step again after each step, asks at `commit` and `review` instead of stopping, runs a step that does work at most once per call, and runs the cleanup step as in design decisions 1 to 7
 
-- [ ] 2.1 In `plugin/commands/go.md`, change the "Act on the step" section to the loop of design decision 1:
+- [x] 2.1 In `plugin/commands/go.md`, change the "Act on the step" section to the loop of design decision 1:
   - say that the command runs `go.js <change>` again after each step, until a step ends the call;
   - in the table, mark each row with "then check again" or "end", as in the table of design decision 1;
   - `commit`: show the diff and the untracked files, ask the human to commit, then ask with `AskUserQuestion` with the options "I committed, continue here" and "Stop, I start a fresh session" (design decisions 2 and 4). With "stop", suggest `/bobbin:go <change>` in a fresh session, because the run needs the room;
@@ -29,7 +29,7 @@ Acceptance: `/bobbin:go` checks the next step again after each step, asks at `co
   - keep the rules on `tasks.md`, missing skills and headless sessions unchanged.
 
   Verify with tests in `test/packaging/go.test.js`. Name them `@guided-flow.command @go-asks-instead-of-stopping.command ...` and keep the existing tests. They read the file and check: the body contains "I committed, continue here", "Stop, I start a fresh session", "I merged it, archive now" and "at most once per call"; the body no longer contains "owns the rest of the session"; the existing checks still pass.
-- [ ] 2.2 In `plugin/commands/go.md`, add a "Cleanup step" section with the four steps of design decision 6, using `node "${CLAUDE_PLUGIN_ROOT}/scripts/epic.js" cleanup <change>` with `--dry-run` and `--force`. Ask with the options "Remove them anyway" and "Keep them". Run it:
+- [x] 2.2 In `plugin/commands/go.md`, add a "Cleanup step" section with the four steps of design decision 6, using `node "${CLAUDE_PLUGIN_ROOT}/scripts/epic.js" cleanup <change>` with `--dry-run` and `--force`. Ask with the options "Remove them anyway" and "Keep them". Run it:
   - in the `archive` row, after the archive skill and before the commit request;
   - for `found: archived` in "Resolve the argument", after saying the change is archived;
   - in the `archive-blocked` row, as in design decision 7, with the options "It was squash-merged, clean up and archive" and "Stop".
