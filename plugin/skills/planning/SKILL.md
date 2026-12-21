@@ -22,8 +22,9 @@ Call the script as `node "${CLAUDE_PLUGIN_ROOT}/scripts/stories.js" <subcommand>
    - `config` is `invalid`: show the errors, point to `bobbin.yaml` or `/bobbin:setup`, and stop.
 2. **Offer.** Show each problem's message and ask whether to fix `tasks.md`. If the user declines, run `snapshot <change> --remove` (it clears a leftover copy), leave `tasks.md` unchanged, list the problems again, and stop.
 3. **Snapshot.** Run `snapshot <change>`. If the result has `existing: true`, say that an earlier planning step was interrupted and its original copy is reused.
-4. **Read.** Read `proposal.md`, the `specs/**` deltas, `design.md` and `tasks.md` of the change, and `bobbin.yaml` (each component's `paths` and `depends_on`).
+4. **Read.** Read `proposal.md`, the `specs/**` deltas, `design.md` and `tasks.md` of the change, and `bobbin.yaml` (each component's `paths` and `depends_on`, and `skills.planning`).
 5. **Rewrite `tasks.md`.**
+   - **Skills.** With a non-empty `skills.planning` list, this step may call those skills and no other skills. A skill does not lift the rules: you still edit only `tasks.md`, never `bobbin.yaml`, and never commit. With no list (or an empty one), call no skills.
    - **Story lines.** Under each `##` heading write `Story: <key>` and `Paths:`. The key is kebab-case from the group title, unique, and never `fix-<n>`. Use the narrowest globs that cover the files the tasks name, each inside one component.
    - **Splits.** A group whose tasks touch several components, or several independent behaviors, becomes several groups. Move the task lines unchanged.
    - **Depends.** Add `Depends:` only where a story needs another story's code or output, not because of the order in the text. Stories with overlapping paths and no real dependency stay independent; the conductor already runs overlapping stories one at a time.

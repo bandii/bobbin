@@ -141,6 +141,11 @@ function mcpLine(config) {
   return list.length ? `You may use these MCP tools: ${list.join(', ')}.` : 'You may use no MCP tools.';
 }
 
+function skillsLine(config) {
+  const list = (config.skills && config.skills.worker) || [];
+  return list.length ? `You may use these skills with the Skill tool: ${list.join(', ')}.` : 'You may use no skills.';
+}
+
 // opts: { config, story, section, worktree, paths, exclude, platform }
 function buildBrief({ config, story, section, worktree, paths, exclude, platform }) {
   const id = story.id;
@@ -184,6 +189,7 @@ function buildBrief({ config, story, section, worktree, paths, exclude, platform
       ? [...lines, '', 'Run each step as one Bash call, exactly as shown, with nothing added before or after it.']
       : ['(none configured)']), '');
   out.push('## MCP', '', mcpLine(config), '');
+  out.push('## Skills', '', skillsLine(config), '');
   out.push('## Result', '', resultReminder(id), '');
   return out.join('\n');
 }

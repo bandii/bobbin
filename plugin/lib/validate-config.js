@@ -12,6 +12,7 @@ const { loadConfig, CONFIG_FILE } = require('./config.js');
 const { matchGlob } = require('./glob.js');
 const { findCycle } = require('./graph.js');
 const modelsLib = require('./models.js');
+const skillsLib = require('./skills.js');
 
 const DEFAULTS = Object.freeze({
   retries: { worker: 2, escalator: 1, max_failed_verifications: 3 },
@@ -22,7 +23,7 @@ const DEFAULT_TIMEOUT_MINUTES = 10;
 // Smallest allowed value per limit; everything else must be an integer >= 1.
 const LIMIT_MIN = { retries: { escalator: 0 } };
 
-const TOP_KEYS = ['notes', 'test_tagging', 'components', 'full', 'retries', 'models', 'parallel', 'mcp'];
+const TOP_KEYS = ['notes', 'test_tagging', 'components', 'full', 'retries', 'models', 'parallel', 'mcp', 'skills'];
 const COMPONENT_KEYS = ['paths', 'tests', 'depends_on', 'models', 'notes', 'test_tagging', 'story', 'component'];
 const STEP_KEYS = ['name', 'cmd', 'windows', 'macos', 'timeout_minutes'];
 const COMMAND_KEYS = ['cmd', 'windows', 'macos'];
@@ -141,6 +142,42 @@ function validateConfig(data, opts = {}) {
     }
   }
 
+  // --- skills -------------------------------------------------------------------------------
+  config.skills = { worker: [], planning: [] };
+  if (data.skills !== undefined && data.skills !== null) {
+    const given = data.skills;
+    if (Array.isArray(given)) {
+      error('bad-skills', 'skills must be a map; write "skills: { worker: [' + given.join(', ') + '] }"', 'skills');
+    } else if (!isMap(given)) {
+      error('bad-skills', `skills must be a map such as { worker: [db-migration], planning: [...] }, not ${JSON.stringify(given)}`, 'skills');
+    } else {
+      for (const [key, list] of Object.entries(given)) {
+        const where = `skills.${key}`;
+        if (key !== 'worker' && key !== 'planning') {
+          error('bad-skills', `${where}: "${key}" is not a skills list; use worker or planning`, where);
+          continue;
+        }
+        if (list === undefined || list === null) continue;
+        if (!Array.isArray(list)) {
+          error('bad-skills', `${where} must be a list such as [db-migration, my-plugin:api-style]`, where);
+          continue;
+        }
+        list.forEach((entry, i) => {
+          const at = `${where}[${i}]`;
+          if (typeof entry !== 'string' || entry.trim() === '') {
+            error('bad-skills', `${at} must be non-empty text such as "db-migration"`, at);
+          } else if (entry.startsWith('/')) {
+            error('bad-skills', `${at}: "${entry}" is the slash-command form; write "${entry.replace(/^\/+/, '')}"`, at);
+          } else if (!/^[A-Za-z0-9_.:/-]+$/.test(entry)) {
+            error('bad-skills', `${at}: "${entry}" may only use letters, digits, "-", "_", ".", ":" and "/"`, at);
+          } else if (skillsLib.isBobbinSkill(entry)) {
+            error('bad-skills', `${at}: "${entry}" is a Bobbin skill; Bobbin skills cannot be listed`, at);
+          } else config.skills[key].push(entry);
+        });
+      }
+    }
+  }
+
   // --- models -----------------------------------------------------------------------------
   function checkModels(given, where) {
     const out = {};
@@ -241,6 +278,8 @@ function validateConfig(data, opts = {}) {
       for (const key of Object.keys(c)) {
         if (key === 'mcp') {
           warn('component-mcp', `Component "${name}": mcp is a top-level setting for all workers; the component's list is ignored`, `${where}.mcp`);
+        } else if (key === 'skills') {
+          warn('component-skills', `Component "${name}": skills is a top-level setting for all workers; the component's list is ignored`, `${where}.skills`);
         } else if (!COMPONENT_KEYS.includes(key)) warn('unknown-key', `Component "${name}": unknown key "${key}" (typo?); it is ignored`, where);
       }
       const out = { paths: [], tests: [], noTests: false, depends_on: [] };

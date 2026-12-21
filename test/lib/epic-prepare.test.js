@@ -307,3 +307,39 @@ test('@epic-execution.prepare no MCP says so in the brief', () => {
     assert.ok(r.brief.includes('You may use no MCP tools.'));
   } finally { cleanup(dir); }
 });
+
+test('@worker-skills.worker brief lists the worker skills after MCP', () => {
+  const dir = tempEpic({ extra: 'skills: { worker: [db-migration, my-plugin:api-style] }\n' });
+  try {
+    const r = P.prepare(dir, 'demo', 'demo.one');
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.ok(r.brief.includes('You may use these skills with the Skill tool: db-migration, my-plugin:api-style.'));
+    assert.ok(r.brief.indexOf('## Skills') > r.brief.indexOf('## MCP'));
+  } finally { cleanup(dir); }
+});
+
+test('@worker-skills.worker brief without skills says none', () => {
+  const dir = tempEpic();
+  try {
+    const r = P.prepare(dir, 'demo', 'demo.one');
+    assert.ok(r.brief.includes('You may use no skills.'));
+  } finally { cleanup(dir); }
+});
+
+test('@worker-skills.worker planning-only skills are not in the brief', () => {
+  const dir = tempEpic({ extra: 'skills: { planning: [doc-review] }\n' });
+  try {
+    const r = P.prepare(dir, 'demo', 'demo.one');
+    assert.ok(r.brief.includes('You may use no skills.'));
+    assert.ok(!r.brief.includes('doc-review'));
+  } finally { cleanup(dir); }
+});
+
+test('@worker-skills.worker fix brief has the skills section', () => {
+  const dir = tempEpic({ extra: 'skills: { worker: [db-migration] }\n' });
+  try {
+    const r = P.prepare(dir, 'demo', 'demo.fix-1');
+    assert.ok(r.brief.includes('## Skills'));
+    assert.ok(r.brief.includes('You may use these skills with the Skill tool: db-migration.'));
+  } finally { cleanup(dir); }
+});

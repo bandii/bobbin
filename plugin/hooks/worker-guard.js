@@ -1,8 +1,9 @@
 'use strict';
-// worker-guard (PreToolUse on Bash and MCP tools). Allows a Bobbin worker only read-only git
+// worker-guard (PreToolUse on Bash, MCP tools and Skill). Allows a Bobbin worker only read-only git
 // commands and `git restore`; the conductor commits, merges and switches branches. A worker may
-// call only the MCP entries listed in bobbin.yaml. Main-session calls are never touched.
-// The git check fails open on any error (a guard, not a security boundary); the MCP check fails closed.
+// call only the MCP entries listed in bobbin.yaml and only the skills in skills.worker; `bobbin:`
+// skills are always blocked. Main-session calls are never touched.
+// The git check fails open on any error (a guard, not a security boundary); the MCP and Skill checks fail closed.
 // Behavior: openspec/specs/worker-guard/spec.md.
 
 const { readHookInput, isWorker } = require('../lib/input.js');
@@ -31,6 +32,37 @@ function checkMcp(input) {
   }
 }
 
+function checkSkill(input) {
+  try {
+    const { isAllowed, isBobbinSkill } = require('../lib/skills.js');
+    const name = input.tool_input && input.tool_input.skill;
+    if (isBobbinSkill(name)) {
+      process.stderr.write(`Workers never run Bobbin skills (\`${name}\`); the conductor runs them. If you need this skill, finish with RESULT: blocked and name \`${name}\`.\n`);
+      return 2;
+    }
+    const gitLib = require('../lib/git.js');
+    const { loadGateConfig } = require('../lib/gate.js');
+    const main = gitLib.mainCheckout(input.cwd || process.cwd());
+    const loaded = loadGateConfig(main);
+    if (!loaded.ok) {
+      process.stderr.write(`${loaded.message}\n`);
+      return 2;
+    }
+    const list = (loaded.config.skills && loaded.config.skills.worker) || [];
+    if (isAllowed(list, name)) return 0;
+    const shown = typeof name === 'string' && name !== '' ? `\`${name}\`` : 'a skill without a name';
+    const allowed = list.length
+      ? `The skills allowed in bobbin.yaml (skills.worker) are: ${list.join(', ')}.`
+      : 'bobbin.yaml allows no skills for workers.';
+    const again = typeof name === 'string' && name !== '' ? ` and name \`${name}\`` : '';
+    process.stderr.write(`Workers may not call ${shown}. ${allowed} If you need this skill, finish with RESULT: blocked${again}.\n`);
+    return 2;
+  } catch (err) {
+    process.stderr.write(`worker-guard could not check the Skill call: ${err && err.message ? err.message : err}\n`);
+    return 2;
+  }
+}
+
 function main() {
   let input;
   try {
@@ -40,6 +72,7 @@ function main() {
   }
   if (!isWorker(input)) return 0;
   if (typeof input.tool_name === 'string' && input.tool_name.startsWith('mcp__')) return checkMcp(input);
+  if (input.tool_name === 'Skill') return checkSkill(input);
   if (input.tool_name !== 'Bash') return 0;
   try {
     const { findBlockedGit } = require('../lib/git-command.js');

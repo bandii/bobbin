@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const gitLib = require('./git.js');
-const { skillsInstalled } = require('./skills.js');
+const { skillsInstalled, permissionRules: skillRules } = require('./skills.js');
 const { DIR, ensureBobbinDir } = require('./bobbin-dir.js');
 const { checkConfig } = require('./validate-config.js');
 const { permissionRules } = require('./mcp.js');
@@ -135,6 +135,8 @@ function neededRules(config) {
   if (config) {
     for (const p of stepPrograms(config)) rules.push(`Bash(${p}:*)`);
     rules.push(...permissionRules(config.mcp));
+    const skills = config.skills || {};
+    rules.push(...skillRules(skills.worker), ...skillRules(skills.planning));
   }
   return [...new Set(rules)];
 }
