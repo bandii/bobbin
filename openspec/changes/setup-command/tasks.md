@@ -25,7 +25,7 @@ Depends: script
 Paths: plugin/commands/setup.md, test/packaging/setup.test.js, test/packaging/inventory.test.js
 Acceptance: `/bobbin:setup` follows the procedure of design decision 8, uses only the setup script for checks, and never writes Claude Code settings, `.gitignore` or git
 
-- [ ] 2.1 Replace `plugin/commands/setup.md` with the procedure of design decision 8. Keep the frontmatter `description`. In the body:
+- [x] 2.1 Replace `plugin/commands/setup.md` with the procedure of design decision 8. Keep the frontmatter `description`. In the body:
   - call `node "${CLAUDE_PLUGIN_ROOT}/scripts/setup.js" check --servers <list>`, and say how to build the list from the session's `mcp__<server>__<tool>` tools;
   - name the init command `openspec init --tools claude --no-animation --no-copilot-cloud`, and the installer `install/install.ps1` and `install/install.sh`;
   - add the story rule as a text edit with the three cases of design decision 4;
@@ -36,7 +36,7 @@ Acceptance: `/bobbin:setup` follows the procedure of design decision 8, uses onl
   - add the headless rule of `go.md`.
 
   Verify with tests in `test/packaging/setup.test.js`, named `@setup-command.command ...`, that read the file: a real `description`; the body names `scripts/setup.js`, `check`, `prepare`, `--servers`, `openspec init --tools claude`, `install.ps1`, `install.sh`, `bobbin:bobbin-scan`, `.claude/settings.json`, `/bobbin:go`, `/bobbin:run`, `/bobbin:report`, `claude plugin update bobbin` and `AskUserQuestion`; the body does not contain `placeholder`; the body contains no `git commit`, `git merge`, `git push` or `git worktree` command line.
-- [ ] 2.2 In `test/packaging/inventory.test.js`, add `scripts/setup.js` to the required parts.
+- [x] 2.2 In `test/packaging/inventory.test.js`, add `scripts/setup.js` to the required parts.
 
   Verify: add `@setup-command.command` to the name of the test `every inventory part is present`, and `node --test --test-name-pattern "@setup-command.command" test/packaging/*.test.js` passes.
 
