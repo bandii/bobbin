@@ -37,7 +37,7 @@ Depends: config
 Paths: plugin/hooks/worker-guard.js, test/packaging/worker-guard.test.js
 Acceptance: without `skills.worker` a worker may call any named skill except `bobbin:` skills, and every other skill check stays as it is
 
-- [ ] 3.1 In `checkSkill` of `plugin/hooks/worker-guard.js`, allow the call when `config.skills.worker` is `null` and the skill name is non-empty text (design decision 8). Keep the order of the checks. Update the header comment.
+- [x] 3.1 In `checkSkill` of `plugin/hooks/worker-guard.js`, allow the call when `config.skills.worker` is `null` and the skill name is non-empty text (design decision 8). Keep the order of the checks. Update the header comment.
 
   Verify with tests in `test/packaging/worker-guard.test.js`, named `@agent-notes.guard ...`: without a `skills` map, `db-migration` exits 0; with only `skills.planning`, an unlisted skill exits 0; with `worker: []`, a skill exits 2 with "allows no skills"; without a `skills` map, `bobbin:conductor` exits 2 and a missing skill name exits 2; an invalid `bobbin.yaml` exits 2. Replace the test `@worker-skills.guard without a skills map every worker skill is blocked`. Keep the other `@worker-skills.guard` tests.
 
