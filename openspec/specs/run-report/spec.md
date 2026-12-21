@@ -60,18 +60,19 @@ For each story the report SHALL show: state (done, running, to do), attempts, mo
 - **THEN** that attempt is timed from its instructions, so a worker that worked 21 seconds shows 21 seconds
 
 ### Requirement: Run totals
-For the change the report SHALL show: stories done out of total, first-attempt pass rate, escalation rate, fix stories and red-epic episodes, questions asked of the human, total tokens per model, estimated cost, number of sessions and total wall-clock time. Next to the wall-clock time it SHALL show the time spent waiting for the human and the active time.
+For the change the report SHALL show: stories done out of total, first-attempt pass rate, escalation rate, fix stories and red-epic episodes, questions asked of the human, total tokens per model, number of sessions and total wall-clock time. Next to the wall-clock time it SHALL show the time spent waiting for the human and the active time.
 
 #### Scenario: Totals
 - **WHEN** a change has six stories, five passed on the first attempt and one was escalated
 - **THEN** the totals show 6/6 done, a first-attempt pass rate of 83% and an escalation rate of 17%
 
-### Requirement: Estimated cost
-The report SHALL compute cost from token counts and the prices in the plugin's `models.json`, SHALL label it as an estimate with the date of the price table, and SHALL show tokens without cost for a model the table does not know.
+#### Scenario: Total tokens per model
+- **WHEN** the conductor used 1,000 input tokens of `claude-opus-5-6` and the workers used 2,000 input tokens of the same model
+- **THEN** the report shows both numbers and a total of 3,000 input tokens for `claude-opus-5-6`
 
-#### Scenario: Unknown model price
-- **WHEN** a transcript used a model missing from the price table
-- **THEN** its tokens are shown and its cost is marked unknown
+#### Scenario: New model version
+- **WHEN** a transcript used a model version that came out after the plugin
+- **THEN** the report shows its tokens under its model ID, like those of any other model
 
 ### Requirement: Missing transcripts
 When transcripts of a run are no longer on disk, the report SHALL say which sessions or stories are missing, show the numbers it can still get from git and `tasks.md`, and mention Claude Code's transcript retention setting.

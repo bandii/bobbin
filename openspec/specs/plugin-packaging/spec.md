@@ -76,11 +76,15 @@ The shared library SHALL load `bobbin.yaml` with a YAML parser bundled inside th
 - **THEN** it receives the parsed data, and a missing file is reported as "no configuration" and not as a crash
 
 ### Requirement: Model list
-The plugin SHALL ship one `models.json` that lists the Claude Code model aliases Bobbin accepts, ordered from weakest to strongest, with a price per token type and the date the prices were taken. The config validator, the conductor and the report SHALL all read this file.
+The plugin SHALL hold one list of the Claude Code model aliases Bobbin accepts, ordered from weakest to strongest: `haiku`, `sonnet`, `opus`, `fable`. The list SHALL hold no model versions and no prices. The config validator, the conductor and the report SHALL all use this list.
 
 #### Scenario: Order used
 - **WHEN** the conductor must pick the stronger of `haiku` and `sonnet`
-- **THEN** it picks the one listed later in `models.json`
+- **THEN** it picks `sonnet`, the one listed later
+
+#### Scenario: New version of a known model
+- **WHEN** Claude Code starts to use a newer version for the alias `opus`
+- **THEN** a `bobbin.yaml` with `worker: opus` stays valid, and the plugin needs no change
 
 ### Requirement: Tested versions
 The plugin SHALL ship a `tested-versions.json` that names the OpenSpec version it was tested with and the minimum Node.js version, for use by the installer and setup.
