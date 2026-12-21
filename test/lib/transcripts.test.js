@@ -327,3 +327,34 @@ test('@report.time an end_turn followed 4 minutes later by a human prompt is a 4
   const [run2] = T.findRuns(d2, 'demo');
   assert.strictEqual(run2.waitMs, 2 * 60 * 1000);
 });
+
+test('@report.time active time splits into workers building, checks only and conductor alone', () => {
+  const d = tmp();
+  conductor(d, 's1', [
+    RUN(at(0)),
+    tool('c1', 'Bash', { command: 'node epic.js prepare demo.a --change demo' }, 'm1', at(0, 5)),
+    result('c1', at(0, 10)),
+    tool('c2', 'Bash', { command: 'node tier.js component demo.a --change demo', run_in_background: true }, 'm2', at(4)),
+    result('c2', at(4, 1), 'running in background'),
+    endTurn(at(4, 2)),
+    note('c2', at(7)),
+    tool('c3', 'Bash', { command: 'node tier.js full demo' }, 'm3', at(8)),
+    result('c3', at(10)),
+    tool('q1', 'AskUserQuestion', { questions: [] }, 'm4', at(10)),
+    result('q1', at(12)),
+    tool('c4', 'Bash', { command: 'node epic.js merge demo.a --change demo' }, 'm5', at(12, 30)),
+    result('c4', at(13)),
+  ]);
+  workerFile(d, 's1', 'agent-1', [
+    user(brief('demo.a'), at(1)),
+    asst('w1', 'claude-haiku-5-5', { input_tokens: 1, output_tokens: 1 }, [{ type: 'text', text: 'STORY: demo.a\nRESULT: done' }], at(5)),
+  ]);
+  const [run] = T.findRuns(d, 'demo');
+  const MIN = 60 * 1000;
+  assert.strictEqual(run.waitMs, 2 * MIN);
+  assert.strictEqual(run.split.buildingMs, 4 * MIN);
+  assert.strictEqual(run.split.checkingMs, 4 * MIN);
+  assert.strictEqual(run.split.conductorMs, 3 * MIN);
+  assert.deepStrictEqual(run.split.component, { runs: 1, ms: 3 * MIN, longestMs: 3 * MIN });
+  assert.deepStrictEqual(run.split.full, { runs: 1, ms: 2 * MIN, longestMs: 2 * MIN });
+});

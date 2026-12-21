@@ -325,3 +325,15 @@ test('@report.time compute: times are the same when computed twice, and missing 
   assert.equal(none.waiting, 'missing');
   assert.equal(none.active, 'missing');
 });
+
+test('@report.time compute: sums the split of the active time over sessions, null for old data', () => {
+  const runs = (n, m, l) => ({ runs: n, ms: m * MIN, longestMs: l * MIN });
+  const split = (b, c, k, comp, full) => ({ buildingMs: b * MIN, checkingMs: c * MIN, conductorMs: k * MIN, component: comp, full });
+  const r = compute(base({ sessions: [
+    timed([], { split: split(5, 20, 5, runs(2, 10, 6), runs(1, 8, 8)) }),
+    timed([], { split: split(1, 2, 3, runs(1, 1, 1), runs(2, 4, 3)) }),
+  ] }));
+  assert.deepEqual(r.totals.split, split(6, 22, 8, runs(3, 11, 6), runs(3, 12, 8)));
+  assert.equal(compute(base({ sessions: [timed([])] })).totals.split, null);
+  assert.equal(compute(base({})).totals.split, 'missing');
+});

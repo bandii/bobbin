@@ -75,11 +75,30 @@ function render(report, { date } = {}) {
     ['Red-epic episodes', count(t.redEpisodes)],
     ['Questions', count(t.questions)],
     ['Sessions', count(t.sessions)],
+  ];
+  out.push(...table(['Number', 'Value'], totalRows), '');
+
+  out.push('## Time', '');
+  const timeRows = [
     ['Wall-clock time', duration(t.wallClock)],
     ['Waiting for the human', duration(t.waiting)],
     ['Active time', duration(t.active)],
   ];
-  out.push(...table(['Number', 'Value'], totalRows), '');
+  const sp = t.split;
+  if (sp && !isWord(sp)) {
+    const checkRow = (c) => (c.runs ? `${duration(c.ms)} in ${c.runs} run${c.runs === 1 ? '' : 's'}, longest ${duration(c.longestMs)}` : 'none');
+    timeRows.push(
+      ['- workers building', duration(sp.buildingMs)],
+      ['- checks only (no worker running)', duration(sp.checkingMs)],
+      ['- conductor alone', duration(sp.conductorMs)],
+      ['Story checks (component)', checkRow(sp.component)],
+      ['Full-suite checks', checkRow(sp.full)],
+    );
+  }
+  out.push(...table(['Part', 'Time'], timeRows), '');
+  if (sp && !isWord(sp)) {
+    out.push('The three `-` rows add up to the active time. Check rows count each run in full, so they can overlap with workers and with each other.', '');
+  }
 
   out.push(`## Estimated cost (USD, prices of ${report.prices_date})`, '');
   if (isWord(t.tokens)) {

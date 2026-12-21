@@ -188,10 +188,23 @@ function compute(data) {
   // Run interval per session; old data without it falls back to the whole session.
   let sessionTime = 0;
   let waiting = 0;
+  // Split of the active time; null when no session has one (old data).
+  let split = null;
+  const checkRuns = () => ({ runs: 0, ms: 0, longestMs: 0 });
   for (const s of sessions) {
     if (s.runStart && s.runEnd) {
       sessionTime += ms(s.runStart, s.runEnd) || 0;
       waiting += s.waitMs || 0;
+      if (s.split) {
+        if (!split) split = { buildingMs: 0, checkingMs: 0, conductorMs: 0, component: checkRuns(), full: checkRuns() };
+        for (const k of ['buildingMs', 'checkingMs', 'conductorMs']) split[k] += s.split[k] || 0;
+        for (const k of ['component', 'full']) {
+          const from = s.split[k] || checkRuns();
+          split[k].runs += from.runs;
+          split[k].ms += from.ms;
+          split[k].longestMs = Math.max(split[k].longestMs, from.longestMs);
+        }
+      }
     } else {
       sessionTime += ms(s.start, s.end) || 0;
     }
@@ -223,6 +236,7 @@ function compute(data) {
       wallClock: noSessions ? MISSING : sessionTime,
       waiting: noSessions ? MISSING : waiting,
       active: noSessions ? MISSING : Math.max(0, sessionTime - waiting),
+      split: noSessions ? MISSING : split,
       tokens: noSessions
         ? MISSING
         : {

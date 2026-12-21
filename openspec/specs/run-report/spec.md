@@ -105,3 +105,10 @@ Wall-clock time SHALL count only the run: in each session, from the `/bobbin:run
 #### Scenario: Idle until the next prompt
 - **WHEN** the conductor ended its turn with nothing running, and the human typed the next prompt for the run 4 minutes later
 - **THEN** the 4 minutes count as waiting for the human
+
+### Requirement: Time split
+The report SHALL show the run times in a Time section of their own. It SHALL split the active time into three parts that add up to it: workers building (a worker of the change ran), checks only (a `tier.js` check of the change ran and no worker did), and conductor alone (the rest). For story checks (component) and full-suite checks it SHALL show the number of runs, their summed time and the longest run. A check is timed from its call to its result, or to its notification when it ran in the background. Sessions without the timing data SHALL show only wall-clock, waiting and active time.
+
+#### Scenario: Checks run one after another
+- **WHEN** workers built for 3 minutes in all, and the conductor then ran a component check and a full-suite check of 2 minutes each after every merge
+- **THEN** the Time section shows most of the active time as checks only, with the number of runs and the longest run of each kind

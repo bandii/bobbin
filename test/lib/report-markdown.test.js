@@ -116,3 +116,30 @@ test('@report.time render shows wall-clock, waiting and active time of a run', (
   assert.match(md, /\| Waiting for the human \| 2m 0s \|/);
   assert.match(md, /\| Active time \| 28m 0s \|/);
 });
+
+test('@report.time render shows the split of the active time and the check runs', () => {
+  const MIN = 60000;
+  const r = compute(base({
+    stories: [story('a')],
+    sessions: [session([worker('demo.a', 'haiku')], {
+      runStart: '2026-12-19T09:00:00.000Z',
+      runEnd: '2026-12-19T09:30:00.000Z',
+      waits: [],
+      waitMs: 0,
+      split: {
+        buildingMs: 5 * MIN, checkingMs: 20 * MIN, conductorMs: 5 * MIN,
+        component: { runs: 2, ms: 10 * MIN, longestMs: 6 * MIN },
+        full: { runs: 0, ms: 0, longestMs: 0 },
+      },
+    })],
+  }));
+  const md = render(r, { date: DATE });
+  assert.ok(md.includes('## Time'));
+  assert.match(md, /\| - workers building \| 5m 0s \|/);
+  assert.match(md, /\| - checks only \(no worker running\) \| 20m 0s \|/);
+  assert.match(md, /\| - conductor alone \| 5m 0s \|/);
+  assert.match(md, /\| Story checks \(component\) \| 10m 0s in 2 runs, longest 6m 0s \|/);
+  assert.match(md, /\| Full-suite checks \| none \|/);
+  const old = render(compute(base({ stories: [story('a')], sessions: [session([])] })), { date: DATE });
+  assert.ok(!old.includes('workers building'));
+});

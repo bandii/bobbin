@@ -361,8 +361,9 @@ function runTiming(entries, change, workers, sum) {
   if (runStart === null) runStart = Date.parse(sum.start);
   if (!Number.isFinite(runStart)) return { runStart: null, runEnd: null, waits: [], waitMs: 0 };
 
-  const calls = new Map(); // tool_use id -> { run, bg, ask, at }
+  const calls = new Map(); // tool_use id -> { run, bg, ask, at, tier }
   const hard = []; // workers and background calls: always run time
+  const checks = []; // { form, at, end } per tier.js call of the change
   const turns = []; // conductor turns set off by a notification or hand-back
   const questions = [];
   const gaps = [];
@@ -377,7 +378,10 @@ function runTiming(entries, change, workers, sum) {
         const cmd = b.input && typeof b.input.command === 'string' ? b.input.command : '';
         const run = b.name === 'Bash' && (cmd.includes('epic.js') || cmd.includes('tier.js')) && cmd.includes(change);
         const bg = b.name === 'Bash' && !!(b.input && b.input.run_in_background === true);
-        calls.set(b.id, { run, bg, ask: b.name === 'AskUserQuestion', at: t });
+        const fm = run && cmd.includes('tier.js') ? /\btier\.js\s+(?:\S+\s+)*?(full|component)\b/.exec(cmd) : null;
+        const tier = fm ? { form: fm[1], at: t, end: null } : null;
+        if (tier && t !== null) checks.push(tier);
+        calls.set(b.id, { run, bg, ask: b.name === 'AskUserQuestion', at: t, tier });
         if (run && t !== null) activity = Math.max(activity, t);
       }
       if (t !== null && e.message && e.message.stop_reason === 'end_turn') {
@@ -390,6 +394,7 @@ function runTiming(entries, change, workers, sum) {
         if (!c || t === null) continue;
         if (c.ask && c.at !== null) questions.push([c.at, t]);
         if (c.run) activity = Math.max(activity, t);
+        if (c.tier && !c.bg && c.tier.end === null) c.tier.end = t;
       }
       const text = messageText(e);
       if (text.includes('<task-notification>')) {
@@ -398,6 +403,7 @@ function runTiming(entries, change, workers, sum) {
         if (c && t !== null) {
           if (c.bg && c.at !== null) hard.push([c.at, t]);
           if (c.run) activity = Math.max(activity, t);
+          if (c.tier && c.tier.end === null) c.tier.end = t;
         }
       }
       if (t !== null) {
@@ -426,11 +432,31 @@ function runTiming(entries, change, workers, sum) {
   // An open question is never conductor work, even inside a turn set off by a notification.
   const busy = union([...hard, ...subtract(union(turns), asked)]);
   const waits = subtract(union([...asked, ...gaps.map(clip)]), busy);
+  // Active time split into parts that add up: a worker ran, else a check ran, else the conductor.
+  const length = (list) => list.reduce((n, [a, b]) => n + (b - a), 0);
+  const active = subtract([[runStart, runEnd]], waits);
+  const building = subtract(union(workers.map((w) => clip([Date.parse(w.start), Date.parse(w.end)]))
+    .filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b))), waits);
+  const done = checks.filter((c) => c.end !== null);
+  const checking = subtract(subtract(union(done.map((c) => clip([c.at, c.end]))), building), waits);
+  const runs = (form) => {
+    const list = done.filter((c) => c.form === form).map((c) => c.end - c.at);
+    return { runs: list.length, ms: list.reduce((n, x) => n + x, 0), longestMs: list.length ? Math.max(...list) : 0 };
+  };
+  const buildingMs = length(building);
+  const checkingMs = length(checking);
   return {
     runStart: new Date(runStart).toISOString(),
     runEnd: new Date(runEnd).toISOString(),
     waits,
-    waitMs: waits.reduce((n, [a, b]) => n + (b - a), 0),
+    waitMs: length(waits),
+    split: {
+      buildingMs,
+      checkingMs,
+      conductorMs: Math.max(0, length(active) - buildingMs - checkingMs),
+      component: runs('component'),
+      full: runs('full'),
+    },
   };
 }
 
