@@ -31,10 +31,10 @@ Depends: config
 Paths: plugin/agents/bobbin-worker.md, plugin/lib/epic-prepare.js, test/packaging/worker.test.js, test/lib/epic-prepare.test.js
 Acceptance: the worker agent has the `Skill` tool and rule 9 of design decision 7, and every brief has a `## Skills` section as in design decision 6
 
-- [ ] 3.1 In `plugin/agents/bobbin-worker.md`, remove `Skill` from `disallowedTools` and add rule 9 of design decision 7 after rule 8.
+- [x] 3.1 In `plugin/agents/bobbin-worker.md`, remove `Skill` from `disallowedTools` and add rule 9 of design decision 7 after rule 8.
 
   Verify with tests in `test/packaging/worker.test.js`: rename the test `disallowedTools lists exactly the five tools` to `@worker-skills.worker disallowedTools lists exactly the four tools` and expect `['Agent', 'NotebookEdit', 'WebFetch', 'WebSearch']`; add `@worker-skills.worker body has the skill rule`, which checks that the body says to use only the listed skills, that a hook blocks the others, and that a skill does not lift the rules.
-- [ ] 3.2 In `plugin/lib/epic-prepare.js`, add `skillsLine(config)`, which reads `config.skills.worker`, and push a `## Skills` section right after the `## MCP` section in `buildBrief` (design decision 6).
+- [x] 3.2 In `plugin/lib/epic-prepare.js`, add `skillsLine(config)`, which reads `config.skills.worker`, and push a `## Skills` section right after the `## MCP` section in `buildBrief` (design decision 6).
 
   Verify with tests in `test/lib/epic-prepare.test.js`, named `@worker-skills.worker ...`, built like the MCP brief tests: with `skills: { worker: [db-migration, my-plugin:api-style] }` the brief contains `You may use these skills with the Skill tool: db-migration, my-plugin:api-style.`; without `skills` it contains `You may use no skills.`; with only `skills: { planning: [doc-review] }` it contains `You may use no skills.` and not `doc-review`; a fix story's brief contains the same section; `## Skills` comes after `## MCP`.
 

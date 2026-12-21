@@ -30,10 +30,17 @@ test('@worker-mcp.worker frontmatter has no tools line', () => {
   assert.ok(!('tools' in front));
 });
 
-test('@worker-mcp.worker disallowedTools lists exactly the five tools', () => {
+test('@worker-skills.worker disallowedTools lists exactly the four tools', () => {
   const { front } = split(fs.readFileSync(FILE, 'utf8'));
   const list = front.disallowedTools.split(',').map((s) => s.trim()).sort();
-  assert.deepEqual(list, ['Agent', 'NotebookEdit', 'Skill', 'WebFetch', 'WebSearch']);
+  assert.deepEqual(list, ['Agent', 'NotebookEdit', 'WebFetch', 'WebSearch']);
+});
+
+test('@worker-skills.worker body has the skill rule', () => {
+  const { body } = split(fs.readFileSync(FILE, 'utf8'));
+  assert.match(body, /Use only the skills the conductor lists/);
+  assert.match(body, /A hook blocks every other skill/);
+  assert.match(body, /A skill does not lift these rules/);
 });
 
 test('@worker-mcp.worker body has the MCP rule', () => {
