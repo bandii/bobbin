@@ -44,6 +44,8 @@ When `bobbinDir.gitignore` is false, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/se
 
 Run `check --servers <list>` again. Show the rules of `permissions`, which are present and which are missing. Say the missing ones go in `.claude/settings.json` or in the user's own settings. Show them as text; do not write them.
 
+When `bobbin.yaml` has `notes`, tell the human to add a `Skill(<name>)` rule for each skill that the `notes` name (overall, role and component notes). Without the rule, Claude Code may deny the call. Setup does not find these names itself, because notes are free text.
+
 Show the MCP warnings: `mcp.missing` (servers in `bobbin.yaml` that this session lacks), and `mcp.unlisted` as a hint (servers the session has that `bobbin.yaml` does not name). When `mcp.none` is true, say the session has no MCP server. Say that an editor's own MCP server (JetBrains, VS Code and others) gives workers editing and refactoring tools, and that the user enables it in the editor and adds it with `claude mcp add`, using the command the editor shows.
 
 For `mcp.unlisted`, tell the user to add the servers workers should use to the `mcp` list of `bobbin.yaml`, and show the entry, for example `mcp: [context7, jetbrains]`. An entry is a plain string: a server name, or `server/tool` for one tool, such as `github/get_file_contents`. Setup does not guess which server is an IDE server and changes no file for it.

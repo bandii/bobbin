@@ -29,6 +29,13 @@ test('@setup-command.command the body gives the IDE MCP hint', () => {
   assert.ok(!text.includes('server:'));
 });
 
+test('@agent-notes.texts the permissions section asks for a Skill rule per skill in the notes', () => {
+  const section = text.slice(text.indexOf('## 6. Permissions'), text.indexOf('## 7. Summary'));
+  assert.ok(section.includes('`Skill(<name>)`'));
+  assert.ok(section.includes('`notes`'));
+  assert.match(section, /Setup does not find these names itself/);
+});
+
 test('@setup-command.command the body has no git write command line', () => {
   assert.doesNotMatch(text, /git (commit|merge|push|worktree)/);
   assert.match(text, /no `commit`, `merge`, `push` or `worktree`/);

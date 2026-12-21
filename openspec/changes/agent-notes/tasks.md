@@ -60,10 +60,10 @@ Depends: config
 Paths: plugin/skills/planning/SKILL.md, plugin/commands/setup.md, test/packaging/planning-skill.test.js, test/packaging/setup.test.js
 Acceptance: the planning skill follows design decision 10 and the setup command follows design decision 11
 
-- [ ] 5.1 In `plugin/skills/planning/SKILL.md`, extend step 4 to read the overall notes (text, `{ file }` or `notes.overall`) and to ignore `notes.worker` and `notes.conductor`. Change the **Skills** line in step 5 to the three cases of design decision 10. Keep the sentence that a skill does not lift the rules, and say the same for notes.
+- [x] 5.1 In `plugin/skills/planning/SKILL.md`, extend step 4 to read the overall notes (text, `{ file }` or `notes.overall`) and to ignore `notes.worker` and `notes.conductor`. Change the **Skills** line in step 5 to the three cases of design decision 10. Keep the sentence that a skill does not lift the rules, and say the same for notes.
 
   Verify in `test/packaging/planning-skill.test.js` with tests named `@agent-notes.texts ...`: the text names `notes.overall`; it says not to follow the worker and conductor notes; without a list it allows only the skills the overall notes name; with an empty list it calls no skills. Replace the test `@worker-skills.planning empty list means no skills`.
-- [ ] 5.2 In section 6 of `plugin/commands/setup.md`, tell the human to add a `Skill(<name>)` rule for each skill that `notes` in `bobbin.yaml` name, and say that setup does not find these names itself.
+- [x] 5.2 In section 6 of `plugin/commands/setup.md`, tell the human to add a `Skill(<name>)` rule for each skill that `notes` in `bobbin.yaml` name, and say that setup does not find these names itself.
 
   Verify in `test/packaging/setup.test.js` with a test named `@agent-notes.texts ...`: the body mentions `Skill(<name>)` and `notes` in the permissions section.
 
