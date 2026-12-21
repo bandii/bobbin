@@ -18,7 +18,7 @@ Depends: script
 Paths: plugin/commands/go.md, test/packaging/go.test.js, test/packaging/inventory.test.js
 Acceptance: `/bobbin:go` exists, resolves its argument and acts on each step of the go script as in design decisions 2 and 5, and never commits or merges
 
-- [ ] 2.1 Create `plugin/commands/go.md` with frontmatter `description` and `argument-hint: [change | file | text]`. In the body:
+- [x] 2.1 Create `plugin/commands/go.md` with frontmatter `description` and `argument-hint: [change | file | text]`. In the body:
   - resolve the argument in the order of design decision 2, and pass only a valid change name to `node "${CLAUDE_PLUGIN_ROOT}/scripts/go.js"`;
   - act on each `step` as in the table of design decision 5, calling the skills `openspec-propose`, `bobbin:planning`, `bobbin:conductor` and `openspec-archive-change` with the `Skill` tool;
   - stop with the skill name and the installer hint when `skills` shows a needed skill is missing;
@@ -26,7 +26,7 @@ Acceptance: `/bobbin:go` exists, resolves its argument and acts on each step of 
   - add the headless rule: when `AskUserQuestion` is not available or returns no answer, write a summary of the state and the next step, and end.
 
   Verify with tests in `test/packaging/go.test.js`, named `@guided-flow.command ...`, that read the file: the frontmatter has a real `description` and the `argument-hint`; the body names `scripts/go.js`, the four skill names, every step name of design decision 3, `report.js`, `--save` and `AskUserQuestion`; the body contains no `git commit`, `git merge`, `git push` or `git worktree` command line.
-- [ ] 2.2 In `test/packaging/inventory.test.js`, add `commands/go.md` and `scripts/go.js` to the required parts.
+- [x] 2.2 In `test/packaging/inventory.test.js`, add `commands/go.md` and `scripts/go.js` to the required parts.
 
   Verify: add `@guided-flow.command` to the name of the test `every inventory part is present`, and `node --test --test-name-pattern "@guided-flow.command" test/packaging/*.test.js` passes.
 
