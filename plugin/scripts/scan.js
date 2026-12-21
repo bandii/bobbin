@@ -2,7 +2,8 @@
 // Scan script for bobbin-scan: prints ONE JSON line on stdout and never changes a file itself.
 //   node scan.js detect
 //   node scan.js try '<step JSON>'
-//   node scan.js validate [--stdin]
+//   node scan.js validate [--file <path inside .bobbin/>]
+// detect and try change no file; validate --file may create .bobbin/.gitignore (ensureBobbinDir).
 // Exit 0 done (try: the step ran, whatever its exit code), 1 validate found errors, 2 cannot run
 // or bad arguments. Internal helper for the bobbin-scan skill, not a user CLI.
 // Behavior: openspec/changes/scan (Decision 5).
@@ -18,24 +19,28 @@ function print(result) {
 
 function parseArgs(argv) {
     const positional = [];
-    let stdin = false;
-    for (const a of argv) {
-        if (a === '--stdin') stdin = true;
-        else if (a.startsWith('--')) throw new Error(`unknown option ${a}`);
+    let file = null;
+    for (let i = 0; i < argv.length; i++) {
+        const a = argv[i];
+        if (a === '--file') {
+            i++;
+        if (i >= argv.length || argv[i] === '') throw new Error('--file needs a path');
+            file = argv[i];
+        }else if (a.startsWith('--')) throw new Error(`unknown option ${a}`);
         else positional.push(a);
     }
     const [sub, ...rest] = positional;
     if (sub === 'detect') {
-        if (rest.length || stdin) throw new Error('usage: scan.js detect');
+        if (rest.length || file !== null) throw new Error('usage: scan.js detect');
         return {sub};
     }
     if (sub === 'try') {
-        if (rest.length !== 1 || stdin) throw new Error("usage: scan.js try '<step JSON>'");
+        if (rest.length !== 1 || file !== null) throw new Error("usage: scan.js try '<step JSON>'");
         return {sub, json: rest[0]};
     }
     if (sub === 'validate') {
-        if (rest.length) throw new Error('usage: scan.js validate [--stdin]');
-        return {sub, stdin};
+        if (rest.length) throw new Error('usage: scan.js validate [--file <path inside .bobbin/>]');
+        return {sub, file};
     }
     throw new Error(`unknown subcommand ${sub === undefined ? '(none)' : sub}; use "detect", "try" or "validate"`);
 }
@@ -43,7 +48,7 @@ function parseArgs(argv) {
 // Tracked files plus new files that git does not ignore, as `/` paths.
 function listFiles(root) {
     const out = require('../lib/git.js').git(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], root);
-    return [...new Set(out.split('\0').filter(Boolean))];
+    return [...new Set(out.split('\0').filter(Boolean))].filter((f) => f !== '.bobbin' && !f.startsWith('.bobbin/'));
 }
 
 function readExisting(root) {
@@ -57,8 +62,17 @@ function readExisting(root) {
     return loaded.data;
 }
 
+function readRawConfig(root) {
+    try {
+        return fs.readFileSync(path.join(root, 'bobbin.yaml'), 'utf8');
+    } catch (err) {
+        if (err.code === 'ENOENT') return null;
+        throw err;
+    }
+}
+
 function detect(root) {
-    const {detectProjects, buildProposal} = require('../lib/scan.js');
+    const {detectProjects, buildProposal, componentsStyle} = require('../lib/scan.js');
     const files = listFiles(root);
     const readFile = (f) => {
         try {
@@ -69,7 +83,8 @@ function detect(root) {
     };
     const projects = detectProjects(files, readFile);
     const existing = readExisting(root);
-    const result = buildProposal(projects, files, existing);
+    const result = buildProposal(projects, files, existing);const raw = readRawConfig(root);
+    if (result.existing && raw !== null) result.existing.componentsStyle = componentsStyle(raw);
     print({
         ok: true,
         projects,
@@ -122,16 +137,29 @@ async function tryStep(root, json) {
     return 0;
 }
 
-function validate(root, useStdin) {
+function validate(root, file) {
     const {parseConfig} = require('../lib/config.js');
     const {validateConfig} = require('../lib/validate-config.js');
     let text;
-    if (useStdin) text = fs.readFileSync(0, 'utf8');
-    else {
+    if (file !== null) {
+        const {DIR, ensureBobbinDir} = require('../lib/bobbin-dir.js');
+        const abs = path.resolve(root, file);
+        const rel = path.relative(path.join(root, DIR), abs);
+        if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+            throw new Error(`--file must be a path inside ${DIR}/, got ${file}`);
+        }
+        ensureBobbinDir(root);
+        try {
+            text = fs.readFileSync(abs, 'utf8');
+        } catch (err) {
+            if (err.code === 'ENOENT') throw new Error(`${file} not found`);
+            throw err;
+        }
+    }else {
         try {
             text = fs.readFileSync(path.join(root, 'bobbin.yaml'), 'utf8');
         } catch (err) {
-            if (err.code === 'ENOENT') throw new Error('bobbin.yaml not found; pass the YAML on stdin with --stdin');
+            if (err.code === 'ENOENT') throw new Error('bobbin.yaml not found; pass --file <path inside .bobbin/>');
             throw err;
         }
     }
@@ -154,7 +182,7 @@ async function main() {
         const root = require('../lib/git.js').mainCheckout(process.cwd());
         if (args.sub === 'detect') return detect(root);
         if (args.sub === 'try') return await tryStep(root, args.json);
-        return validate(root, args.stdin);
+        return validate(root, args.file);
     } catch (err) {
         print({ok: false, error: err && err.message ? err.message : String(err)});
         return 2;
