@@ -73,7 +73,7 @@ Depends: brief, guard, conductor, texts
 Paths: docs/design.md, README.md, docs/examples/compound-engineering.md
 Acceptance: the docs describe the three roles, who gets which note, the opt-in skill limit and its risk, and no page says that a missing list blocks skills
 
-- [ ] 6.1 In `docs/design.md`:
+- [x] 6.1 In `docs/design.md`:
   - In the example config of §5.1, show `notes` with the three roles, one of them a pointer. Correct the comments of the `skills` map.
   - In the rule on `notes` and `test_tagging`, describe the roles, the short form, who gets which note, that the text can name skills and files, and that notes do not lift Bobbin's rules.
   - In the **Skills** rule, describe the opt-in limit with the cases of design decision 7, and the planning cases of design decision 10.
@@ -81,9 +81,9 @@ Acceptance: the docs describe the three roles, who gets which note, the opt-in s
   - In the permission text of §4, add the reminder of design decision 11.
 
   Verify: `grep -n "overall:" docs/design.md` finds the example and `grep -n "conductorNotes" docs/design.md` finds the run section; `grep -n "No list means no skills" docs/design.md` finds nothing.
-- [ ] 6.2 In `README.md`, add a short section on notes: the three roles with one line each, the short form, and that a note is guidance and not a guard, so anything that must pass belongs in the verify steps. Correct the "`worker-guard` and skills" bullet and the skill limits: any skill except `bobbin:` without a list, `skills: { worker: [...] }` to limit, `skills: { worker: [] }` for none, and the wider subagent gap without a list.
+- [x] 6.2 In `README.md`, add a short section on notes: the three roles with one line each, the short form, and that a note is guidance and not a guard, so anything that must pass belongs in the verify steps. Correct the "`worker-guard` and skills" bullet and the skill limits: any skill except `bobbin:` without a list, `skills: { worker: [...] }` to limit, `skills: { worker: [] }` for none, and the wider subagent gap without a list.
 
   Verify: `grep -n "conductor:" README.md` and `grep -n "worker: \[\]" README.md` each find a line.
-- [ ] 6.3 In `docs/examples/compound-engineering.md`, correct the statements that are no longer true. Say that a note is enough to use a skill, and that the `skills` map shown is the optional strict form. Do not add a new sample.
+- [x] 6.3 In `docs/examples/compound-engineering.md`, correct the statements that are no longer true. Say that a note is enough to use a skill, and that the `skills` map shown is the optional strict form. Do not add a new sample.
 
   Verify: `grep -n "bobbin.yaml" docs/examples/compound-engineering.md` finds the text on `notes`; every sentence that says workers may call only listed skills also names the `skills.worker` setting.
