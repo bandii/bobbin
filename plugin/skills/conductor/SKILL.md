@@ -14,7 +14,7 @@ Call them by absolute path. Each prints one JSON line.
 - `node "${CLAUDE_PLUGIN_ROOT}/scripts/epic.js" <subcommand> ...`. Exit 0 is ok, 1 is a reported problem (see `stage`, `errors`, `files`, `message`), 2 is an error with nothing changed (see `error`).
   - `start <change> [--hint sequential|<n>]`: checks `bobbin.yaml` and the stories, creates the epic branch and worktree if missing. Returns `resumed`, `limit`, `note`, `warnings`, `stories` (each with `id`, `title`, `state` of done, running or todo, `models` with `worker` and `escalator`, and `leftover`), `fixes` (leftover fix worktrees), `conductorNotes` (a list of texts from `bobbin.yaml`, empty without notes) and `parkedLessons` (lessons parked by an earlier run, empty when there are none).
   - `ready <change> --running <ids> --held <ids> --limit <n>`: ids are comma separated. Returns `dispatch` (ids to start now), `waiting` (each with a reason), `done` and `stuck`.
-  - `prepare <story-id> --change <change>`: creates the story worktree from the epic tip. Returns `worktree`, `paths`, `model`, `fix` and `brief`. Exit 1 with `stage: worktree-exists` means discard first.
+  - `prepare <story-id> --change <change>`: creates the story worktree from the epic tip. Returns `worktree`, `paths`, `model`, `fix` and `brief`. `model` holds `worker`, `escalator` and `component`. For a fix story, `model.component` is the model of the first attempt when it is not `null`; then `retries.worker` plus `retries.escalator` attempts follow with `model.worker`. Exit 1 with `stage: worktree-exists` means discard first.
   - `discard <story-id> --change <change>`: removes the worktree and branch. Safe when there is nothing to remove.
   - `commit-plan <change> --message <text>`: validates the epic's `tasks.md` and commits the change folder in the epic worktree.
   - `lessons <change> [--park <text> --topic <topic> | --clear]`: without options it returns `parked` (the parked lines) and `owned` (whether `openspec/lessons.md` belongs to a component of `bobbin.yaml`, `null` when the config is invalid). `--park` adds one line, `--clear` removes the parked file. Both return the same result. `--park` and `--clear` never go together.
@@ -64,7 +64,7 @@ Keep these in the conversation: attempts per story, failure notes per story, hel
 
 A lesson is a short piece of advice for the planner of later changes, kept in the committed memo `openspec/lessons.md`. You draft lessons from friction in this run. You do not edit `bobbin.yaml` and you do not commit anything: the human commits the memo.
 
-**Friction** is a retry, an escalation, a held or failed story, a question to the human, or a fix story. A run without friction drafts nothing, says nothing about lessons, and parks nothing.
+**Friction** is a retry, an escalation, a held or failed story, a question to the human, or a fix story. A verify-gate block that the worker fixes in the same attempt is not friction. A run without friction drafts nothing, says nothing about lessons, and parks nothing.
 
 Content rules:
 - A lesson is about this repository only. No general advice.
@@ -124,9 +124,9 @@ When `AskUserQuestion` is not available or returns no answer, the lines stay par
    - Attempts used up: hold the story and ask the failed-story question (step 7). The worktree is already removed.
 6. **Lock and fix stories.** A failed tier 3 run locks the epic. Starting the next fix attempt is the only thing that runs on it.
    - Name the fix story `<change>.fix-<n>`. `n` starts at 1 in this session and grows by one for each new fix story.
-   - Call `epic.js prepare <change>.fix-<n> --change <change>` directly. Do not use `ready`: a fix story ignores path overlap and the worker limit. Only one fix story runs at a time. Use its `model` (the fixer model) for every attempt. Start a worker as in step 3, with the brief, the failing full-run output and the notes of earlier fix attempts.
+   - Call `epic.js prepare <change>.fix-<n> --change <change>` directly. Do not use `ready`: a fix story ignores path overlap and the worker limit. Only one fix story runs at a time. Models: when `model.component` is not `null`, the first attempt uses `model.component` (the component fixer). Then `retries.worker` plus `retries.escalator` attempts follow, all with `model.worker`. Say which model each attempt uses. Start a worker as in step 3, with the brief, the failing full-run output and the notes of earlier fix attempts.
    - When it returns `done`, run `tier.js land` for it as in step 4. A green landing unlocks the epic: go to step 3. Stage `full` is a failed fix attempt, so `discard`, then a new attempt with the new output. On exit 3, start `tier.js full <change>` in the background. If it waits (exit 3 again), handle it as in "A waiting full run": it is not a red run and not a failed fix attempt. When it passes, unlock the epic. When it fails, that is a failed fix attempt. Every other stage is handled as in step 4.
-   - A fix story gets `retries.worker` plus `retries.escalator` attempts in total, all with the fixer model.
+   - A fix story gets `retries.worker` plus `retries.escalator` attempts after the first one, with `model.worker`. When `model.component` is `null`, the first of them is the first attempt.
    - Attempts used up, or the diff touches `bobbin.yaml` or the change folder: keep the epic locked and ask (step 7). Say the failing step and its output.
 7. **Ask the human.** Use the `AskUserQuestion` tool. Other stories keep running while a question is open. Each question says what happened, the story, the stage, the attempts used, and each option with its effect.
    - Failed story (attempts used up), options:

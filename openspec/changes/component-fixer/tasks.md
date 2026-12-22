@@ -37,10 +37,10 @@ Paths: plugin/skills/conductor/SKILL.md, test/packaging/conductor.test.js
 Depends: epic-script
 Acceptance: the conductor skill uses the component fixer once and then the top-level fixer, and says that a gate block alone is not friction
 
-- [ ] 3.1 In `plugin/skills/conductor/SKILL.md`, update `prepare` under "Scripts" and step 6. For a fix story, `model.component` is the model of the first attempt when it is not `null`. Then `retries.worker` plus `retries.escalator` attempts follow with `model.worker`. Say which model each attempt uses.
+- [x] 3.1 In `plugin/skills/conductor/SKILL.md`, update `prepare` under "Scripts" and step 6. For a fix story, `model.component` is the model of the first attempt when it is not `null`. Then `retries.worker` plus `retries.escalator` attempts follow with `model.worker`. Say which model each attempt uses.
 
   Verify in `test/packaging/conductor.test.js` with `@component-fixer step 6 names model.component for the first attempt and the attempts after it`. The test also checks that the texts "(the fixer model) for every attempt" and "all with the fixer model" are gone.
-- [ ] 3.2 In the friction paragraph of the section "Lessons", add: a verify-gate block that the worker fixes in the same attempt is not friction.
+- [x] 3.2 In the friction paragraph of the section "Lessons", add: a verify-gate block that the worker fixes in the same attempt is not friction.
 
   Verify with `@component-fixer the Lessons section says that a gate block alone is not friction`.
 

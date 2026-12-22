@@ -150,6 +150,25 @@ test('@lessons-learned Lessons section has the memo, options, Bobbin issue and n
   assert.match(m[1], /do not commit/i);
 });
 
+test('@component-fixer step 6 names model.component for the first attempt and the attempts after it', () => {
+  const {body} = skill();
+  const step6 = /^6\. \*\*Lock and fix stories\.\*\*[\s\S]*?(?=^7\. )/m.exec(body);
+  assert.ok(step6, 'step 6 exists');
+  assert.match(step6[0], /`model\.component`/);
+  assert.match(step6[0], /`model\.worker`/);
+  assert.match(step6[0], /`retries\.worker` plus `retries\.escalator`/);
+  assert.match(body, /`prepare`|prepare <story-id>/);
+  assert.ok(!body.includes('(the fixer model) for every attempt'));
+  assert.ok(!body.includes('all with the fixer model'));
+});
+
+test('@component-fixer the Lessons section says that a gate block alone is not friction', () => {
+  const {body} = skill();
+  const m = /^## Lessons\r?\n([\s\S]*?)(?=^## )/m.exec(body);
+  assert.ok(m, 'section exists');
+  assert.match(m[1], /verify-gate block that the worker fixes in the same attempt is not friction/);
+});
+
 test('@lessons-learned steps 1, 7 and 9 mention lessons', () => {
   const {body} = skill();
   const step1 = /^1\. \*\*Start\.\*\*[\s\S]*?(?=^2\. )/m.exec(body);
