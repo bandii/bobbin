@@ -258,7 +258,7 @@ function buildItems(env, tested) {
         return env.exists(skillFile) ? {state: 'ready', found: 'installed'} : {state: 'missing'};
       },
       // Run in a fresh temp directory, so no project files are touched.
-      fix: {kind: 'command', inTempDir: true, steps: [['openspec', 'init', '--tools', 'claude', '--scope', 'global']]},
+      fix: {kind: 'command', inTempDir: true, steps: [['openspec', 'init', '--tools', 'claude', '--scope', 'global', '--no-animation', '--no-copilot-cloud']]},
     },
     {
       id: 'plugin',

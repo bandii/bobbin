@@ -74,7 +74,7 @@ More than 90% of all tokens are cache reads. The numbers cover the run, not the 
 
 - Something does not work: see [Troubleshooting](docs/quick-start.md#troubleshooting).
 - Questions and bugs: the [issue page](https://github.com/bandii/bobbin/issues).
-- Security problems: use the "Report a vulnerability" button on the [Security tab](https://github.com/bandii/bobbin/security), not a public issue.
+- Security problems: see the [security policy](SECURITY.md). Use the "Report a vulnerability" button on the [Security tab](https://github.com/bandii/bobbin/security), not a public issue.
 
 ## License
 

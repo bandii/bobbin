@@ -46,15 +46,17 @@ function archivedFolder(repo, change) {
   return hit ? `openspec/changes/archive/${hit}` : null;
 }
 
-// options: { home } the home folder to look for skills in (default: the user's home).
+// options: { home, env }. `home` is the home folder to look for skills in (default: the user's
+// home); `env` is read for CLAUDE_CONFIG_DIR, which moves the user's Claude Code folder.
 function nextStep(cwd, change, options = {}) {
   const home = options.home || os.homedir();
+  const env = options.env || process.env;
   const repo = gitLib.topLevel(cwd);
   const epicName = `bobbin/${change}`;
   const exists = gitLib.branchExists(epicName, repo);
   const epic = {exists, merged: exists ? gitLib.isMerged(epicName, repo) : false};
   const result = {found: 'active', change, step: null, epic};
-  const withSkills = (step) => ({...result, step, skills: skillsInstalled(repo, home)});
+  const withSkills = (step) => ({...result, step, skills: skillsInstalled(repo, home, env)});
 
   const changeDir = path.join(repo, 'openspec', 'changes', change);
   if (!fs.existsSync(changeDir) || change === 'archive') {

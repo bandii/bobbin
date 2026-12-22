@@ -61,7 +61,7 @@ function fakeRun(versions = {}) {
 }
 
 function check(t, extra = {}, repo = repoWith(t)) {
-  return checkSetup(repo, {home: tempHome(t), run: fakeRun(), nodeVersion: TESTED.node, ...extra});
+  return checkSetup(repo, {home: tempHome(t), env: {}, run: fakeRun(), nodeVersion: TESTED.node, ...extra});
 }
 
 const item = (r, id) => r.machine.find((m) => m.id === id);
@@ -77,7 +77,7 @@ test('@setup-command machine: all ready', (t) => {
 
 test('@setup-without-installer machine: each item that is not ready has exactly its fix', (t) => {
   const run = fakeRun({git: '', openspec: ''});
-  const r = checkSetup(repoWith(t), {home: tempHome(t, []), run, nodeVersion: '10.0.0'});
+  const r = checkSetup(repoWith(t), {home: tempHome(t, []), env: {}, run, nodeVersion: '10.0.0'});
   const fixes = Object.fromEntries(r.machine.map((m) => [m.id, m.fix]));
   assert.deepEqual(fixes, {
     git: 'install Git from https://git-scm.com/downloads',
@@ -86,7 +86,7 @@ test('@setup-without-installer machine: each item that is not ready has exactly 
     'openspec-skills': 'openspec init --tools claude --scope global --no-animation --no-copilot-cloud',
   });
   assert.equal(r.machineReady, false);
-  const missingNode = checkSetup(repoWith(t), {home: tempHome(t), run: fakeRun(), nodeVersion: 'none'});
+  const missingNode = checkSetup(repoWith(t), {home: tempHome(t), env: {}, run: fakeRun(), nodeVersion: 'none'});
   assert.equal(item(missingNode, 'node').fix, fixes.node);
   for (const fix of Object.values(fixes)) assert.doesNotMatch(fix, /install\/|Bobbin repository/);
 });
@@ -123,12 +123,12 @@ test('@setup-command machine: git missing blocks', (t) => {
 
 test('@setup-command openspec initialized and skills', (t) => {
   const repo = repoWith(t);
-  const none = checkSetup(repo, {home: tempHome(t, []), run: fakeRun(), nodeVersion: TESTED.node});
+  const none = checkSetup(repo, {home: tempHome(t, []), env: {}, run: fakeRun(), nodeVersion: TESTED.node});
   assert.deepEqual(none.openspec, {initialized: false, skills: false});
   assert.equal(item(none, 'openspec-skills').state, 'missing');
   fs.mkdirSync(path.join(repo, 'openspec'));
   fs.writeFileSync(path.join(repo, 'openspec', 'config.yaml'), 'schema: spec-driven\n');
-  const r = checkSetup(repo, {home: tempHome(t), run: fakeRun(), nodeVersion: TESTED.node});
+  const r = checkSetup(repo, {home: tempHome(t), env: {}, run: fakeRun(), nodeVersion: TESTED.node});
   assert.deepEqual(r.openspec, {initialized: true, skills: true});
 });
 
@@ -232,6 +232,26 @@ test('@setup-command permissions: a rule in settings.local.json is present', (t)
   assert.deepEqual(r.permissions.filter((p) => p.present).map((p) => p.rule), ['Bash(npm:*)']);
 });
 
+test('@setup-command CLAUDE_CONFIG_DIR moves the skills and the user settings setup looks in', (t) => {
+  const repo = repoWith(t, {'bobbin.yaml': PERM_YAML});
+  const custom = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'setup-cfg-')));
+  t.after(() => fs.rmSync(custom, {recursive: true, force: true}));
+  for (const skill of ['openspec-propose', 'openspec-archive-change']) {
+    fs.mkdirSync(path.join(custom, 'skills', skill), {recursive: true});
+    fs.writeFileSync(path.join(custom, 'skills', skill, 'SKILL.md'), '# s\n');
+  }
+  fs.writeFileSync(path.join(custom, 'settings.json'), JSON.stringify({permissions: {allow: ['Bash(npm:*)']}}));
+  const opts = {home: tempHome(t, []), run: fakeRun(), nodeVersion: TESTED.node};
+  const r = checkSetup(repo, {...opts, env: {CLAUDE_CONFIG_DIR: custom}});
+  assert.equal(r.openspec.skills, true);
+  assert.equal(item(r, 'openspec-skills').state, 'ready');
+  assert.deepEqual(r.permissions.filter((p) => p.present).map((p) => p.rule), ['Bash(npm:*)']);
+  // without the variable the same home folder has neither
+  const plain = checkSetup(repo, {...opts, env: {}});
+  assert.equal(plain.openspec.skills, false);
+  assert.deepEqual(plain.permissions.filter((p) => p.present), []);
+});
+
 test('@setup-command permissions: a missing bobbin.yaml gives only the fixed rules', (t) => {
   const repo = repoWith(t, {});
   const r = check(t, {}, repo);
@@ -280,7 +300,7 @@ test('@setup-command check changes no file', (t) => {
 
 test('one OpenSpec skill alone counts as missing', (t) => {
   for (const skill of ['openspec-propose', 'openspec-archive-change']) {
-    const r = checkSetup(repoWith(t), {home: tempHome(t, [skill]), run: fakeRun(), nodeVersion: TESTED.node});
+    const r = checkSetup(repoWith(t), {home: tempHome(t, [skill]), env: {}, run: fakeRun(), nodeVersion: TESTED.node});
     assert.equal(r.openspec.skills, false, skill);
     assert.equal(r.machine.find((m) => m.id === 'openspec-skills').state, 'missing', skill);
   }

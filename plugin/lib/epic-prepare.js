@@ -67,25 +67,43 @@ function fixScope(config, change) {
 
 // --- discard ----------------------------------------------------------------------------------
 
+// { removedWorktree, removedBranch, errors }. A step that fails leaves its reason in `errors`
+// (a locked folder on Windows, for one) and the later steps still run.
 function removeStoryWorktree(deps, main, id) {
   const wt = start.storyWorktree(main, id);
   const branch = start.storyBranch(id);
-  let removedWorktree = false;
-  let removedBranch = false;
-  if (deps.exists(wt)) {
+  const errors = [];
+  const existed = deps.exists(wt);
+  if (existed) {
     try {
       deps.git(['worktree', 'remove', '--force', wt], main);
     } catch {
-      deps.rmDir(wt); // no longer a registered worktree: remove the folder, then forget it
+      try {
+        deps.rmDir(wt); // no longer a registered worktree: remove the folder, then forget it
+      } catch (err) {
+        errors.push(`the worktree ${wt} could not be removed: ${err.message}`);
+      }
     }
-    removedWorktree = true;
   }
-  deps.git(['worktree', 'prune'], main);
-  if (deps.branchExists(branch, main)) {
-    deps.git(['branch', '-D', branch], main);
-    removedBranch = true;
+  const removedWorktree = existed && !deps.exists(wt);
+  if (existed && !removedWorktree && errors.length === 0) {
+    errors.push(`the worktree ${wt} is still there`);
   }
-  return {removedWorktree, removedBranch};
+  try {
+    deps.git(['worktree', 'prune'], main);
+  } catch (err) {
+    errors.push(`worktree prune failed: ${err.message}`);
+  }
+  let removedBranch = false;
+  try {
+    if (deps.branchExists(branch, main)) {
+      deps.git(['branch', '-D', branch], main);
+      removedBranch = true;
+    }
+  } catch (err) {
+    errors.push(`the branch ${branch} could not be deleted: ${err.message}`);
+  }
+  return {removedWorktree, removedBranch, errors};
 }
 
 // Removes the story's worktree, branch and gate count files. Succeeds when there is nothing.
@@ -93,8 +111,9 @@ function discard(main, change, id, overrides = {}) {
   const deps = {...defaultDeps(), ...overrides};
   try {
     checkId(id);
-    const removed = removeStoryWorktree(deps, main, id);
+    const {errors, ...removed} = removeStoryWorktree(deps, main, id);
     const cleared = clearGateFiles(deps, main, id);
+    if (errors.length) return {ok: false, change, id, ...removed, cleared, error: errors.join('; ')};
     return {ok: true, change, id, ...removed, cleared};
   } catch (err) {
     return {ok: false, error: err.message};

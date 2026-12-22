@@ -33,6 +33,25 @@ test('@worker-skills isAllowed rejects bad lists and names', () => {
   assert.equal(isAllowed(['x'], ''), false);
 });
 
+test('@worker-skills skillsInstalled looks in CLAUDE_CONFIG_DIR instead of the home folder', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-skills-env-'));
+  try {
+    const repo = path.join(tmp, 'repo');
+    const home = path.join(tmp, 'home');
+    const custom = path.join(tmp, 'elsewhere');
+    for (const name of [SKILLS.propose, SKILLS.archive]) {
+      const dir = path.join(custom, 'skills', name);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'SKILL.md'), '# skill\n');
+    }
+    const env = { CLAUDE_CONFIG_DIR: custom };
+    assert.deepEqual(skillsInstalled(repo, home, env), { propose: true, archive: true });
+    assert.deepEqual(skillsInstalled(repo, home, {}), { propose: false, archive: false });
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('@worker-skills permissionRules wraps each name in Skill()', () => {
   assert.deepEqual(permissionRules(['a', 'p:b']), ['Skill(a)', 'Skill(p:b)']);
 });
@@ -42,7 +61,7 @@ test('@worker-skills skillsInstalled still sits next to the skills setting helpe
   try {
     const repo = path.join(tmp, 'repo');
     const home = path.join(tmp, 'home');
-    assert.deepEqual(skillsInstalled(repo, home), { propose: false, archive: false });
+    assert.deepEqual(skillsInstalled(repo, home, {}), { propose: false, archive: false });
     const write = (root, name) => {
       const dir = path.join(root, '.claude', 'skills', name);
       fs.mkdirSync(dir, { recursive: true });
@@ -50,7 +69,7 @@ test('@worker-skills skillsInstalled still sits next to the skills setting helpe
     };
     write(repo, SKILLS.propose);
     write(home, SKILLS.archive);
-    assert.deepEqual(skillsInstalled(repo, home), { propose: true, archive: true });
+    assert.deepEqual(skillsInstalled(repo, home, {}), { propose: true, archive: true });
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

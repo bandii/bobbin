@@ -448,6 +448,48 @@ test('@epic-execution refuses a story that is not rebased on the epic tip', () =
   }
 });
 
+test('@epic-execution a cleanup that fails after the merge is reported, not hidden', () => {
+  const dir = tempEpic();
+  try {
+    const wt = worker(dir, 'demo.one', GOOD);
+    const before = tip(dir);
+    assert.equal(M.integrate(dir, 'demo', 'demo.one').ok, true);
+    const r = M.merge(dir, 'demo', 'demo.one', {
+      git: (args, cwd) => {
+        if (args[0] === 'worktree' && args[1] === 'remove') throw new Error('worktree is locked');
+        return git(args, cwd);
+      },
+      rmDir: () => {
+        throw new Error('EBUSY: resource busy or locked');
+      },
+    });
+    assert.equal(r.ok, true, JSON.stringify(r)); // the epic moved, so this is a warning
+    assert.equal(count(dir, `${before}..bobbin/demo`), 1);
+    assert.equal(r.tip, tip(dir));
+    assert.equal(r.removedWorktree, false);
+    assert.equal(r.cleanup.ok, false);
+    assert.equal(r.cleanup.worktree, wt);
+    assert.match(r.cleanup.message, /EBUSY/);
+    assert.match(r.cleanup.message, /discard the story again/);
+    assert.ok(fs.existsSync(wt));
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('@epic-execution a clean merge carries no cleanup warning', () => {
+  const dir = tempEpic();
+  try {
+    worker(dir, 'demo.one', GOOD);
+    assert.equal(M.integrate(dir, 'demo', 'demo.one').ok, true);
+    const r = M.merge(dir, 'demo', 'demo.one');
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.cleanup, undefined);
+  } finally {
+    cleanup(dir);
+  }
+});
+
 test('@epic-execution story discarded leaves none of its checkboxes ticked', () => {
   const dir = tempEpic();
   try {

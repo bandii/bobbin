@@ -4,11 +4,13 @@
 
 const fs = require('fs');
 const path = require('path');
+const {claudeDir} = require('./claude-dir.js');
 
 const SKILLS = { propose: 'openspec-propose', archive: 'openspec-archive-change' };
 
-function skillsInstalled(repo, home) {
-  const dirs = [path.join(repo, '.claude', 'skills'), path.join(home, '.claude', 'skills')];
+// `env` is read for CLAUDE_CONFIG_DIR, which moves the user's folder but not the repository's.
+function skillsInstalled(repo, home, env = process.env) {
+  const dirs = [path.join(repo, '.claude', 'skills'), path.join(claudeDir({env, home}), 'skills')];
   const has = (name) => dirs.some((d) => fs.existsSync(path.join(d, name, 'SKILL.md')));
   return { propose: has(SKILLS.propose), archive: has(SKILLS.archive) };
 }

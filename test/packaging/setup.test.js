@@ -34,7 +34,7 @@ test('@setup-without-installer every openspec init in the body is the fix of ope
   const {checkSetup} = require('../../plugin/lib/setup.js');
   const home = fs.mkdtempSync(path.join(require('os').tmpdir(), 'setup-pk-'));
   t.after(() => fs.rmSync(home, {recursive: true, force: true}));
-  const r = checkSetup(home, {home, run: () => ({ok: true, stdout: '99.0.0', stderr: ''})});
+  const r = checkSetup(home, {home, env: {}, run: () => ({ok: true, stdout: '99.0.0', stderr: ''})});
   const fix = r.machine.find((m) => m.id === 'openspec-skills').fix;
   assert.ok(text.includes(fix));
   const inits = text.match(/openspec init[^`]*/g) || [];

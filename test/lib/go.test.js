@@ -67,7 +67,7 @@ function epic(repo, change, tasks) {
   git(['worktree', 'remove', '--force', wt], repo);
 }
 
-const step = (repo, change, home) => nextStep(repo, change, {home});
+const step = (repo, change, home) => nextStep(repo, change, {home, env: {}}); // env: {} ignores a real CLAUDE_CONFIG_DIR
 
 test('@guided-flow row 1: no tasks.md gives propose, with skills', (t) => {
   const repo = repoWith(t, {demo: null});

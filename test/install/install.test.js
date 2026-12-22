@@ -34,7 +34,7 @@ test('--yes installs without asking: openspec, skills in a temp dir, plugin', as
   assert.deepEqual(f.prompts, []);
   assert.deepEqual(f.installCalls(), [
     'npm install -g @fission-ai/openspec@2.4.1',
-    'openspec init --tools claude --scope global',
+    'openspec init --tools claude --scope global --no-animation --no-copilot-cloud',
     `claude plugin marketplace add ${REPO_ROOT}`,
     'claude plugin install bobbin@bobbin',
   ]);

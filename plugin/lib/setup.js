@@ -10,6 +10,7 @@ const gitLib = require('./git.js');
 const {skillsInstalled, permissionRules: skillRules} = require('./skills.js');
 const {DIR, ensureBobbinDir} = require('./bobbin-dir.js');
 const {checkConfig} = require('./validate-config.js');
+const {claudeDir} = require('./claude-dir.js');
 const {permissionRules} = require('./mcp.js');
 
 const TESTED_FILE = path.join(__dirname, '..', 'tested-versions.json');
@@ -67,13 +68,14 @@ function realRun(argv) {
 }
 
 // Bobbin calls both OpenSpec skills (propose and archive), so one alone is not enough.
-function hasOpenspecSkills(repo, home) {
-  const s = skillsInstalled(repo, home);
+function hasOpenspecSkills(repo, home, env) {
+  const s = skillsInstalled(repo, home, env);
   return s.propose && s.archive;
 }
 
 function machineChecks(repo, home, opts, tested) {
   const run = opts.run || realRun;
+  const env = opts.env || process.env;
   const nodeVersion = opts.nodeVersion || process.versions.node;
   const versionOf = (argv) => {
     const r = run(argv);
@@ -114,7 +116,7 @@ function machineChecks(repo, home, opts, tested) {
   }));
   else items.push(item('openspec', 'ready', {found: spec}));
 
-  items.push(hasOpenspecSkills(repo, home)
+  items.push(hasOpenspecSkills(repo, home, env)
     ? item('openspec-skills', 'ready', {found: 'installed'})
     : item('openspec-skills', 'missing', {
       fix: 'openspec init --tools claude --scope global --no-animation --no-copilot-cloud'
@@ -130,11 +132,12 @@ function readJson(file) {
   }
 }
 
-function allowedRules(repo, home) {
+// `userDir` is the user's Claude Code folder, which CLAUDE_CONFIG_DIR may move.
+function allowedRules(repo, userDir) {
   const files = [
     path.join(repo, '.claude', 'settings.json'),
     path.join(repo, '.claude', 'settings.local.json'),
-    path.join(home, '.claude', 'settings.json'),
+    path.join(userDir, 'settings.json'),
   ];
   const out = new Set();
   for (const f of files) {
@@ -185,9 +188,12 @@ function readIfExists(file) {
   }
 }
 
-// opts: { home, run, nodeVersion, servers } (servers: array of names, or undefined).
+// opts: { home, env, run, nodeVersion, servers } (servers: array of names, or undefined).
+// `env` is read for CLAUDE_CONFIG_DIR, which moves the user's Claude Code folder.
 function checkSetup(repo, opts = {}) {
   const home = opts.home || os.homedir();
+  const env = opts.env || process.env;
+  const userDir = claudeDir({env, home});
   const tested = readJson(TESTED_FILE);
   const machine = machineChecks(repo, home, opts, tested);
 
@@ -199,7 +205,7 @@ function checkSetup(repo, opts = {}) {
   const exists = !(cfg.errors.length === 1 && cfg.errors[0].code === 'config-missing');
   const config = cfg.ok ? cfg.config : null;
 
-  const present = allowedRules(repo, home);
+  const present = allowedRules(repo, userDir);
   const permissions = neededRules(config).map((rule) => ({rule, present: present.has(rule)}));
 
   let mcp = null;
@@ -216,7 +222,7 @@ function checkSetup(repo, opts = {}) {
     ok: true,
     machine,
     machineReady: !machine.some((m) => m.state === 'missing' || m.state === 'too-old'),
-    openspec: {initialized: Boolean(specConfig), skills: hasOpenspecSkills(repo, home)},
+    openspec: {initialized: Boolean(specConfig), skills: hasOpenspecSkills(repo, home, env)},
     storyRule: {present: text !== null && text.includes(firstLine), snippet: STORY_SNIPPET},
     lessonsRule: {present: text !== null && text.includes(LESSONS_RULE.split('\n')[0]), snippet: LESSONS_SNIPPET},
     bobbinDir: {gitignore: fs.existsSync(path.join(repo, DIR, '.gitignore')), ignored: isIgnored(repo)},

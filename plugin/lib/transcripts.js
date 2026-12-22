@@ -3,15 +3,14 @@
 // Read-only. Takes only the few fields it needs and skips what it does not know.
 
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
+const {claudeDir} = require('./claude-dir.js');
 
 const WORKER_TYPE = 'bobbin:bobbin-worker';
 
 // ~/.claude/projects, or $CLAUDE_CONFIG_DIR/projects.
 function projectsDir(env = process.env) {
-  const base = env && env.CLAUDE_CONFIG_DIR ? env.CLAUDE_CONFIG_DIR : path.join(os.homedir(), '.claude');
-  return path.join(base, 'projects');
+  return path.join(claudeDir({env}), 'projects');
 }
 
 // Every character that is not a letter or digit becomes '-'.

@@ -15,7 +15,10 @@ Call them by absolute path. Each prints one JSON line.
   - `start <change> [--hint sequential|<n>]`: checks `bobbin.yaml` and the stories, creates the epic branch and worktree if missing. Returns `resumed`, `limit`, `note`, `warnings`, `stories` (each with `id`, `title`, `state` of done, running or todo, `models` with `worker` and `escalator`, and `leftover`), `fixes` (leftover fix worktrees), `conductorNotes` (a list of texts from `bobbin.yaml`, empty without notes) and `parkedLessons` (lessons parked by an earlier run, empty when there are none).
   - `ready <change> --running <ids> --held <ids> --limit <n>`: ids are comma separated. Returns `dispatch` (ids to start now), `waiting` (each with a reason), `done` and `stuck`.
   - `prepare <story-id> --change <change>`: creates the story worktree from the epic tip. Returns `worktree`, `paths`, `model`, `fix` and `brief`. `model` holds `worker`, `escalator` and `component`. For a fix story, `model.component` is the model of the first attempt when it is not `null`; then `retries.worker` plus `retries.escalator` attempts follow with `model.worker`. Exit 1 with `stage: worktree-exists` means discard first.
-  - `discard <story-id> --change <change>`: removes the worktree and branch. Safe when there is nothing to remove.
+  - `discard <story-id> --change <change>`: removes the worktree, the branch and the story's gate files.
+    Safe when there is nothing to remove, and safe to repeat. Exit 2 with `error` means something is
+    left (a locked folder, for one): say what the error names, ask the human to close whatever holds it,
+    then run `discard` again. Start no new attempt for that story until a `discard` succeeds.
   - `commit-plan <change> --message <text>`: validates the epic's `tasks.md` and commits the change folder in the epic worktree.
   - `lessons <change> [--park <text> --topic <topic> | --clear]`: without options it returns `parked` (the parked lines) and `owned` (whether `openspec/lessons.md` belongs to a component of `bobbin.yaml`, `null` when the config is invalid). `--park` adds one line, `--clear` removes the parked file. Both return the same result. `--park` and `--clear` never go together.
 - `node "${CLAUDE_PLUGIN_ROOT}/scripts/tier.js" land <story-id> --change <change> --message <text> [--deadline-minutes <n>] [--wait-minutes <n>]`: lands one story in one call. It commits and rebases the story on the epic and checks paths and tagged tests, runs tier 2, ticks the story, fast-forwards the epic and removes the worktree, then runs tier 3. It stops at the first problem. Keep the default minutes.
@@ -26,7 +29,11 @@ Call them by absolute path. Each prints one JSON line.
 `land` prints `ok`, `stage`, `error`, `merged` (true when the epic moved) and these step results, each `null` when the step did not run:
 - `integrate`: on failure it has a `stage` of `budget`, `empty`, `commit`, `conflict`, `paths` or `untagged`, with details.
 - `component`: the tier 2 result.
-- `merge`: has `tip` and `ticked`.
+- `merge`: has `tip` and `ticked`, and `cleanup` when removing the story worktree failed: the story is
+  merged, but `cleanup.message` names the folder that is left and blocks the cleanup and the archive of
+  the change. Whenever `merged` is true, pass that message on to the human if it is there, whatever the
+  stage is. It is not a failed attempt: retry nothing, and run `discard` for the story once the human
+  says the folder is free.
 - `full`: the tier 3 result.
 
 The top `stage` is `null` on a pass. Otherwise it is one of the `integrate` stages, `component`, `merge`, `full`, `full-waiting` or `full-deferred`. Exit 0 means merged and tier 3 passed, 1 a reported problem (`stage` names it), 2 an error with nothing changed (see `error`; report it and ask), 3 merged but tier 3 not run (`full-waiting` or `full-deferred`).

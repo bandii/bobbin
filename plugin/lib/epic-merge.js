@@ -155,6 +155,8 @@ function tickLines(text, lineNumbers) {
 }
 
 // Ticks the story's boxes in its commit, fast-forwards the epic and removes the worktree.
+// When the removal fails the result stays ok and carries `cleanup: { ok: false, worktree, error,
+// message }`, because the epic has already moved.
 function merge(main, change, id, overrides = {}) {
   const deps = {...defaultDeps(), ...overrides};
   try {
@@ -200,8 +202,10 @@ function merge(main, change, id, overrides = {}) {
 
     deps.git(['merge', '--ff-only', start.storyBranch(id)], epic);
     const tip = deps.git(['rev-parse', 'HEAD'], epic).trim();
+    // The epic has moved, so a cleanup that failed does not undo the merge: it is reported as a
+    // warning on an ok result, because a leftover worktree blocks the cleanup and the archive.
     const removed = prepare.discard(main, change, id, deps);
-    return {
+    const result = {
       ok: true,
       change,
       id,
@@ -210,6 +214,17 @@ function merge(main, change, id, overrides = {}) {
       removedWorktree: removed.removedWorktree,
       removedBranch: removed.removedBranch
     };
+    if (!removed.ok) {
+      result.cleanup = {
+        ok: false,
+        worktree: wt,
+        error: removed.error,
+        message: `Story ${id} is merged, but cleaning up after it failed: ${removed.error}. `
+          + `Close whatever holds ${wt}, then discard the story again; the leftovers block the `
+          + 'cleanup and the archive of the change.',
+      };
+    }
+    return result;
   } catch (err) {
     return {ok: false, error: err.message};
   }

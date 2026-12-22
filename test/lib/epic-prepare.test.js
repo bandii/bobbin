@@ -198,6 +198,32 @@ test('@epic-execution discard removes worktree, branch and own count files', () 
   }
 });
 
+test('@epic-execution discard reports a worktree it could not remove and still clears the rest', () => {
+  const dir = tempEpic();
+  try {
+    const r = P.prepare(dir, 'demo', 'demo.one');
+    const mine = gateFile(dir, 'a.json', {failures: 1, exhausted: false, story: 'demo.one'});
+    const d = P.discard(dir, 'demo', 'demo.one', {
+      git: (args, cwd) => {
+        if (args[0] === 'worktree' && args[1] === 'remove') throw new Error('worktree is locked');
+        return git(args, cwd);
+      },
+      rmDir: () => {
+        throw new Error('EBUSY: resource busy or locked');
+      },
+    });
+    assert.equal(d.ok, false);
+    assert.equal(d.removedWorktree, false);
+    assert.match(d.error, /EBUSY/);
+    assert.match(d.error, new RegExp(r.worktree.replace(/[\\.]/g, '\\$&')));
+    assert.ok(fs.existsSync(r.worktree));
+    assert.deepEqual(d.cleared, ['a.json']); // the later steps still ran
+    assert.ok(!fs.existsSync(mine));
+  } finally {
+    cleanup(dir);
+  }
+});
+
 test('@epic-execution discard of a missing worktree succeeds', () => {
   const dir = tempEpic();
   try {
