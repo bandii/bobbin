@@ -14,12 +14,21 @@ Pass only names made of letters, digits, `_` and `-`. When the script prints `ok
 
 The result has `machine`, `machineReady`, `openspec`, `storyRule`, `lessonsRule`, `bobbinDir`, `config`, `permissions` and `mcp`.
 
-When `machineReady` is false, show each item that is not `ready` with its `fix` (a plain string: the installer command `install/install.ps1` on Windows or `install/install.sh` elsewhere) and stop. For `other-version` and `newer`, show the found and the expected version and the install command, and ask with `AskUserQuestion` whether to continue.
+When the check cannot start because `node` is not found, or its `error` says that `git` is not found, name the program and its download page, and stop: Git from https://git-scm.com/downloads, Node.js from https://nodejs.org/en/download. Read the minimum Node.js version from `tested-versions.json` in the plugin folder (`${CLAUDE_PLUGIN_ROOT}/tested-versions.json`).
+
+Setup never uses `sudo` and never tries a second install method. A failed install needs a decision from the human.
+
+When `machineReady` is false, show each item that is not `ready` with its `fix` (a plain string: a download page or a command) and stop. Setup installs neither Git nor Node.js.
 
 ## 2. OpenSpec
 
-- `openspec.initialized` is false: ask, then run `openspec init --tools claude --no-animation --no-copilot-cloud`. List the new files from `git status --porcelain` before and after. Run `check` again.
-- `initialized` is true and `skills` is false: say the OpenSpec skills are missing, point to `install/install.ps1` or `install/install.sh`, and stop.
+Work through these in order. Each `fix` is a command. Show it before you ask.
+
+1. `openspec` in state `missing`: show its `fix` (`npm install -g @fission-ai/openspec@<tested version>`), ask with `AskUserQuestion`, run it, and run `check` again. On a decline or an error, stop.
+2. `openspec` in state `other-version`: show the found and the expected version and the `fix`, and ask: "Install the tested version", "Continue" or "Stop". `newer`: show both versions and the command, and ask: "Continue" or "Stop".
+3. `openspec.initialized` is false, or `openspec.skills` is false: show the command of the `fix` of the item `openspec-skills`, `openspec init --tools claude --scope global --no-animation --no-copilot-cloud`, and ask once. Use this one command in every case: no `openspec/` folder, no skills, or neither. The skills go on the machine only, never into the repository. Skills that the repository already holds count as installed, so setup does not run the command for them. When the repository has its own skills but no `openspec/` folder, say before the question that the command removes those skills from the repository. On yes, run `git status --porcelain` before and after the command, and list the new files. Run `check` again. On a decline or an error, stop.
+
+After the command installed skills, say to start a new Claude Code session when `/openspec-propose` is not available yet.
 
 ## 3. Story rule
 
@@ -54,11 +63,11 @@ For `mcp.unlisted`, tell the user to add the servers workers should use to the `
 
 ## 7. Summary
 
-Write the actions taken and what is left. Then the next steps: `/bobbin:go <description or file>`, or `/openspec-propose`, then `/bobbin:run <change>` and `/bobbin:report <change>`. End with one update line: turn on auto-update for the `bobbin` marketplace in `/plugin`, or run `claude plugin update bobbin`.
+Write the actions taken and what is left. Then the next steps: `/bobbin:go <description or file>`, or `/openspec-propose`, then `/bobbin:run <change>` and `/bobbin:report <change>`. End with one update line: turn on auto-update in `/plugin` for the marketplace you installed Bobbin from, or run `claude plugin update bobbin@<marketplace>`.
 
 ## Rules
 
 - Never write Claude Code settings (`.claude/settings.json` and the like) or `.gitignore`. Show rules; the human adds them.
 - Never write to git: no `commit`, `merge`, `push` or `worktree`. The human commits.
 - Ask before each step that changes the repository.
-- Headless: when `AskUserQuestion` is not available or returns no answer, change nothing that needs a yes, write a summary of the state and the next step, and end.
+- Headless: when `AskUserQuestion` is not available or returns no answer, install nothing and change nothing that needs a yes, report the commands, write a summary of the state and the next step, and end.

@@ -66,28 +66,25 @@ function realRun(argv) {
 
 function machineChecks(repo, home, opts, tested) {
   const run = opts.run || realRun;
-  const platform = opts.platform || process.platform;
   const nodeVersion = opts.nodeVersion || process.versions.node;
-  const installer = platform === 'win32' ? 'install/install.ps1' : 'install/install.sh';
-  const installerFix = `run ${installer} from the Bobbin repository`;
   const versionOf = (argv) => {
     const r = run(argv);
     return r && r.ok ? parseVersion(r.stdout || r.stderr) : null;
   };
-  const item = (id, state, extra = {}) => {
-    const out = {id, state, ...extra};
-    if (state !== 'ready' && !out.fix) out.fix = installerFix;
-    return out;
-  };
+  const item = (id, state, extra = {}) => ({id, state, ...extra});
 
   const git = versionOf(['git', '--version']);
-  const items = [git ? item('git', 'ready', {found: git}) : item('git', 'missing')];
+  const items = [git ? item('git', 'ready', {found: git}) : item('git', 'missing', {
+    fix: 'install Git from https://git-scm.com/downloads'
+  })];
 
+  const nodeFix = `install Node.js ${tested.node} or newer from https://nodejs.org/en/download`;
   const node = parseVersion(nodeVersion);
-  if (!node) items.push(item('node', 'missing', {expected: `>= ${tested.node}`}));
+  if (!node) items.push(item('node', 'missing', {expected: `>= ${tested.node}`, fix: nodeFix}));
   else if (compareVersions(node, tested.node) < 0) items.push(item('node', 'too-old', {
     found: node,
-    expected: `>= ${tested.node}`
+    expected: `>= ${tested.node}`,
+    fix: nodeFix
   }));
   else items.push(item('node', 'ready', {found: node}));
 
@@ -95,7 +92,7 @@ function machineChecks(repo, home, opts, tested) {
   const spec = versionOf(['openspec', '--version']);
   if (!spec) items.push(item('openspec', 'missing', {
     expected: tested.openspec,
-    fix: `${npmFix} (or ${installerFix})`
+    fix: npmFix
   }));
   else if (compareVersions(spec, tested.openspec) < 0) items.push(item('openspec', 'other-version', {
     found: spec,
@@ -111,7 +108,9 @@ function machineChecks(repo, home, opts, tested) {
 
   items.push(skillsInstalled(repo, home).propose
     ? item('openspec-skills', 'ready', {found: 'installed'})
-    : item('openspec-skills', 'missing'));
+    : item('openspec-skills', 'missing', {
+      fix: 'openspec init --tools claude --scope global --no-animation --no-copilot-cloud'
+    }));
   return items;
 }
 
@@ -178,7 +177,7 @@ function readIfExists(file) {
   }
 }
 
-// opts: { home, run, platform, nodeVersion, servers } (servers: array of names, or undefined).
+// opts: { home, run, nodeVersion, servers } (servers: array of names, or undefined).
 function checkSetup(repo, opts = {}) {
   const home = opts.home || os.homedir();
   const tested = readJson(TESTED_FILE);
