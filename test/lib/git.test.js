@@ -17,7 +17,8 @@ const {
 const {samePath} = require('../../plugin/lib/paths.js');
 
 function tempRepo() {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-git-')));
+  // .native also expands Windows short names (RUNNER~1 on GitHub), which git expands too.
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-git-')));
   git(['init', '-q', '-b', 'main'], dir);
   git(['config', 'user.email', 't@example.com'], dir);
   git(['config', 'user.name', 't'], dir);
