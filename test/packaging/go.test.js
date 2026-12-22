@@ -55,3 +55,12 @@ test('@lessons-learned the rules say parked lessons do not block the archive', (
   assert.match(text, /Parked lessons never stop the archive/);
   assert.match(text, /headless call leaves them parked and says so/);
 });
+
+test('@setup-without-installer the missing skills section points to /bobbin:setup, not the installer', () => {
+  const section = (text.match(/## Missing skills\r?\n([\s\S]*?)(?=\r?\n## |$)/) || [])[1] || '';
+  assert.ok(section.includes('/bobbin:setup'));
+  assert.ok(section.includes('openspec-propose'));
+  assert.ok(section.includes('openspec-archive-change'));
+  assert.doesNotMatch(text, /installer/i);
+  assert.ok(!text.includes('install --check'));
+});

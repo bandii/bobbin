@@ -17,7 +17,7 @@ Story: go-hint
 Paths: plugin/commands/go.md, test/packaging/go.test.js
 Acceptance: `/bobbin:go` names a missing OpenSpec skill and points to `/bobbin:setup`
 
-- [ ] 2.1 In the section "Missing skills" of `plugin/commands/go.md`, replace the pointer to the installer with a pointer to `/bobbin:setup`, which offers to install the skills. Keep the stop.
+- [x] 2.1 In the section "Missing skills" of `plugin/commands/go.md`, replace the pointer to the installer with a pointer to `/bobbin:setup`, which offers to install the skills. Keep the stop.
 
   Verify with a test in `test/packaging/go.test.js`, named `@setup-without-installer ...`: the section "Missing skills" contains `/bobbin:setup` and both skill names, and the whole text has no `installer` and no `install --check`.
 
