@@ -76,3 +76,8 @@ test('@scan-merged-validate.skill step 4 validates the merged text of an existin
   assert.match(step4[0], /Existing file: validate the merged text/);
   assert.ok(step4[0].includes('validate --file'));
 });
+
+test('@epic-test-tags.brief-scan the skill sample step uses {change}', () => {
+  assert.match(text, /@\{change\}\( \|\$\)/);
+  assert.ok(!text.includes('@{id}'));
+});

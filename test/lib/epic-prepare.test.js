@@ -476,3 +476,26 @@ test('@worker-skills.worker fix brief has the skills section', () => {
     cleanup(dir);
   }
 });
+
+test('@epic-test-tags.brief-scan brief closes the tagging section with the change name', () => {
+  const dir = tempEpic();
+  try {
+    const r = P.prepare(dir, 'demo', 'demo.one');
+    assert.ok(r.brief.includes('Tag every test you add or change with the change name `demo`. A tag of another change already on a test stays; add yours next to it.'));
+    assert.ok(!r.brief.includes('Your story ID is'));
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('@epic-test-tags.brief-scan a {change} note is filled with the change name', () => {
+  const b = briefFor({test_tagging: 'Name tests @{change} here'});
+  assert.ok(b.includes('Name tests @demo here'));
+  assert.ok(b.includes('with the change name `demo`'));
+});
+
+test('@epic-test-tags.brief-scan a fix story brief has no tagging section', () => {
+  const b = briefFor({test_tagging: 'Name tests @{change} here'}, true);
+  assert.ok(!b.includes('## Test tagging'));
+  assert.ok(!b.includes('Tag every test'));
+});

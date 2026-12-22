@@ -318,14 +318,14 @@ function cover(dir, fileSet, want, isRoot) {
 }
 
 const TAGGING = {
-    xunit: '- xUnit: put [Trait("story", "<story-id>")] on every test method or class.',
-    nunit: '- NUnit: put [Category("<story-id>")] on every test method or class.',
-    mstest: '- MSTest: put [TestCategory("<story-id>")] on every test method or class.',
-    vitest: '- Vitest: start the test name with "@<story-id>", for example it(\'@<story-id> does x\', ...).',
-    jest: '- Jest: start the test name with "@<story-id>", for example it(\'@<story-id> does x\', ...).',
-    'node-test': '- node:test: start the test name with "@<story-id>", for example test(\'@<story-id> does x\', ...).',
-    pytest: '- pytest: put the story ID in the test function name, with every character other than letters and digits written as "_".',
-    go: '- Go: put the story ID in the test function name, with every character other than letters and digits written as "_".',
+    xunit: '- xUnit: put [Trait("epic", "<change>")] on every test method or class.',
+    nunit: '- NUnit: put [Category("<change>")] on every test method or class.',
+    mstest: '- MSTest: put [TestCategory("<change>")] on every test method or class.',
+    vitest: '- Vitest: start the test name with "@<change>", for example it(\'@<change> does x\', ...).',
+    jest: '- Jest: start the test name with "@<change>", for example it(\'@<change> does x\', ...).',
+    'node-test': '- node:test: start the test name with "@<change>", for example test(\'@<change> does x\', ...).',
+    pytest: '- pytest: put @pytest.mark.<change_safe> on every test (<change_safe> is the change name with every character other than letters and digits written as "_"), and register the marker (markers in pytest.ini or pyproject.toml).',
+    go: '- Go: wrap the test body in a subtest named after the change, t.Run("<change>", func(t *testing.T) {...}).',
 };
 
 function buildProposal(input, files, existing) {
@@ -456,9 +456,9 @@ function buildProposal(input, files, existing) {
             for (const tp of tps) {
                 const suffix = tps.length > 1 ? `-${sanitize(baseOf(tp.dir) || 'root')}` : '';
                 let filter = null;
-                if (tp.mtp) filter = ['--filter-trait', 'story={id}'];
-                else if (tp.framework === 'xunit') filter = ['--filter', 'story={id}'];
-                else if (tp.framework === 'nunit' || tp.framework === 'mstest') filter = ['--filter', 'TestCategory={id}'];
+                if (tp.mtp) filter = ['--filter-trait', 'epic={change}'];
+                else if (tp.framework === 'xunit') filter = ['--filter', 'epic={change}'];
+                else if (tp.framework === 'nunit' || tp.framework === 'mstest') filter = ['--filter', 'TestCategory={change}'];
                 if (filter) story.push({
                     name: `test${suffix}`,
                     cmd: ['dotnet', 'test', tp.file, '--nologo', ...filter]
@@ -470,13 +470,13 @@ function buildProposal(input, files, existing) {
             const prefix = d ? ['--prefix', d] : [];
             if (p.framework === 'vitest' || p.framework === 'jest') {
                 testGlobs = keepGlobs([`${under}**/*.test.*`, `${under}**/*.spec.*`]);
-                story.push(npmStep('test', ['test', ...prefix, '--', '-t', '@{id}']));
+                story.push(npmStep('test', ['test', ...prefix, '--', '-t', '@{change}( |$)']));
                 component.push(npmStep('test', ['test', ...prefix]));
             } else if (p.framework === 'node-test') {
                 testGlobs = keepGlobs([`${under}test/**`]);
                 story.push({
                     name: 'test',
-                    cmd: ['node', '--test', '--test-name-pattern', '@{id}', `${under}test/**/*.test.js`]
+                    cmd: ['node', '--test', '--test-name-pattern', '@{change}( |$)', `${under}test/**/*.test.js`]
                 });
                 component.push({name: 'test', cmd: ['node', '--test', `${under}test/**/*.test.js`]});
             } else {
@@ -489,13 +489,13 @@ function buildProposal(input, files, existing) {
         } else if (p.kind === 'python') {
             if (p.framework === 'pytest') {
                 testGlobs = keepGlobs([`${under}tests/**`, `${under}test/**`]);
-                story.push({name: 'test', cmd: ['python', '-m', 'pytest', d || '.', '-k', '{id_safe}']});
+                story.push({name: 'test', cmd: ['python', '-m', 'pytest', d || '.', '-m', '{change_safe}']});
                 component.push({name: 'test', cmd: ['python', '-m', 'pytest', d || '.']});
             } else known = false;
         } else if (p.kind === 'go') {
             testGlobs = keepGlobs([`${under}**/*_test.go`]);
             const target = d ? `./${d}/...` : './...';
-            story.push({name: 'test', cmd: ['go', 'test', target, '-run', '{id_safe}']});
+            story.push({name: 'test', cmd: ['go', 'test', target, '-run', '/^{change}$']});
             component.push({name: 'test', cmd: ['go', 'test', target]});
         }
 
@@ -538,12 +538,12 @@ function buildProposal(input, files, existing) {
     if (projects.some((p) => p.kind === 'go' && p.dir === '')) full.push({name: 'go', cmd: ['go', 'test', './...']});
 
     const frameworks = [...new Set(projects.flatMap((p) => [p.framework, ...(p.testProjects || []).map((t) => t.framework)]).filter(Boolean))];
-    const tagging = ['Every test a story adds or changes carries the story ID, so the story step can select it.'];
+    const tagging = ['Every test a story adds or changes carries the change tag, so the story step can select it.'];
     for (const fw of ['xunit', 'nunit', 'mstest', 'vitest', 'jest', 'node-test', 'pytest', 'go']) {
         if (frameworks.includes(fw)) tagging.push(TAGGING[fw]);
     }
     if (projects.some((p) => p.mtp || (p.testProjects || []).some((t) => t.mtp))) {
-        tagging.push('- Microsoft.Testing.Platform projects select tests with --filter-trait story=<story-id>.');
+        tagging.push('- Microsoft.Testing.Platform projects select tests with --filter-trait epic=<change>.');
     }
 
     const proposal = {test_tagging: `${tagging.join('\n')}\n`, components};

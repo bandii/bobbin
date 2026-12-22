@@ -76,3 +76,10 @@ test('@epic-execution.headless worker runs steps exactly as shown and explores w
   assert.match(body, /exactly as the conductor shows it/);
   assert.match(body, /Do not use `ls`, `cat`, `pwd`, `mkdir`/);
 });
+
+test('@epic-test-tags.brief-scan rule 3 names the change tag and keeps old tags', () => {
+  const {body} = split(fs.readFileSync(FILE, 'utf8'));
+  const rule = /^3\. .*$/m.exec(body)[0];
+  assert.match(rule, /change tag/);
+  assert.match(rule, /another change already on a test stays/);
+});

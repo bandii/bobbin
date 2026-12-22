@@ -25,10 +25,10 @@ Acceptance: the brief asks for the change tag, and the scan proposes the filters
 
 Name the new tests of this story `@epic-test-tags.brief-scan ...` (design decision 6).
 
-- [ ] 2.1 In `plugin/lib/epic-prepare.js`, fill the tagging notes with the story ID (so `{change}` is replaced) and close the `## Test tagging` section with: "Tag every test you add or change with the change name `<change>`. A tag of another change already on a test stays; add yours next to it." In `plugin/agents/bobbin-worker.md`, change rule 3 to the change tag with the same rule about old tags.
+- [x] 2.1 In `plugin/lib/epic-prepare.js`, fill the tagging notes with the story ID (so `{change}` is replaced) and close the `## Test tagging` section with: "Tag every test you add or change with the change name `<change>`. A tag of another change already on a test stays; add yours next to it." In `plugin/agents/bobbin-worker.md`, change rule 3 to the change tag with the same rule about old tags.
 
   Verify with tests in `test/lib/epic-prepare.test.js` and `test/packaging/worker.test.js`: the brief of `add-upload.parser` names `add-upload` in the closing line and no longer asks for the story ID as a tag; a note with `@{change}` is filled with `@add-upload`; a fix story's brief has no tagging section; the worker file's rule 3 names the change tag.
-- [ ] 2.2 In `plugin/lib/scan.js`, propose the story filters and `test_tagging` notes of the table in design decision 3, for each framework it detects today. In the pytest note, say to register the marker. In `plugin/skills/bobbin-scan/SKILL.md`, change the sample step to `@{change}( |$)`, and run the sample filter with a sample change name.
+- [x] 2.2 In `plugin/lib/scan.js`, propose the story filters and `test_tagging` notes of the table in design decision 3, for each framework it detects today. In the pytest note, say to register the marker. In `plugin/skills/bobbin-scan/SKILL.md`, change the sample step to `@{change}( |$)`, and run the sample filter with a sample change name.
 
   Verify with tests in `test/lib/scan.test.js` and the packaging scan tests: for each framework the story step and note match the table; no proposed step contains `{id}` or `{id_safe}`; the skill file's sample uses `{change}`.
 

@@ -50,7 +50,7 @@ test('@scan.script Sample run result: untagged test run with the sample ID exits
     const dir = makeRepo({'test/a.test.js': "require('node:test')('plain', () => {});\n"});
     const step = JSON.stringify({
         name: 'test',
-        cmd: ['node', '--test', '--test-name-pattern', '@{id}', 'test/a.test.js']
+        cmd: ['node', '--test', '--test-name-pattern', '@{change}( |$)', 'test/a.test.js']
     });
     const {code, json} = scan(dir, ['try', step]);
     assert.equal(code, 0);
@@ -105,7 +105,7 @@ test('@scan-merged-validate.script validate --file with flow-style steps and ful
         '    paths: ["*"]',
         '    tests: none',
         '    story:',
-        '      - { name: test, cmd: ["npm", "test", "--", "-t", "@{id}"] }',
+        '      - { name: test, cmd: ["npm", "test", "--", "-t", "@{change}( |$)"] }',
         '',
     ].join('\n');
     writeIn(dir, '.bobbin/scan/bobbin.yaml', yaml);
