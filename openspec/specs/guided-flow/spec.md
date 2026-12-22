@@ -138,7 +138,7 @@ When every story is ticked and the epic branch is merged or does not exist, `/bo
 
 #### Scenario: OpenSpec skill missing
 - **WHEN** OpenSpec's propose skill is not installed
-- **THEN** `/bobbin:go` names the missing skill and points to the installer
+- **THEN** `/bobbin:go` names the missing skill and points to `/bobbin:setup`, which offers to install it
 
 ### Requirement: Headless calls
 In a headless session `/bobbin:go` SHALL do no more than the next step and SHALL stop at the first point it would otherwise ask the human, with a summary of the state and the next step.
