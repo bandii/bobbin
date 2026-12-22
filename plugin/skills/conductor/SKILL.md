@@ -12,13 +12,14 @@ You decide, wait and talk. Every git and `tasks.md` step is one script call. You
 Call them by absolute path. Each prints one JSON line.
 
 - `node "${CLAUDE_PLUGIN_ROOT}/scripts/epic.js" <subcommand> ...`. Exit 0 is ok, 1 is a reported problem (see `stage`, `errors`, `files`, `message`), 2 is an error with nothing changed (see `error`).
-  - `start <change> [--hint sequential|<n>]`: checks `bobbin.yaml` and the stories, creates the epic branch and worktree if missing. Returns `resumed`, `limit`, `note`, `warnings`, `stories` (each with `id`, `title`, `state` of done, running or todo, `models` with `worker` and `escalator`, and `leftover`), `fixes` (leftover fix worktrees) and `conductorNotes` (a list of texts from `bobbin.yaml`, empty without notes).
+  - `start <change> [--hint sequential|<n>]`: checks `bobbin.yaml` and the stories, creates the epic branch and worktree if missing. Returns `resumed`, `limit`, `note`, `warnings`, `stories` (each with `id`, `title`, `state` of done, running or todo, `models` with `worker` and `escalator`, and `leftover`), `fixes` (leftover fix worktrees), `conductorNotes` (a list of texts from `bobbin.yaml`, empty without notes) and `parkedLessons` (lessons parked by an earlier run, empty when there are none).
   - `ready <change> --running <ids> --held <ids> --limit <n>`: ids are comma separated. Returns `dispatch` (ids to start now), `waiting` (each with a reason), `done` and `stuck`.
   - `prepare <story-id> --change <change>`: creates the story worktree from the epic tip. Returns `worktree`, `paths`, `model`, `fix` and `brief`. Exit 1 with `stage: worktree-exists` means discard first.
   - `integrate <story-id> --change <change> --message <text>`: commits, rebases on the epic and checks paths and tagged tests. On failure it returns `ok: false` and a `stage` of `budget`, `empty`, `commit`, `conflict`, `paths` or `untagged`, with details.
   - `merge <story-id> --change <change>`: ticks the story, fast-forwards the epic, removes the worktree. Returns `tip` and `ticked`.
   - `discard <story-id> --change <change>`: removes the worktree and branch. Safe when there is nothing to remove.
   - `commit-plan <change> --message <text>`: validates the epic's `tasks.md` and commits the change folder in the epic worktree.
+  - `lessons <change> [--park <text> --topic <topic> | --clear]`: without options it returns `parked` (the parked lines) and `owned` (whether `openspec/lessons.md` belongs to a component of `bobbin.yaml`, `null` when the config is invalid). `--park` adds one line, `--clear` removes the parked file. Both return the same result. `--park` and `--clear` never go together.
 - `node "${CLAUDE_PLUGIN_ROOT}/scripts/tier.js" component <story-id> --change <change>`: tier 2 on an integrated story.
 - `node "${CLAUDE_PLUGIN_ROOT}/scripts/tier.js" full <change>`: tier 3 on the epic branch.
 
@@ -47,6 +48,31 @@ Keep these in the conversation: attempts per story, failure notes per story, hel
 - When a named skill is missing or fails, say so and continue. A missing skill does not stop the run.
 - Show findings from such a skill to the human. Do not count them as a failed attempt.
 
+## Lessons
+
+A lesson is a short piece of advice for the planner of later changes, kept in the committed memo `openspec/lessons.md`. You draft lessons from friction in this run. You do not edit `bobbin.yaml` and you do not commit anything: the human commits the memo.
+
+**Friction** is a retry, an escalation, a held or failed story, a question to the human, or a fix story. A run without friction drafts nothing, says nothing about lessons, and parks nothing.
+
+Content rules:
+- A lesson is about this repository only. No general advice.
+- Write it only if it would have saved an attempt or a question.
+- A lesson about Bobbin itself (for example a missing permission rule) is not parked and not written to the memo. Name it in the summary as a possible Bobbin issue.
+- One line, with a topic, for example topic `Tests`: `Start servers on PORT=0; a fixed port made two stories fail in parallel.`
+
+Park first, always. Park every drafted line with `epic.js lessons <change> --park <text> --topic <topic>`, also in an interactive session, and ask only after that. Pass the `--park` text exactly like a commit `--message`: a quoted heredoc in the Bash tool, a `@'...'@` here-string in the PowerShell tool. Never put it in double quotes, because lessons often hold backticks.
+
+Ask about parked lines with `AskUserQuestion`: one question per parked line, at most four per call, with the options "Add" and "Drop". The automatic "Other" answer is the edit: its text replaces the lesson text. After the last answer:
+1. Write the added and edited lines into `openspec/lessons.md` with the Edit or Write tool, under their `## <topic>` heading. Remove the `[<topic>]` prefix and keep `(<change>, <date>)`.
+2. When the memo did not exist, start it with `# Lessons learned (written by Bobbin, edit freely)`.
+3. Replace an existing line that says the same thing, instead of adding a second one.
+4. Run `epic.js lessons <change> --clear`.
+5. Count the lesson lines. Above 30, say so and name the oldest lines as candidates to remove.
+6. When `owned` is false, say that a committed `openspec/lessons.md` would stop the next run, and show the path to add to a component. Do not edit `bobbin.yaml`.
+7. Ask the human to commit `openspec/lessons.md`.
+
+When `AskUserQuestion` is not available or returns no answer, the lines stay parked and you say so.
+
 ## Steps
 
 1. **Start.** Run `epic.js start <change>`, adding `--hint <the hint>` when one was given. A bad hint is exit 2.
@@ -54,6 +80,7 @@ Keep these in the conversation: attempts per story, failure notes per story, hel
    - Exit 1 with `stage: uncommitted`: name the files and ask the human to commit them, then stop.
    - Exit 2: report the `error` and stop.
    - Otherwise say the branch, the limit and the `note` if there is one, and show the warnings. Then read `conductorNotes` as described in "Notes from bobbin.yaml".
+   - When `parkedLessons` is not empty: in an interactive session, ask about the lines as described in "Lessons" before the first worker starts. Headless, leave them parked.
 2. **Resume.** Only when `resumed` is true.
    - A story worktree whose `leftover` has no changes and no commits ahead: run `discard`. Say so.
    - A story worktree with work: show its `leftover` (changed files, commits ahead, whether the gate budget is exhausted) and ask the human to integrate it or discard it. Integrate means step 4 with that story. If the budget is exhausted, it is a failed attempt.
@@ -94,10 +121,10 @@ Keep these in the conversation: attempts per story, failure notes per story, hel
      - Retry with a note: reset the attempt count, add the note and go to step 5.
      - Edit or split, or fix the spec and re-plan: edit `tasks.md` (or the other change files) in the epic worktree `.bobbin/epics/<change>`, never in the main checkout. Propose the new story groups first. Show `git diff -- openspec/changes/<change>` (read-only), and after the human approves, run `epic.js commit-plan <change> --message <message>`. Exit 1 means files outside the change folder are dirty: tell the human and stop. If a `commit-msg` hook rejects the message, rewrite it and call `commit-plan` again; after a second rejection, ask the human. After a commit, run `epic.js start <change>` again to read the new stories.
      - Skip: add the story to the held list.
-     - Stop: end the run with the summary of step 9's kind: branch, done stories, open stories. Do not remove anything.
-   - Headless: when the `AskUserQuestion` tool is not available, or returns without an answer, nobody can be asked. At the first question, write the summary instead: story, stage, reason, and that `/bobbin:run <change>` resumes. Leave the branch and worktrees as they are, and end.
+     - Stop: if the run had friction, draft, park and ask about lessons (see "Lessons") first. Then end the run with the summary of step 9's kind: branch, done stories, open stories. Do not remove anything.
+   - Headless: when the `AskUserQuestion` tool is not available, or returns without an answer, nobody can be asked. At the first question, draft and park lessons if the run had friction (see "Lessons"), then write the summary instead: story, stage, reason, the parked lessons, and that `/bobbin:run <change>` resumes. Leave the branch and worktrees as they are, and end.
 8. **Usage limit.** When an error names a usage limit, set the worker limit to 1 for the rest of the session and say so. If work can still continue with one worker, continue. Otherwise stop and say that `/bobbin:run <change>` resumes the run.
-9. **Finish.** When `ready` reports `done` and the last tier 3 run passed, first do what the notes in `conductorNotes` ask for at the end of a run, within the limits of "Notes from bobbin.yaml". Then tell the human:
+9. **Finish.** When `ready` reports `done` and the last tier 3 run passed, first do what the notes in `conductorNotes` ask for at the end of a run, within the limits of "Notes from bobbin.yaml". If the run had friction, draft and park lessons, then ask about them (interactive) or list them in the summary (headless), as described in "Lessons". Then tell the human:
    - the epic branch `bobbin/<change>` is ready for review;
    - how many stories were merged;
    - to consider a pull request from it into the main branch;

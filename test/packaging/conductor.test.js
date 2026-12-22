@@ -93,6 +93,34 @@ test('@agent-notes step 1 points to the notes and step 9 mentions them', () => {
   assert.ok(step9 && /notes/.test(step9[0]));
 });
 
+test('@lessons-learned body names the lessons subcommand, --park, --clear and parkedLessons', () => {
+  const {body} = skill();
+  assert.match(body, /epic\.js" lessons|`lessons <change>/);
+  for (const w of ['--park', '--clear', 'parkedLessons']) assert.ok(body.includes(w), w);
+});
+
+test('@lessons-learned Lessons section has the memo, options, Bobbin issue and no-friction rule', () => {
+  const {body} = skill();
+  const m = /^## Lessons\r?\n([\s\S]*?)(?=^## )/m.exec(body);
+  assert.ok(m, 'section exists');
+  for (const w of ['openspec/lessons.md', '"Add"', '"Drop"', 'Bobbin issue']) assert.ok(m[1].includes(w), w);
+  assert.match(m[1], /run without friction drafts nothing/);
+  assert.match(m[1], /heredoc/);
+  assert.match(m[1], /here-string/);
+  assert.match(m[1], /like a commit `--message`/);
+  assert.match(m[1], /do not edit `bobbin\.yaml`/i);
+  assert.match(m[1], /do not commit/i);
+});
+
+test('@lessons-learned steps 1, 7 and 9 mention lessons', () => {
+  const {body} = skill();
+  const step1 = /^1\. \*\*Start\.\*\*[\s\S]*?(?=^2\. )/m.exec(body);
+  const step7 = /^7\. \*\*Ask the human\.\*\*[\s\S]*?(?=^8\. )/m.exec(body);
+  const step9 = /^9\. \*\*Finish\.\*\*[\s\S]*$/m.exec(body);
+  for (const s of [step1, step7, step9]) assert.ok(s && /lessons/i.test(s[0]));
+  assert.ok(/Headless:[^\n]*lessons/i.test(step7[0]));
+});
+
 test('@epic-execution run.md keeps its argument hint, names the skill and is no placeholder', () => {
   const {front, body} = split(fs.readFileSync(RUN, 'utf8'));
   assert.equal(front['argument-hint'], '<change> [sequential | <max workers>]');
