@@ -2,13 +2,16 @@
   "name": "bobbin",
   "description": "The Bobbin plugin for Claude Code",
   "owner": {
-    "name": "bandii"
+    "name": "bandii",
+    "url": "https://github.com/bandii"
   },
   "plugins": [
     {
       "name": "bobbin",
       "source": "./plugin",
-      "description": "Runs OpenSpec changes with parallel workers, test gates, serialized merges, retries and a report."
+      "description": "Runs OpenSpec changes with parallel workers, test gates, serialized merges, retries and a report.",
+      "category": "development",
+      "tags": ["openspec", "worktrees", "testing"]
     }
   ]
 }
