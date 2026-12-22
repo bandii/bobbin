@@ -32,8 +32,8 @@ Before you install, see what Bobbin reads, writes and runs in [Privacy and safet
 You need Claude Code, Git and Node.js 22.20 or newer. In a terminal:
 
 ```text
-claude plugin marketplace add bandii/bobbin
-claude plugin install bobbin@bobbin
+claude plugin marketplace add https://github.com/bandii/claude-marketplace.git
+claude plugin install bobbin@bandii
 ```
 
 Then open Claude Code in your repository. The [quick start](docs/quick-start.md) shows each step.
