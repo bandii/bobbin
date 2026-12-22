@@ -1,11 +1,14 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { main, REPO_ROOT } = require('../../install/install.js');
-const { fakeEnv } = require('./fake-env.js');
+const {main, REPO_ROOT} = require('../../install/install.js');
+const {fakeEnv} = require('./fake-env.js');
 
 test('approved openspec install runs the exact command and re-checks', async () => {
-  const f = fakeEnv({ tools: { git: 'git version 2.45.1', npm: '10.9.0', claude: '2.1.329', openspec: null }, answers: [true] });
+  const f = fakeEnv({
+    tools: {git: 'git version 2.45.1', npm: '10.9.0', claude: '2.1.329', openspec: null},
+    answers: [true]
+  });
   assert.equal(await main([], f.env), 0);
   assert.deepEqual(f.installCalls(), ['npm install -g @fission-ai/openspec@2.4.1']);
   assert.equal(f.prompts.length, 1);
@@ -16,7 +19,7 @@ test('approved openspec install runs the exact command and re-checks', async () 
 });
 
 test('declined install changes nothing and exits non-zero', async () => {
-  const f = fakeEnv({ tools: { git: 'g 2.0.0', npm: '10.0.0', claude: '2.1.0', openspec: null }, answers: [false] });
+  const f = fakeEnv({tools: {git: 'g 2.0.0', npm: '10.0.0', claude: '2.1.0', openspec: null}, answers: [false]});
   assert.equal(await main([], f.env), 1);
   assert.deepEqual(f.installCalls(), []);
   assert.match(f.output(), /x OpenSpec CLI: MISSING/);
@@ -24,7 +27,7 @@ test('declined install changes nothing and exits non-zero', async () => {
 
 test('--yes installs without asking: openspec, skills in a temp dir, plugin', async () => {
   const f = fakeEnv({
-    tools: { git: 'g 2.0.0', npm: '10.0.0', claude: '2.1.0', openspec: null },
+    tools: {git: 'g 2.0.0', npm: '10.0.0', claude: '2.1.0', openspec: null},
     skills: false, plugins: [], marketplaces: [],
   });
   assert.equal(await main(['--yes'], f.env), 0);
@@ -40,7 +43,12 @@ test('--yes installs without asking: openspec, skills in a temp dir, plugin', as
 });
 
 test('--check runs no install command and gives the same exit code', async () => {
-  const missing = () => fakeEnv({ tools: { git: 'g 2.0.0', npm: '10.0.0', claude: '2.1.0', openspec: null }, skills: false, plugins: [], answers: [false, false, false] });
+  const missing = () => fakeEnv({
+    tools: {git: 'g 2.0.0', npm: '10.0.0', claude: '2.1.0', openspec: null},
+    skills: false,
+    plugins: [],
+    answers: [false, false, false]
+  });
   const checked = missing();
   const declined = missing();
   const codeCheck = await main(['--check'], checked.env);
@@ -53,7 +61,10 @@ test('--check runs no install command and gives the same exit code', async () =>
 });
 
 test('a failing install shows the command and output, and the item stays missing', async () => {
-  const f = fakeEnv({ tools: { git: 'g 2.0.0', npm: '10.0.0', claude: '2.1.0', openspec: null }, failCommands: ['npm install'] });
+  const f = fakeEnv({
+    tools: {git: 'g 2.0.0', npm: '10.0.0', claude: '2.1.0', openspec: null},
+    failCommands: ['npm install']
+  });
   assert.equal(await main(['--yes'], f.env), 1);
   const out = f.output();
   assert.match(out, /> npm install -g @fission-ai\/openspec@2\.4\.1/);
@@ -64,7 +75,12 @@ test('a failing install shows the command and output, and the item stays missing
 });
 
 test('a second run on a ready machine installs nothing', async () => {
-  const f = fakeEnv({ tools: { git: 'g 2.0.0', npm: '10.0.0', claude: '2.1.0', openspec: null }, skills: false, plugins: [], marketplaces: [] });
+  const f = fakeEnv({
+    tools: {git: 'g 2.0.0', npm: '10.0.0', claude: '2.1.0', openspec: null},
+    skills: false,
+    plugins: [],
+    marketplaces: []
+  });
   assert.equal(await main(['--yes'], f.env), 0);
   const second = fakeEnv(f.state);
   assert.equal(await main(['--yes'], second.env), 0);
@@ -73,20 +89,42 @@ test('a second run on a ready machine installs nothing', async () => {
 });
 
 test('existing marketplace is not added again; disabled plugin is enabled', async () => {
-  const installed = fakeEnv({ plugins: [], marketplaces: [{ name: 'bobbin' }] });
+  const installed = fakeEnv({plugins: [], marketplaces: [{name: 'bobbin'}]});
   assert.equal(await main(['--yes'], installed.env), 0);
   assert.deepEqual(installed.installCalls(), ['claude plugin install bobbin@bobbin']);
 
-  const disabled = fakeEnv({ plugins: [{ id: 'bobbin@bobbin', version: '0.1.0', enabled: false }] });
+  const disabled = fakeEnv({plugins: [{id: 'bobbin@bobbin', version: '0.1.0', enabled: false}]});
   assert.match((await main(['--check'], disabled.env), disabled.output()), /DISABLED/);
-  const enable = fakeEnv({ plugins: [{ id: 'bobbin@bobbin', version: '0.1.0', enabled: false }] });
+  const enable = fakeEnv({plugins: [{id: 'bobbin@bobbin', version: '0.1.0', enabled: false}]});
   assert.equal(await main(['--yes'], enable.env), 0);
   assert.deepEqual(enable.installCalls(), ['claude plugin enable bobbin@bobbin']);
 });
 
-test('openspec at another version is reported and offered, but does not fail', async () => {
-  const f = fakeEnv({ tools: { git: 'g 2.0.0', npm: '10.0.0', claude: '2.1.0', openspec: '2.5.0' } });
+test('@installer-keeps-newer-openspec openspec at another version is reported and offered, but does not fail', async () => {
+  const f = fakeEnv({tools: {git: 'g 2.0.0', npm: '10.0.0', claude: '2.1.0', openspec: '2.3.0'}});
   assert.equal(await main(['--check'], f.env), 0);
-  assert.match(f.output(), /OpenSpec CLI\s+OTHER VERSION, found 2\.5\.0, tested 2\.4\.1/);
+  assert.match(f.output(), /OpenSpec CLI\s+OTHER VERSION, found 2\.3\.0, tested 2\.4\.1/);
   assert.match(f.output(), /NOT AS TESTED/);
+});
+
+test('@installer-keeps-newer-openspec newer openspec is kept with --yes', async () => {
+  const f = fakeEnv({tools: {git: 'g 2.0.0', npm: '10.0.0', claude: '2.1.0', openspec: '2.5.0'}});
+  assert.equal(await main(['--yes'], f.env), 0);
+  assert.ok(!f.installCalls().some((c) => c.startsWith('npm')));
+  assert.match(f.output(), /OpenSpec CLI\s+NEWER, found 2\.5\.0, tested 2\.4\.1/);
+  assert.match(f.output(), /left as it is/);
+  assert.match(f.output(), /NOT AS TESTED/);
+  assert.match(f.output(), /npm install -g @fission-ai\/openspec@2\.4\.1/);
+});
+
+test('@installer-keeps-newer-openspec newer openspec raises no prompt', async () => {
+  const f = fakeEnv({tools: {git: 'g 2.0.0', npm: '10.0.0', claude: '2.1.0', openspec: '2.5.0'}});
+  assert.equal(await main([], f.env), 0);
+  assert.ok(!f.prompts.some((p) => /OpenSpec/.test(String(p))));
+});
+
+test('@installer-keeps-newer-openspec older openspec is still upgraded with --yes', async () => {
+  const f = fakeEnv({tools: {git: 'g 2.0.0', npm: '10.0.0', claude: '2.1.0', openspec: '2.3.0'}});
+  await main(['--yes'], f.env);
+  assert.deepEqual(f.installCalls(), ['npm install -g @fission-ai/openspec@2.4.1']);
 });
