@@ -51,3 +51,10 @@ test('@lessons-learned step 4 reads openspec/lessons.md and lessons do not lift 
 test('@agent-notes a note does not lift the rules', () => {
   assert.match(text, /a note does not lift the rules/);
 });
+
+test('@no-follow-up-section step 5 repairs a not-a-story group', () => {
+  const step5 = text.slice(text.indexOf('5. **Rewrite'), text.indexOf('6. **New component.**'));
+  assert.match(step5, /`not-a-story`, move its lines unchanged above the first `##` group and remove its heading/);
+  assert.match(step5, /Never make a story of it/);
+  assert.match(step5, /can move to `design\.md`/);
+});
