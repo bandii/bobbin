@@ -218,7 +218,7 @@ test('@tiers a flaky step is listed in flaky', async () => {
   assert.equal(r.steps[0].flaky, true);
 });
 
-test('@tiers @full-run-queue tier3-lock: tier 3 runs config.full in the epic worktree with component null', async () => {
+test('@tiers @full-run-queue tier 3 runs config.full in the epic worktree with component null', async () => {
   const {deps, calls} = stubs();
   const r = await runTier3({cwd: MAIN, change: 'demo', minutes: 5, waitMinutes: 2}, deps);
   assert.equal(r.ok, true);
@@ -238,7 +238,7 @@ test('@tiers @full-run-queue tier3-lock: tier 3 runs config.full in the epic wor
   assert.deepEqual(calls.releaseLock, [[MAIN, HOLDER]]);
 });
 
-test('@full-run-queue tier3-lock: a taken lock gives a waiting result with the holder, exit 3 and no steps', async () => {
+test('@full-run-queue a taken lock gives a waiting result with the holder, exit 3 and no steps', async () => {
   const other = {pid: 9, change: 'other', since: 'x'};
   const {deps, calls} = stubs({takeLock: async () => ({ok: false, holder: other})});
   const r = await runTier3({cwd: MAIN, change: 'demo', minutes: 5}, deps);
@@ -252,7 +252,7 @@ test('@full-run-queue tier3-lock: a taken lock gives a waiting result with the h
   assert.equal(exitCode(r), 3);
 });
 
-test('@full-run-queue tier3-lock: a failed step still releases the lock', async () => {
+test('@full-run-queue a failed step still releases the lock', async () => {
   const {deps, calls} = stubs({
     runSteps: async (list) => ({
       ok: false,
@@ -266,7 +266,7 @@ test('@full-run-queue tier3-lock: a failed step still releases the lock', async 
   assert.deepEqual(calls.releaseLock, [[MAIN, HOLDER]]);
 });
 
-test('@full-run-queue tier3-lock: a missing epic worktree never calls takeLock', async () => {
+test('@full-run-queue a missing epic worktree never calls takeLock', async () => {
   const {deps, calls} = stubs({exists: () => false});
   const r = await runTier3({cwd: MAIN, change: 'demo'}, deps);
   assert.equal(exitCode(r), 2);
@@ -274,7 +274,7 @@ test('@full-run-queue tier3-lock: a missing epic worktree never calls takeLock',
   assert.equal(calls.releaseLock.length, 0);
 });
 
-test('@full-run-queue tier3-lock: a thrown error after the take still releases the lock', async () => {
+test('@full-run-queue a thrown error after the take still releases the lock', async () => {
   const {deps, calls} = stubs({
     runSteps: async () => {
       throw new Error('boom');
@@ -286,7 +286,7 @@ test('@full-run-queue tier3-lock: a thrown error after the take still releases t
   assert.deepEqual(calls.releaseLock, [[MAIN, HOLDER]]);
 });
 
-test('@full-run-queue tier3-lock: tier 2 never calls takeLock and has waiting false', async () => {
+test('@full-run-queue tier 2 never calls takeLock and has waiting false', async () => {
   const {deps, calls} = stubs();
   const r = await runTier2({cwd: MAIN, story: 'demo.a', change: 'demo'}, deps);
   assert.equal(r.ok, true);

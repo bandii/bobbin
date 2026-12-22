@@ -34,7 +34,7 @@ function fakeClock(start = NOW) {
   };
 }
 
-test('@full-run-queue lock-lib: first take succeeds and the file holds pid, change, since, until', () => {
+test('@full-run-queue first take succeeds and the file holds pid, change, since, until', () => {
   const main = tmpMain();
   const r = tryTake(main, {change: 'a', pid: 11, minutes: 110, now: NOW}, alive);
   assert.strictEqual(r.ok, true);
@@ -46,7 +46,7 @@ test('@full-run-queue lock-lib: first take succeeds and the file holds pid, chan
   assert.deepStrictEqual(r.holder, file);
 });
 
-test('@full-run-queue lock-lib: second take with a live holder fails and names the holder', () => {
+test('@full-run-queue second take with a live holder fails and names the holder', () => {
   const main = tmpMain();
   tryTake(main, {change: 'a', pid: 11, minutes: 110, now: NOW}, alive);
   const r = tryTake(main, {change: 'b', pid: 22, minutes: 110, now: NOW}, alive);
@@ -55,7 +55,7 @@ test('@full-run-queue lock-lib: second take with a live holder fails and names t
   assert.strictEqual(r.holder.change, 'a');
 });
 
-test('@full-run-queue lock-lib: a holder whose process check throws ESRCH is taken over', () => {
+test('@full-run-queue a holder whose process check throws ESRCH is taken over', () => {
   const main = tmpMain();
   tryTake(main, {change: 'a', pid: 11, minutes: 110, now: NOW}, alive);
   const r = tryTake(main, {change: 'b', pid: 22, minutes: 110, now: NOW}, dead);
@@ -63,7 +63,7 @@ test('@full-run-queue lock-lib: a holder whose process check throws ESRCH is tak
   assert.strictEqual(JSON.parse(fs.readFileSync(lockFile(main), 'utf8')).pid, 22);
 });
 
-test('@full-run-queue lock-lib: EPERM counts as alive', () => {
+test('@full-run-queue EPERM counts as alive', () => {
   const eperm = {
     kill: () => {
       throw Object.assign(new Error('x'), {code: 'EPERM'});
@@ -76,7 +76,7 @@ test('@full-run-queue lock-lib: EPERM counts as alive', () => {
   assert.strictEqual(tryTake(main, {change: 'b', pid: 22, minutes: 10, now: NOW}, eperm).ok, false);
 });
 
-test('@full-run-queue lock-lib: a holder past until is taken over', () => {
+test('@full-run-queue a holder past until is taken over', () => {
   const main = tmpMain();
   tryTake(main, {change: 'a', pid: 11, minutes: 10, now: NOW}, alive);
   const later = new Date(NOW.getTime() + 16 * 60000);
@@ -85,7 +85,7 @@ test('@full-run-queue lock-lib: a holder past until is taken over', () => {
   assert.strictEqual(r.holder.pid, 22);
 });
 
-test('@full-run-queue lock-lib: a damaged lock file is taken over', () => {
+test('@full-run-queue a damaged lock file is taken over', () => {
   const main = tmpMain();
   tryTake(main, {change: 'a', pid: 11, minutes: 10, now: NOW}, alive);
   fs.writeFileSync(lockFile(main), '{ not json');
@@ -95,7 +95,7 @@ test('@full-run-queue lock-lib: a damaged lock file is taken over', () => {
   assert.strictEqual(tryTake(main, {change: 'c', pid: 33, minutes: 10, now: NOW}, alive).ok, true);
 });
 
-test('@full-run-queue lock-lib: release removes only a lock naming the same pid and since', () => {
+test('@full-run-queue release removes only a lock naming the same pid and since', () => {
   const main = tmpMain();
   const a = tryTake(main, {change: 'a', pid: 11, minutes: 10, now: NOW}, alive).holder;
   assert.strictEqual(release(main, {pid: 11, since: 'other'}), false);
@@ -106,7 +106,7 @@ test('@full-run-queue lock-lib: release removes only a lock naming the same pid 
   assert.strictEqual(release(main, a), false);
 });
 
-test('@full-run-queue lock-lib: a guard file older than one minute is removed', () => {
+test('@full-run-queue a guard file older than one minute is removed', () => {
   const main = tmpMain();
   tryTake(main, {change: 'a', pid: 11, minutes: 10, now: NOW}, alive);
   const guard = path.join(main, '.bobbin', 'full.lock.takeover');
@@ -118,7 +118,7 @@ test('@full-run-queue lock-lib: a guard file older than one minute is removed', 
   assert.ok(!fs.existsSync(guard));
 });
 
-test('@full-run-queue lock-lib: a fresh guard file blocks a takeover', () => {
+test('@full-run-queue a fresh guard file blocks a takeover', () => {
   const main = tmpMain();
   tryTake(main, {change: 'a', pid: 11, minutes: 10, now: new Date()}, alive);
   fs.writeFileSync(path.join(main, '.bobbin', 'full.lock.takeover'), '');
@@ -127,13 +127,13 @@ test('@full-run-queue lock-lib: a fresh guard file blocks a takeover', () => {
   assert.strictEqual(r.holder.pid, 11);
 });
 
-test('@full-run-queue lock-lib: .bobbin/.gitignore exists after a take', () => {
+test('@full-run-queue .bobbin/.gitignore exists after a take', () => {
   const main = tmpMain();
   tryTake(main, {change: 'a', pid: 11, minutes: 10, now: NOW}, alive);
   assert.ok(fs.existsSync(path.join(main, '.bobbin', '.gitignore')));
 });
 
-test('@full-run-queue lock-lib: no .tmp file is left after a take or a failed take', () => {
+test('@full-run-queue no .tmp file is left after a take or a failed take', () => {
   const main = tmpMain();
   tryTake(main, {change: 'a', pid: 11, minutes: 10, now: NOW}, alive);
   tryTake(main, {change: 'b', pid: 22, minutes: 10, now: NOW}, alive);
@@ -141,7 +141,7 @@ test('@full-run-queue lock-lib: no .tmp file is left after a take or a failed ta
   assert.deepStrictEqual(left, []);
 });
 
-test('@full-run-queue lock-lib: take gets a lock released during the wait', async () => {
+test('@full-run-queue take gets a lock released during the wait', async () => {
   const main = tmpMain();
   const clock = fakeClock();
   const first = tryTake(main, {change: 'a', pid: 11, minutes: 110, now: clock.now()}, alive).holder;
@@ -161,7 +161,7 @@ test('@full-run-queue lock-lib: take gets a lock released during the wait', asyn
   assert.strictEqual(sleeps, 3);
 });
 
-test('@full-run-queue lock-lib: take returns the holder when still held after the wait', async () => {
+test('@full-run-queue take returns the holder when still held after the wait', async () => {
   const main = tmpMain();
   const clock = fakeClock();
   tryTake(main, {change: 'a', pid: 11, minutes: 110, now: clock.now()}, alive);
@@ -171,7 +171,7 @@ test('@full-run-queue lock-lib: take returns the holder when still held after th
   assert.ok(clock.now().getTime() - NOW.getTime() <= 5 * 60000);
 });
 
-test('@full-run-queue lock-lib: waitMinutes 0 tries once', async () => {
+test('@full-run-queue waitMinutes 0 tries once', async () => {
   const main = tmpMain();
   const clock = fakeClock();
   tryTake(main, {change: 'a', pid: 11, minutes: 110, now: clock.now()}, alive);
@@ -186,7 +186,7 @@ test('@full-run-queue lock-lib: waitMinutes 0 tries once', async () => {
   assert.strictEqual(sleeps, 0);
 });
 
-test('@full-run-queue lock-lib: two takes on the same dead lock give exactly one ok', async () => {
+test('@full-run-queue two takes on the same dead lock give exactly one ok', async () => {
   const main = tmpMain();
   const clock = fakeClock();
   tryTake(main, {change: 'a', pid: 11, minutes: 10, now: clock.now()}, alive);

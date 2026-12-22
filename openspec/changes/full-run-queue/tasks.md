@@ -53,6 +53,6 @@ Depends: lock-lib, tier3-lock, conductor-text
 Paths: test/lib/full-lock.test.js, test/lib/tiers.test.js, test/packaging/tier.test.js, test/packaging/conductor.test.js
 Acceptance: every test this change added or changed is named `@full-run-queue <what it checks>` (with `@tiers` kept where it was), and no test name holds a story key
 
-- [ ] 5.1 Rename the tests of this change: remove `@full-run-queue.conductor-text ` in `test/packaging/conductor.test.js`, and the prefixes `lock-lib: ` and `tier3-lock: ` in the other three files. Keep the rest of each name and the test bodies as they are.
+- [x] 5.1 Rename the tests of this change: remove `@full-run-queue.conductor-text ` in `test/packaging/conductor.test.js`, and the prefixes `lock-lib: ` and `tier3-lock: ` in the other three files. Keep the rest of each name and the test bodies as they are.
 
   Verify: `git grep -nE "full-run-queue\.(lock-lib|tier3-lock|conductor-text|docs)|(lock-lib|tier3-lock|conductor-text): " -- test` prints nothing, and the story step lists the renamed tests as passed.

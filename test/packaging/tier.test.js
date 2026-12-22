@@ -142,7 +142,7 @@ function writeLock(repo, pid) {
   }));
 }
 
-test('@full-run-queue tier3-lock: a live lock holder makes full exit 3 with waiting and no step', (t) => {
+test('@full-run-queue a live lock holder makes full exit 3 with waiting and no step', (t) => {
   const {repo, ctl} = setup();
   t.after(() => cleanup(repo, ctl));
   const marker = path.join(ctl, 'ran');
@@ -164,7 +164,7 @@ test('@full-run-queue tier3-lock: a live lock holder makes full exit 3 with wait
   assert.equal(fs.existsSync(lockFile(repo)), true);
 });
 
-test('@full-run-queue tier3-lock: a lock of a dead process is taken over and no lock is left', (t) => {
+test('@full-run-queue a lock of a dead process is taken over and no lock is left', (t) => {
   const {repo, ctl} = setup();
   t.after(() => cleanup(repo, ctl));
   const dead = spawnSync(process.execPath, ['-e', 'process.exit(0)']);
@@ -176,7 +176,7 @@ test('@full-run-queue tier3-lock: a lock of a dead process is taken over and no 
   assert.equal(fs.existsSync(lockFile(repo)), false);
 });
 
-test('@full-run-queue tier3-lock: after a normal full run no lock file is left', (t) => {
+test('@full-run-queue after a normal full run no lock file is left', (t) => {
   const {repo, ctl} = setup();
   t.after(() => cleanup(repo, ctl));
   const {status} = run(repo, ['full', 'demo']);
@@ -184,7 +184,7 @@ test('@full-run-queue tier3-lock: after a normal full run no lock file is left',
   assert.equal(fs.existsSync(lockFile(repo)), false);
 });
 
-test('@full-run-queue tier3-lock: --wait-minutes soon exits 2 with an error', (t) => {
+test('@full-run-queue --wait-minutes soon exits 2 with an error', (t) => {
   const {repo, ctl} = setup();
   t.after(() => cleanup(repo, ctl));
   const {status, out} = run(repo, ['full', 'demo', '--wait-minutes', 'soon']);
