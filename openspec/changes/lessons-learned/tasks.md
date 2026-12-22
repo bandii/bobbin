@@ -92,12 +92,12 @@ Depends: cleanup, conductor-text, go-text, planning-text, setup-rule
 Paths: docs/design.md, README.md, docs/ideas/lessons-learned.md
 Acceptance: the docs describe the memo, the parked file, when the human is asked, and the setup rule, and the idea page says it is built
 
-- [ ] 9.1 In `docs/design.md`, describe the memo `openspec/lessons.md`, the parked file `.bobbin/lessons/<change>.md`, the `lessons` subcommand, the moments of design decision 7, the cleanup of the parked file, and the lessons rule of setup. Change the line of the idea list so it points to this change instead of a parked idea.
+- [x] 9.1 In `docs/design.md`, describe the memo `openspec/lessons.md`, the parked file `.bobbin/lessons/<change>.md`, the `lessons` subcommand, the moments of design decision 7, the cleanup of the parked file, and the lessons rule of setup. Change the line of the idea list so it points to this change instead of a parked idea.
 
   Verify: `grep -n "lessons.md" docs/design.md` finds the memo text, and `grep -n "epic.js lessons\|lessons <change>" docs/design.md` finds the subcommand.
-- [ ] 9.2 In `README.md`, add a short section "Lessons learned": what the memo is, that the human approves every line, that headless runs park the lines, and that `/bobbin:go` asks before the archive.
+- [x] 9.2 In `README.md`, add a short section "Lessons learned": what the memo is, that the human approves every line, that headless runs park the lines, and that `/bobbin:go` asks before the archive.
 
   Verify: `grep -n "openspec/lessons.md" README.md` finds the section.
-- [ ] 9.3 In `docs/ideas/lessons-learned.md`, set the status to built by the change `lessons-learned`, and add a short list of the decisions that changed the idea: no agent, park first, `.bobbin/lessons/<change>.md`, any run with friction, soft archive.
+- [x] 9.3 In `docs/ideas/lessons-learned.md`, set the status to built by the change `lessons-learned`, and add a short list of the decisions that changed the idea: no agent, park first, `.bobbin/lessons/<change>.md`, any run with friction, soft archive.
 
   Verify: `grep -n "Status" docs/ideas/lessons-learned.md` shows the new status.

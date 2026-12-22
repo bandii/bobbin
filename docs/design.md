@@ -414,6 +414,38 @@ The conductor does not decide silently when something goes wrong.
 
 Each question says what happened, which story and stage, and the options with their effect.
 
+### 12.1 Lessons learned
+
+Bobbin keeps a short memo of what went wrong in a repository, so the same mistake does not cost another round. The memo is `openspec/lessons.md`: one committed file, about 30 lines, one line per lesson under a `## <topic>` heading, each ending with `(<change>, <date>)`. The planning skill reads it, and setup adds a rule to `rules.tasks` in `openspec/config.yaml` so OpenSpec's own skills read it too. Lessons are advice, not rules, and no hook or script checks them. The spec is `lessons-learned`.
+
+**The conductor drafts, no agent.** It already holds the failure notes and your answers. A run with friction (failed attempts, escalations, ready or held stories with a problem, questions) gets a few drafted lines. Lessons about the repository only; a lesson about Bobbin itself is named in the summary and never written.
+
+**Park first.** Every drafted line goes to the parked file `.bobbin/lessons/<change>.md` in the main checkout, through the epic script:
+
+```
+node epic.js lessons <change>                                  # list the parked lines and `owned`
+node epic.js lessons <change> --park <text> --topic <topic>    # add one line
+node epic.js lessons <change> --clear                          # remove the file
+```
+
+A parked line is `- [<topic>] <text> (<change>, <date>)`. `owned` says whether a component in `bobbin.yaml` owns `openspec/lessons.md`; a committed memo outside every component would stop the next run. `epic.js start` and `go.js` return the parked lines as `parkedLessons`.
+
+**When the human is asked:**
+
+| Moment | Interactive | Headless |
+|---|---|---|
+| Conductor step 1, parked lines exist | ask | leave parked |
+| Conductor step 9, run had friction | draft, park, ask | draft, park, list in summary |
+| Conductor "Stop" decision, run had friction | draft, park, ask | not reached |
+| Headless stop at the first question | not reached | draft, park, list in summary |
+| `/bobbin:go` archive step, parked lines exist | ask before the report and the archive | leave parked, say so |
+
+The question is one `AskUserQuestion` item per line: "Add" or "Drop", and "Other" is the edit. Added lines go into `openspec/lessons.md` (a line that says the same thing is replaced, not doubled), the parked file is cleared, and you are asked to commit the memo. Above about 30 lines the conductor names the oldest candidates to remove.
+
+**Cleanup.** `epic-cleanup.js` removes the parked file with the gate files (`removed.lessons`). It never blocks the cleanup or the archive: parked lines that nobody answered are lost, which is the "soft" choice.
+
+**Setup.** `/bobbin:setup` checks the lessons rule by its first line and adds it with the same text edits as the story rules. It never edits `bobbin.yaml` for you.
+
 ## 13. Resuming and headless runs
 
 `/bobbin:run <change>` is re-entrant. When the epic branch exists, it continues from it: ticked stories stay done, a leftover story worktree is inspected and reported before it is resumed or discarded, and tier 3 runs before anything merges.
@@ -584,7 +616,7 @@ What the headless run showed:
 - [Epic tags and finer test categories](ideas/epic-test-tags.md): an epic (change) tag next to the story tag, so a focused set of tests can be run, for example when fixing a bug (§6, §9).
 - [A queue for heavy test runs](ideas/test-queue.md): batching full runs or resource slots, so heavy suites neither block the epic too long nor collide (§9, §10, §15).
 - [Checking for dependency updates](ideas/dependency-updates.md): report newer versions of OpenSpec, Node.js, companions and Bobbin itself, and offer upgrades only to tested versions (§4).
-- [Lessons learned about the target repository](ideas/lessons-learned.md): a short review agent at the end of a successful run writes `openspec/lessons.md`. OpenSpec's propose step and the planning step read it, so the same mistake does not cost another round (§6, §8, §12, §14).
+- Lessons learned about the target repository are no longer parked: the change `lessons-learned` builds them (§12.1, [the idea page](ideas/lessons-learned.md)).
 
 ## 19. References
 
