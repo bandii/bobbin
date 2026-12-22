@@ -49,7 +49,7 @@ Use this step at the points named above. Use the change name:
 
 ## Missing skills
 
-For `propose` and `archive` the result has `skills`. When the skill you need is missing, name it (`openspec-propose` or `openspec-archive-change`), point to the installer (`install --check`), and stop.
+For `propose` and `archive` the result has `skills`. When the skill you need is missing, name it (`openspec-propose` or `openspec-archive-change`), point to `/bobbin:setup`, which offers to install the skills, and stop.
 
 ## Rules
 

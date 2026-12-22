@@ -61,7 +61,7 @@ function fakeRun(versions = {}) {
 }
 
 function check(t, extra = {}, repo = repoWith(t)) {
-  return checkSetup(repo, {home: tempHome(t), run: fakeRun(), platform: 'linux', nodeVersion: TESTED.node, ...extra});
+  return checkSetup(repo, {home: tempHome(t), run: fakeRun(), nodeVersion: TESTED.node, ...extra});
 }
 
 const item = (r, id) => r.machine.find((m) => m.id === id);
@@ -75,15 +75,24 @@ test('@setup-command machine: all ready', (t) => {
   assert.equal(r.ok, true);
 });
 
-test('@setup-command machine: openspec missing has the installer fix per platform', (t) => {
-  const run = fakeRun({openspec: ''});
-  const lin = check(t, {run, platform: 'linux'});
-  assert.equal(item(lin, 'openspec').state, 'missing');
-  assert.match(item(lin, 'openspec').fix, /install\/install\.sh/);
-  assert.match(item(lin, 'openspec').fix, new RegExp(`npm install -g @fission-ai/openspec@${TESTED.openspec.replace(/\./g, '\\.')}`));
-  const win = check(t, {run, platform: 'win32'});
-  assert.match(item(win, 'openspec').fix, /install\/install\.ps1/);
-  assert.equal(lin.machineReady, false);
+test('@setup-without-installer machine: each item that is not ready has exactly its fix', (t) => {
+  const run = fakeRun({git: '', openspec: ''});
+  const r = checkSetup(repoWith(t), {home: tempHome(t, []), run, nodeVersion: '10.0.0'});
+  const fixes = Object.fromEntries(r.machine.map((m) => [m.id, m.fix]));
+  assert.deepEqual(fixes, {
+    git: 'install Git from https://git-scm.com/downloads',
+    node: `install Node.js ${TESTED.node} or newer from https://nodejs.org/en/download`,
+    openspec: `npm install -g @fission-ai/openspec@${TESTED.openspec}`,
+    'openspec-skills': 'openspec init --tools claude --scope global --no-animation --no-copilot-cloud',
+  });
+  assert.equal(r.machineReady, false);
+  const missingNode = checkSetup(repoWith(t), {home: tempHome(t), run: fakeRun(), nodeVersion: 'none'});
+  assert.equal(item(missingNode, 'node').fix, fixes.node);
+  for (const fix of Object.values(fixes)) assert.doesNotMatch(fix, /install\/|Bobbin repository/);
+});
+
+test('@setup-without-installer machine: ready items have no fix', (t) => {
+  for (const m of check(t).machine) assert.equal(m.fix, undefined);
 });
 
 test('@setup-command machine: Node.js below the tested version is too-old', (t) => {
