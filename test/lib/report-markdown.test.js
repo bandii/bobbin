@@ -3,11 +3,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { compute } = require('../../plugin/lib/report.js');
-const { render } = require('../../plugin/lib/report-markdown.js');
+const {compute} = require('../../plugin/lib/report.js');
+const {render} = require('../../plugin/lib/report-markdown.js');
 
-const u = (input, output = 0) => ({ input, output, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0 });
-const story = (key, done = true) => ({ id: `demo.${key}`, key, title: key, tasks: [{ done }] });
+const u = (input, output = 0) => ({input, output, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0});
+const story = (key, done = true) => ({id: `demo.${key}`, key, title: key, tasks: [{done}]});
 const worker = (storyId, alias, extra = {}) => ({
   id: `w-${storyId}-${alias}`,
   story: storyId,
@@ -31,22 +31,22 @@ const session = (workers = [], extra = {}) => ({
   tierResults: [],
   ...extra,
 });
-const base = (over) => ({ change: 'demo', stories: [], commits: [], worktrees: [], sessions: [], ...over });
+const base = (over) => ({change: 'demo', stories: [], commits: [], worktrees: [], sessions: [], ...over});
 const DATE = '2026-12-19';
 
 function rich() {
   const ws = [
-    worker('demo.a', 'haiku', { gateBlocks: 2, usage: { 'claude-haiku-5-5': u(1000, 500) } }),
-    worker('demo.a', 'sonnet', { usage: { 'claude-mystery-9': u(7, 8) } }),
+    worker('demo.a', 'haiku', {gateBlocks: 2, usage: {'claude-haiku-5-5': u(1000, 500)}}),
+    worker('demo.a', 'sonnet', {usage: {'claude-mystery-9': u(7, 8)}}),
   ];
   return compute(base({
     stories: [story('a'), story('b')],
-    sessions: [session(ws, { usage: { 'claude-sonnet-5-5': u(2000, 100) }, subagentsMissing: true })],
+    sessions: [session(ws, {usage: {'claude-sonnet-5-5': u(2000, 100)}, subagentsMissing: true})],
   }));
 }
 
 test('@drop-models-json @report @report render shows the story table, totals and the tokens heading', () => {
-  const md = render(rich(), { date: DATE });
+  const md = render(rich(), {date: DATE});
   assert.match(md, /# .*demo.*2026-12-19/);
   for (const col of ['State', 'Attempts', 'Models', 'Escalated', 'Failed verifications', 'Flaky reruns', 'Time']) {
     assert.ok(md.includes(col), col);
@@ -60,26 +60,26 @@ test('@drop-models-json @report @report render shows the story table, totals and
 });
 
 test('@drop-models-json @report @report render prints words, never 0, for not recorded and n/a', () => {
-  const md = render(rich(), { date: DATE });
+  const md = render(rich(), {date: DATE});
   assert.match(md, /claude-mystery-9 \| 7 \| 8 \| 0 \| 0 \| 0 \|/);
   assert.ok(md.includes('not recorded'));
-  const none = render(compute(base({ stories: [story('a', false)] })), { date: DATE });
+  const none = render(compute(base({stories: [story('a', false)]})), {date: DATE});
   assert.match(none, /\| demo\.a \| to do \| missing \| missing \| missing \| missing \| missing \| missing \|/);
   assert.match(none, /\| First-attempt pass rate \| missing \|/);
   for (const label of ['Wall-clock time', 'Waiting for the human', 'Active time']) {
     assert.match(none, new RegExp(`\\| ${label} \\| missing \\|`));
   }
-  const empty = render(compute(base({ stories: [story('a', false)], sessions: [session([])] })), { date: DATE });
+  const empty = render(compute(base({stories: [story('a', false)], sessions: [session([])]})), {date: DATE});
   assert.match(empty, /\| First-attempt pass rate \| n\/a \|/);
 });
 
 test('@drop-models-json @report render names the missing sessions, stories and cleanupPeriodDays', () => {
-  const md = render(rich(), { date: DATE });
+  const md = render(rich(), {date: DATE});
   assert.ok(md.includes('## Missing data'));
   assert.ok(md.includes('demo.b'));
   assert.ok(md.includes('s1'));
   assert.ok(md.includes('cleanupPeriodDays'));
-  const noSessions = render(compute(base({ stories: [story('a')] })), { date: DATE });
+  const noSessions = render(compute(base({stories: [story('a')]})), {date: DATE});
   assert.ok(noSessions.includes('## Missing data'));
   assert.ok(noSessions.includes('cleanupPeriodDays'));
 });
@@ -87,16 +87,16 @@ test('@drop-models-json @report render names the missing sessions, stories and c
 test('@report render has no Missing data section when nothing is missing', () => {
   const r = compute(base({
     stories: [story('a')],
-    sessions: [session([worker('demo.a', 'haiku', { usage: { 'claude-haiku-5-5': u(10) } })])],
+    sessions: [session([worker('demo.a', 'haiku', {usage: {'claude-haiku-5-5': u(10)}})])],
   }));
-  const md = render(r, { date: DATE });
+  const md = render(r, {date: DATE});
   assert.ok(!md.includes('Missing data'));
   assert.ok(!md.includes('cleanupPeriodDays'));
 });
 
 test('@report render gives the same output for the same input', () => {
   const r = rich();
-  assert.equal(render(r, { date: DATE }), render(r, { date: DATE }));
+  assert.equal(render(r, {date: DATE}), render(r, {date: DATE}));
 });
 
 test('@report render shows wall-clock, waiting and active time of a run', () => {
@@ -109,7 +109,7 @@ test('@report render shows wall-clock, waiting and active time of a run', () => 
       waitMs: 120000,
     })],
   }));
-  const md = render(r, { date: DATE });
+  const md = render(r, {date: DATE});
   assert.match(md, /\| Wall-clock time \| 30m 0s \|/);
   assert.match(md, /\| Waiting for the human \| 2m 0s \|/);
   assert.match(md, /\| Active time \| 28m 0s \|/);
@@ -126,24 +126,24 @@ test('@report render shows the split of the active time and the check runs', () 
       waitMs: 0,
       split: {
         buildingMs: 5 * MIN, checkingMs: 20 * MIN, conductorMs: 5 * MIN,
-        component: { runs: 2, ms: 10 * MIN, longestMs: 6 * MIN },
-        full: { runs: 0, ms: 0, longestMs: 0 },
+        component: {runs: 2, ms: 10 * MIN, longestMs: 6 * MIN},
+        full: {runs: 0, ms: 0, longestMs: 0},
       },
     })],
   }));
-  const md = render(r, { date: DATE });
+  const md = render(r, {date: DATE});
   assert.ok(md.includes('## Time'));
   assert.match(md, /\| - workers building \| 5m 0s \|/);
   assert.match(md, /\| - checks only \(no worker running\) \| 20m 0s \|/);
   assert.match(md, /\| - conductor alone \| 5m 0s \|/);
   assert.match(md, /\| Story checks \(component\) \| 10m 0s in 2 runs, longest 6m 0s \|/);
   assert.match(md, /\| Full-suite checks \| none \|/);
-  const old = render(compute(base({ stories: [story('a')], sessions: [session([])] })), { date: DATE });
+  const old = render(compute(base({stories: [story('a')], sessions: [session([])]})), {date: DATE});
   assert.ok(!old.includes('workers building'));
 });
 
 test('@drop-models-json render has a Tokens section with total rows, no dollar sign and no cost', () => {
-  const md = render(rich(), { date: DATE });
+  const md = render(rich(), {date: DATE});
   assert.ok(md.includes('## Tokens'));
   assert.match(md, /\| conductor \| total \| 2,000 \| 100 \| 0 \| 0 \| 0 \|/);
   assert.match(md, /\| all \| total \| 3,007 \| 608 \| 0 \| 0 \| 0 \|/);
@@ -151,7 +151,40 @@ test('@drop-models-json render has a Tokens section with total rows, no dollar s
   assert.ok(!/cost/i.test(md));
 });
 
+const withContext = (min) => compute(base({
+  stories: [story('a')],
+  sessions: [session([worker('demo.a', 'haiku', {context: {calls: 2, min: 48903, sum: 110240}})], {
+    context: {calls: 3, min, sum: 3 * min + 3000},
+  })],
+}));
+
+test('@report-context-size context section shows the tip above 50,000', () => {
+  const md = render(withContext(82000), {date: DATE});
+  assert.ok(md.indexOf('## Context per step') > md.indexOf('## Tokens'));
+  assert.match(md, /\| conductor \| 3 \| 82,000 \| 83,000 \|/);
+  assert.match(md, /\| workers \| 2 \| 48,903 \| 55,120 \|/);
+  assert.match(md, /Each conductor step re-reads at least 82,000 tokens\./);
+  assert.ok(md.includes('`/plugin`'));
+  assert.ok(md.includes('`/mcp`'));
+});
+
+test('@report-context-size no tip at 30,000', () => {
+  const md = render(withContext(30000), {date: DATE});
+  assert.ok(md.includes('## Context per step'));
+  assert.match(md, /\| conductor \| 3 \| 30,000 \| 31,000 \|/);
+  assert.ok(!md.includes('re-reads'));
+  assert.ok(!render(withContext(50000), {date: DATE}).includes('re-reads'));
+});
+
+test('@report-context-size missing sessions show missing and no tip', () => {
+  const md = render(compute(base({stories: [story('a', false)]})), {date: DATE});
+  assert.ok(md.includes('## Context per step'));
+  assert.match(md, /\| conductor \| missing \| missing \| missing \|/);
+  assert.match(md, /\| workers \| missing \| missing \| missing \|/);
+  assert.ok(!md.includes('re-reads'));
+});
+
 test('@drop-models-json render without a session says Tokens: missing', () => {
-  const md = render(compute(base({ stories: [story('a', false)] })), { date: DATE });
+  const md = render(compute(base({stories: [story('a', false)]})), {date: DATE});
   assert.ok(md.includes('Tokens: missing'));
 });

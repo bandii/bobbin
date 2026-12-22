@@ -5,16 +5,16 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { execFileSync } = require('child_process');
+const {execFileSync} = require('child_process');
 
-const { compute, collect } = require('../../plugin/lib/report.js');
-const { slug } = require('../../plugin/lib/transcripts.js');
+const {compute, collect} = require('../../plugin/lib/report.js');
+const {slug} = require('../../plugin/lib/transcripts.js');
 
 const M = 1e6;
 
 // --- compute ----------------------------------------------------------------------------------
 
-const story = (key, done = true) => ({ id: `demo.${key}`, key, title: key, tasks: [{ done }] });
+const story = (key, done = true) => ({id: `demo.${key}`, key, title: key, tasks: [{done}]});
 const worker = (storyId, alias, extra = {}) => ({
   id: `w-${storyId}-${alias}-${Math.random()}`,
   story: storyId,
@@ -39,13 +39,13 @@ const session = (workers = [], extra = {}) => ({
   subagentsMissing: false,
   ...extra,
 });
-const base = (over) => ({ change: 'demo', stories: [], commits: [], worktrees: [], sessions: [], ...over });
+const base = (over) => ({change: 'demo', stories: [], commits: [], worktrees: [], sessions: [], ...over});
 
 test('@report compute: totals of six stories, five first-attempt passes and one escalation', () => {
   const keys = ['a', 'b', 'c', 'd', 'e', 'f'];
   const ws = keys.map((k) => worker(`demo.${k}`, 'haiku'));
-  ws.push(worker('demo.f', 'sonnet', { start: '2026-12-19T10:10:00.000Z', end: '2026-12-19T10:20:00.000Z' }));
-  const r = compute(base({ stories: keys.map((k) => story(k)), sessions: [session(ws)] }));
+  ws.push(worker('demo.f', 'sonnet', {start: '2026-12-19T10:10:00.000Z', end: '2026-12-19T10:20:00.000Z'}));
+  const r = compute(base({stories: keys.map((k) => story(k)), sessions: [session(ws)]}));
   assert.equal(r.totals.done, 6);
   assert.equal(r.totals.total, 6);
   assert.equal(r.totals.firstAttemptPassPercent, 83);
@@ -55,9 +55,9 @@ test('@report compute: totals of six stories, five first-attempt passes and one 
 test('@report compute: an escalated story has two attempts, both models and escalated', () => {
   const ws = [
     worker('demo.a', 'haiku'),
-    worker('demo.a', 'sonnet', { start: '2026-12-19T10:10:00.000Z', end: '2026-12-19T10:20:00.000Z' }),
+    worker('demo.a', 'sonnet', {start: '2026-12-19T10:10:00.000Z', end: '2026-12-19T10:20:00.000Z'}),
   ];
-  const r = compute(base({ stories: [story('a')], sessions: [session(ws)] }));
+  const r = compute(base({stories: [story('a')], sessions: [session(ws)]}));
   const row = r.rows[0];
   assert.equal(row.attempts, 2);
   assert.deepEqual(row.models, ['haiku', 'sonnet']);
@@ -66,36 +66,42 @@ test('@report compute: an escalated story has two attempts, both models and esca
 });
 
 test('@report compute: a retry on the same or a weaker model is not an escalation', () => {
-  const ws = [worker('demo.a', 'sonnet'), worker('demo.a', 'haiku', { start: '2026-12-19T10:10:00.000Z' })];
-  const r = compute(base({ stories: [story('a')], sessions: [session(ws)] }));
+  const ws = [worker('demo.a', 'sonnet'), worker('demo.a', 'haiku', {start: '2026-12-19T10:10:00.000Z'})];
+  const r = compute(base({stories: [story('a')], sessions: [session(ws)]}));
   assert.equal(r.rows[0].escalated, false);
 });
 
 test('@report compute: three workers are linked to the story and gate blocks are counted', () => {
   const ws = [
-    worker('demo.parser', 'haiku', { gateBlocks: 2, start: '2026-12-19T10:00:00.000Z' }),
-    worker('demo.parser', 'haiku', { gateBlocks: 1, start: '2026-12-19T10:10:00.000Z' }),
-    worker('demo.parser', 'sonnet', { gateBlocks: 0, start: '2026-12-19T10:20:00.000Z' }),
+    worker('demo.parser', 'haiku', {gateBlocks: 2, start: '2026-12-19T10:00:00.000Z'}),
+    worker('demo.parser', 'haiku', {gateBlocks: 1, start: '2026-12-19T10:10:00.000Z'}),
+    worker('demo.parser', 'sonnet', {gateBlocks: 0, start: '2026-12-19T10:20:00.000Z'}),
   ];
-  const r = compute(base({ change: 'demo', stories: [story('parser')], sessions: [session(ws)] }));
+  const r = compute(base({change: 'demo', stories: [story('parser')], sessions: [session(ws)]}));
   assert.equal(r.rows[0].attempts, 3);
   assert.equal(r.rows[0].gateBlocks, 3);
 });
 
 test('@report compute: flaky reruns are not recorded without a tier result, and a recorded one counts 1', () => {
-  const a = compute(base({ stories: [story('a')], sessions: [session([worker('demo.a', 'haiku')])] }));
+  const a = compute(base({stories: [story('a')], sessions: [session([worker('demo.a', 'haiku')])]}));
   assert.equal(a.rows[0].flaky, 'not recorded');
   const b = compute(base({
     stories: [story('a')],
-    sessions: [session([worker('demo.a', 'haiku')], { tierResults: [{ tier: 'component', story: 'demo.a', flaky: ['step one'] }] })],
+    sessions: [session([worker('demo.a', 'haiku')], {
+      tierResults: [{
+        tier: 'component',
+        story: 'demo.a',
+        flaky: ['step one']
+      }]
+    })],
   }));
   assert.equal(b.rows[0].flaky, 1);
 });
 
 test('@report compute: failed full runs in a row are one red-epic episode, a later failure a second', () => {
-  const full = (exitCode) => ({ form: 'full', story: null, exitCode });
+  const full = (exitCode) => ({form: 'full', story: null, exitCode});
   const r = compute(base({
-    sessions: [session([], { tierRuns: [full(1), full(1), full(0), full(1)] })],
+    sessions: [session([], {tierRuns: [full(1), full(1), full(0), full(1)]})],
   }));
   assert.equal(r.totals.redEpisodes, 2);
 });
@@ -103,22 +109,26 @@ test('@report compute: failed full runs in a row are one red-epic episode, a lat
 test('@report compute: fix stories in two sessions count as two', () => {
   const r = compute(base({
     sessions: [
-      session([], { id: 's1', fixPrepares: ['demo.fix-1'] }),
-      session([], { id: 's2', fixPrepares: ['demo.fix-1'] }),
+      session([], {id: 's1', fixPrepares: ['demo.fix-1']}),
+      session([], {id: 's2', fixPrepares: ['demo.fix-1']}),
     ],
   }));
   assert.equal(r.totals.fixStories, 2);
 });
 
 test('@report compute: fix commits are the floor when transcripts are gone', () => {
-  const r = compute(base({ commits: ['demo.fix-1', 'demo.fix-2'] }));
+  const r = compute(base({commits: ['demo.fix-1', 'demo.fix-2']}));
   assert.equal(r.totals.fixStories, 2);
 });
 
 test('@report compute: wall-clock time per story and the summed session time', () => {
-  const s1 = session([worker('demo.a', 'haiku')], { id: 's1', start: '2026-12-19T09:00:00.000Z', end: '2026-12-19T10:00:00.000Z' });
-  const s2 = session([], { id: 's2', start: '2026-12-19T12:00:00.000Z', end: '2026-12-19T12:30:00.000Z' });
-  const r = compute(base({ stories: [story('a')], sessions: [s1, s2] }));
+  const s1 = session([worker('demo.a', 'haiku')], {
+    id: 's1',
+    start: '2026-12-19T09:00:00.000Z',
+    end: '2026-12-19T10:00:00.000Z'
+  });
+  const s2 = session([], {id: 's2', start: '2026-12-19T12:00:00.000Z', end: '2026-12-19T12:30:00.000Z'});
+  const r = compute(base({stories: [story('a')], sessions: [s1, s2]}));
   assert.equal(r.rows[0].time, 5 * 60 * 1000);
   assert.equal(r.totals.time, 90 * 60 * 1000);
   assert.equal(r.totals.sessions, 2);
@@ -142,27 +152,30 @@ test('@report compute: an old run takes states from stories and git, transcript 
 test('@report compute: a done story without a worker is listed as missing', () => {
   const r = compute(base({
     stories: [story('a'), story('b')],
-    sessions: [session([worker('demo.a', 'haiku')], { subagentsMissing: false }), session([], { id: 's2', subagentsMissing: true })],
+    sessions: [session([worker('demo.a', 'haiku')], {subagentsMissing: false}), session([], {
+      id: 's2',
+      subagentsMissing: true
+    })],
   }));
   assert.deepEqual(r.missing.stories, ['demo.b']);
   assert.deepEqual(r.missing.subagents, ['s2']);
 });
 
 test('@report compute: tokens split into conductor and workers', () => {
-  const u = (input) => ({ 'claude-haiku-5-5': { input, output: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0 } });
+  const u = (input) => ({'claude-haiku-5-5': {input, output: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0}});
   const r = compute(base({
     stories: [story('a')],
-    sessions: [session([worker('demo.a', 'haiku', { usage: u(M) })], { usage: u(M) })],
+    sessions: [session([worker('demo.a', 'haiku', {usage: u(M)})], {usage: u(M)})],
   }));
   assert.equal(r.totals.tokens.all.usage['claude-haiku-5-5'].input, 2 * M);
 });
 
-const use = (input, output = 0) => ({ input, output, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0 });
+const use = (input, output = 0) => ({input, output, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0});
 
 test('@drop-models-json compute: conductor, worker and total usage of one model are right', () => {
   const r = compute(base({
     stories: [story('a')],
-    sessions: [session([worker('demo.a', 'haiku', { usage: { m1: use(30, 4) } })], { usage: { m1: use(10, 1) } })],
+    sessions: [session([worker('demo.a', 'haiku', {usage: {m1: use(30, 4)}})], {usage: {m1: use(10, 1)}})],
   }));
   assert.equal(r.totals.tokens.conductor.usage.m1.input, 10);
   assert.equal(r.totals.tokens.workers.usage.m1.input, 30);
@@ -173,22 +186,34 @@ test('@drop-models-json compute: conductor, worker and total usage of one model 
 test('@drop-models-json compute: a model ID the plugin has never seen keeps its tokens', () => {
   const r = compute(base({
     stories: [story('a')],
-    sessions: [session([worker('demo.a', 'haiku', { usage: { 'claude-mystery-9': use(5, 6) } })])],
+    sessions: [session([worker('demo.a', 'haiku', {usage: {'claude-mystery-9': use(5, 6)}})])],
   }));
   assert.equal(r.totals.tokens.workers.usage['claude-mystery-9'].input, 5);
   assert.equal(r.rows[0].usage['claude-mystery-9'].output, 6);
 });
 
 test('@drop-models-json compute: an attempt with haiku and then sonnet is still escalated', () => {
-  const ws = [worker('demo.a', 'haiku'), worker('demo.a', 'sonnet', { start: '2026-12-19T10:10:00.000Z' })];
-  const r = compute(base({ stories: [story('a')], sessions: [session(ws)] }));
+  const ws = [worker('demo.a', 'haiku'), worker('demo.a', 'sonnet', {start: '2026-12-19T10:10:00.000Z'})];
+  const r = compute(base({stories: [story('a')], sessions: [session(ws)]}));
   assert.equal(r.rows[0].escalated, true);
 });
 
 test('@drop-models-json compute: no story row has a cost field', () => {
-  const r = compute(base({ stories: [story('a')], sessions: [session([worker('demo.a', 'haiku')])] }));
+  const r = compute(base({stories: [story('a')], sessions: [session([worker('demo.a', 'haiku')])]}));
   for (const row of [...r.rows, ...r.fixRows]) assert.ok(!('cost' in row));
   assert.ok(!('prices_date' in r));
+});
+
+test('@report-context-size context totals add calls and keep the smallest', () => {
+  const ctx = (calls, min, sum) => ({context: {calls, min, sum}});
+  const s1 = session([worker('demo.a', 'haiku', ctx(2, 40000, 90000))], {id: 's1', ...ctx(3, 80000, 255000)});
+  const s2 = session([worker('demo.a', 'sonnet', ctx(1, 30000, 30001))], {id: 's2', ...ctx(1, 60000, 60000)});
+  const r = compute(base({stories: [story('a')], sessions: [s1, s2]}));
+  assert.deepEqual(r.totals.context, {
+    conductor: {calls: 4, min: 60000, average: 78750},
+    workers: {calls: 3, min: 30000, average: 40000},
+  });
+  assert.equal(compute(base({})).totals.context, 'missing');
 });
 
 // --- collect ----------------------------------------------------------------------------------
@@ -208,17 +233,17 @@ const TASKS = [
 function makeRepo() {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-report-')));
   const main = path.join(root, 'repo');
-  fs.mkdirSync(path.join(main, 'openspec', 'changes', 'demo'), { recursive: true });
-  fs.mkdirSync(path.join(main, 'openspec', 'changes', 'archive'), { recursive: true });
-  fs.mkdirSync(path.join(main, 'openspec', 'changes', 'other'), { recursive: true });
+  fs.mkdirSync(path.join(main, 'openspec', 'changes', 'demo'), {recursive: true});
+  fs.mkdirSync(path.join(main, 'openspec', 'changes', 'archive'), {recursive: true});
+  fs.mkdirSync(path.join(main, 'openspec', 'changes', 'other'), {recursive: true});
   fs.writeFileSync(path.join(main, 'openspec', 'changes', 'demo', 'tasks.md'), TASKS);
   fs.writeFileSync(path.join(main, 'openspec', 'changes', 'other', 'tasks.md'), '## 1. X\n');
   fs.writeFileSync(path.join(main, 'openspec', 'changes', 'archive', 'x.md'), 'x');
   sh(main.replace(/repo$/, ''), 'init', '-q', main);
   sh(main, 'add', '.');
   sh(main, 'commit', '-q', '-m', 'start');
-  const env = { CLAUDE_CONFIG_DIR: path.join(root, 'claude') };
-  return { root, main, env };
+  const env = {CLAUDE_CONFIG_DIR: path.join(root, 'claude')};
+  return {root, main, env};
 }
 
 function snapshot(dir) {
@@ -236,18 +261,22 @@ function snapshot(dir) {
 }
 
 test('@report collect: done, running and to do come from git and worktrees', () => {
-  const { main, env } = makeRepo();
+  const {main, env} = makeRepo();
   sh(main, 'commit', '-q', '--allow-empty', '-m', 'epic commit', '-m', 'Story: demo.add');
-  fs.mkdirSync(path.join(main, '.bobbin', 'worktrees', 'demo.mul'), { recursive: true });
+  fs.mkdirSync(path.join(main, '.bobbin', 'worktrees', 'demo.mul'), {recursive: true});
   const projects = path.join(env.CLAUDE_CONFIG_DIR, 'projects', slug(main));
-  fs.mkdirSync(projects, { recursive: true });
+  fs.mkdirSync(projects, {recursive: true});
   fs.writeFileSync(path.join(projects, 's1.jsonl'), [
-    JSON.stringify({ type: 'queue-operation', content: '/bobbin:run demo', timestamp: '2026-12-19T09:00:00.000Z' }),
-    JSON.stringify({ type: 'assistant', timestamp: '2026-12-19T09:01:00.000Z', message: { id: 'm1', model: 'claude-sonnet-5-5', usage: { input_tokens: 10, output_tokens: 5 }, content: [] } }),
+    JSON.stringify({type: 'queue-operation', content: '/bobbin:run demo', timestamp: '2026-12-19T09:00:00.000Z'}),
+    JSON.stringify({
+      type: 'assistant',
+      timestamp: '2026-12-19T09:01:00.000Z',
+      message: {id: 'm1', model: 'claude-sonnet-5-5', usage: {input_tokens: 10, output_tokens: 5}, content: []}
+    }),
   ].join('\n'));
   const before = snapshot(main);
 
-  const data = collect(main, 'demo', { env });
+  const data = collect(main, 'demo', {env});
   assert.equal(data.known, true);
   assert.equal(data.sessions.length, 1);
   const r = compute(data);
@@ -256,28 +285,28 @@ test('@report collect: done, running and to do come from git and worktrees', () 
 });
 
 test('@report collect: a Story commit only on a story branch with a worktree is running, not done', () => {
-  const { main, env } = makeRepo();
+  const {main, env} = makeRepo();
   sh(main, 'branch', 'bobbin-story/demo.mul');
   sh(main, 'switch', '-q', 'bobbin-story/demo.mul');
   sh(main, 'commit', '-q', '--allow-empty', '-m', 'integrated', '-m', 'Story: demo.mul');
   sh(main, 'switch', '-q', '-');
-  fs.mkdirSync(path.join(main, '.bobbin', 'worktrees', 'demo.mul'), { recursive: true });
-  const data = collect(main, 'demo', { env });
+  fs.mkdirSync(path.join(main, '.bobbin', 'worktrees', 'demo.mul'), {recursive: true});
+  const data = collect(main, 'demo', {env});
   assert.ok(!data.commits.includes('demo.mul'));
   const r = compute(data);
   assert.equal(r.rows.find((x) => x.id === 'demo.mul').state, 'running');
 });
 
 test('@report collect: a Story demo.addx commit does not make demo.add done', () => {
-  const { main, env } = makeRepo();
+  const {main, env} = makeRepo();
   sh(main, 'commit', '-q', '--allow-empty', '-m', 'other', '-m', 'Story: demo.addx');
-  const r = compute(collect(main, 'demo', { env }));
+  const r = compute(collect(main, 'demo', {env}));
   assert.equal(r.rows.find((x) => x.id === 'demo.add').state, 'to do');
 });
 
 test('@report collect: an unknown change gives known false and the change folders without archive', () => {
-  const { main, env } = makeRepo();
-  const data = collect(main, 'nope', { env });
+  const {main, env} = makeRepo();
+  const data = collect(main, 'nope', {env});
   assert.equal(data.known, false);
   assert.deepEqual(data.changes, ['demo', 'other']);
   assert.equal(compute(data).known, false);
@@ -293,7 +322,10 @@ const timed = (workers, over) => session(workers, {
 });
 
 test('@report compute: wall-clock is the run interval, not planning or later work', () => {
-  const r = compute(base({ stories: [story('a')], sessions: [timed([worker('demo.a', 'haiku', { start: iso(1), end: iso(2) })])] }));
+  const r = compute(base({
+    stories: [story('a')],
+    sessions: [timed([worker('demo.a', 'haiku', {start: iso(1), end: iso(2)})])]
+  }));
   assert.equal(r.totals.wallClock, 30 * MIN);
   assert.equal(r.totals.waiting, 0);
   assert.equal(r.totals.active, 30 * MIN);
@@ -301,7 +333,7 @@ test('@report compute: wall-clock is the run interval, not planning or later wor
 
 test('@report compute: waiting for the human is taken from the active time', () => {
   const waits = [[T0 + 3 * MIN, T0 + 5 * MIN], [T0 + 10 * MIN, T0 + 14 * MIN]];
-  const r = compute(base({ sessions: [timed([], { waits, waitMs: 6 * MIN })] }));
+  const r = compute(base({sessions: [timed([], {waits, waitMs: 6 * MIN})]}));
   assert.equal(r.totals.wallClock, 30 * MIN);
   assert.equal(r.totals.waiting, 6 * MIN);
   assert.equal(r.totals.active, 24 * MIN);
@@ -309,28 +341,36 @@ test('@report compute: waiting for the human is taken from the active time', () 
 
 test('@report compute: story time is its span minus the waits inside it', () => {
   const waits = [[T0 + 3 * MIN, T0 + 5 * MIN], [T0 + 20 * MIN, T0 + 25 * MIN]];
-  const w = worker('demo.a', 'haiku', { start: iso(2), end: iso(10) });
-  const r = compute(base({ stories: [story('a')], sessions: [timed([w], { waits, waitMs: 7 * MIN })] }));
+  const w = worker('demo.a', 'haiku', {start: iso(2), end: iso(10)});
+  const r = compute(base({stories: [story('a')], sessions: [timed([w], {waits, waitMs: 7 * MIN})]}));
   assert.equal(r.rows[0].time, 6 * MIN);
 });
 
 test('@report compute: times are the same when computed twice, and missing without sessions', () => {
-  const data = base({ stories: [story('a')], sessions: [timed([worker('demo.a', 'haiku')])] });
+  const data = base({stories: [story('a')], sessions: [timed([worker('demo.a', 'haiku')])]});
   assert.deepEqual(compute(data).totals, compute(data).totals);
-  const none = compute(base({ stories: [story('a')] })).totals;
+  const none = compute(base({stories: [story('a')]})).totals;
   assert.equal(none.wallClock, 'missing');
   assert.equal(none.waiting, 'missing');
   assert.equal(none.active, 'missing');
 });
 
 test('@report compute: sums the split of the active time over sessions, null for old data', () => {
-  const runs = (n, m, l) => ({ runs: n, ms: m * MIN, longestMs: l * MIN });
-  const split = (b, c, k, comp, full) => ({ buildingMs: b * MIN, checkingMs: c * MIN, conductorMs: k * MIN, component: comp, full });
-  const r = compute(base({ sessions: [
-    timed([], { split: split(5, 20, 5, runs(2, 10, 6), runs(1, 8, 8)) }),
-    timed([], { split: split(1, 2, 3, runs(1, 1, 1), runs(2, 4, 3)) }),
-  ] }));
+  const runs = (n, m, l) => ({runs: n, ms: m * MIN, longestMs: l * MIN});
+  const split = (b, c, k, comp, full) => ({
+    buildingMs: b * MIN,
+    checkingMs: c * MIN,
+    conductorMs: k * MIN,
+    component: comp,
+    full
+  });
+  const r = compute(base({
+    sessions: [
+      timed([], {split: split(5, 20, 5, runs(2, 10, 6), runs(1, 8, 8))}),
+      timed([], {split: split(1, 2, 3, runs(1, 1, 1), runs(2, 4, 3))}),
+    ]
+  }));
   assert.deepEqual(r.totals.split, split(6, 22, 8, runs(3, 11, 6), runs(3, 12, 8)));
-  assert.equal(compute(base({ sessions: [timed([])] })).totals.split, null);
+  assert.equal(compute(base({sessions: [timed([])]})).totals.split, null);
   assert.equal(compute(base({})).totals.split, 'missing');
 });

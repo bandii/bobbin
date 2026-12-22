@@ -4,6 +4,8 @@
 // n/a) are printed as words, never as 0. Rules: openspec/changes/report design.md 6 to 8, and drop-models-json decision 2 (tokens only, no cost).
 
 const MISSING = 'missing';
+// Above this smallest conductor context (tokens) the report adds a tip.
+const CONTEXT_TIP = 50000;
 
 const cell = (v) => String(v).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 const isWord = (v) => typeof v === 'string';
@@ -56,7 +58,21 @@ function tokenRows(label, usage) {
 
 const TOKEN_HEAD = ['Source', 'Model', 'Input', 'Output', 'Cache write 5m', 'Cache write 1h', 'Cache read'];
 
-function render(report, { date } = {}) {
+// context: MISSING, or { conductor, workers } with { calls, min, average } each.
+function contextSection(context) {
+  const row = (label) => {
+    const c = isWord(context) ? {calls: context, min: context, average: context} : context[label];
+    return [label, num(c.calls), num(c.min), num(c.average)];
+  };
+  const lines = ['## Context per step', ''];
+  lines.push(...table(['Source', 'Calls', 'Smallest context', 'Average context'], [row('conductor'), row('workers')]), '');
+  if (!isWord(context) && context.conductor.min > CONTEXT_TIP) {
+    lines.push(`Each conductor step re-reads at least ${num(context.conductor.min)} tokens. Turn off plugins and MCP servers that this run does not need (\`/plugin\`, \`/mcp\`), then start a new session for the next run.`, '');
+  }
+  return lines;
+}
+
+function render(report, {date} = {}) {
   const t = report.totals;
   const out = [];
   out.push(`# Bobbin run report: ${report.change}${date ? ` (${date})` : ''}`, '');
@@ -120,6 +136,8 @@ function render(report, { date } = {}) {
   }
   out.push('');
 
+  out.push(...contextSection(t.context));
+
   const withUsage = all.filter((r) => r.usage && !isWord(r.usage) && Object.keys(r.usage).length);
   if (withUsage.length) {
     out.push('## Tokens per story', '');
@@ -140,4 +158,4 @@ function render(report, { date } = {}) {
   return `${out.join('\n').replace(/\n+$/, '')}\n`;
 }
 
-module.exports = { render, MISSING };
+module.exports = {render, MISSING};
