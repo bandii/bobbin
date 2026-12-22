@@ -55,7 +55,7 @@ function check(t, extra = {}, repo = repoWith(t)) {
 
 const item = (r, id) => r.machine.find((m) => m.id === id);
 
-test('@setup-command.script machine: all ready', (t) => {
+test('@setup-command machine: all ready', (t) => {
   const r = check(t);
   assert.deepEqual(r.machine.map((m) => [m.id, m.state]), [
     ['git', 'ready'], ['node', 'ready'], ['openspec', 'ready'], ['openspec-skills', 'ready'],
@@ -64,7 +64,7 @@ test('@setup-command.script machine: all ready', (t) => {
   assert.equal(r.ok, true);
 });
 
-test('@setup-command.script machine: openspec missing has the installer fix per platform', (t) => {
+test('@setup-command machine: openspec missing has the installer fix per platform', (t) => {
   const run = fakeRun({ openspec: '' });
   const lin = check(t, { run, platform: 'linux' });
   assert.equal(item(lin, 'openspec').state, 'missing');
@@ -75,14 +75,14 @@ test('@setup-command.script machine: openspec missing has the installer fix per 
   assert.equal(lin.machineReady, false);
 });
 
-test('@setup-command.script machine: Node.js below the tested version is too-old', (t) => {
+test('@setup-command machine: Node.js below the tested version is too-old', (t) => {
   const r = check(t, { nodeVersion: '10.0.0' });
   assert.equal(item(r, 'node').state, 'too-old');
   assert.ok(item(r, 'node').fix);
   assert.equal(r.machineReady, false);
 });
 
-test('@setup-command.script machine: older openspec is other-version, newer is newer, both still ready', (t) => {
+test('@setup-command machine: older openspec is other-version, newer is newer, both still ready', (t) => {
   const fix = `npm install -g @fission-ai/openspec@${TESTED.openspec}`;
   const older = check(t, { run: fakeRun({ openspec: '0.1.0' }) });
   assert.equal(item(older, 'openspec').state, 'other-version');
@@ -95,13 +95,13 @@ test('@setup-command.script machine: older openspec is other-version, newer is n
   assert.equal(newer.machineReady, true);
 });
 
-test('@setup-command.script machine: git missing blocks', (t) => {
+test('@setup-command machine: git missing blocks', (t) => {
   const r = check(t, { run: fakeRun({ git: '' }) });
   assert.equal(item(r, 'git').state, 'missing');
   assert.equal(r.machineReady, false);
 });
 
-test('@setup-command.script openspec initialized and skills', (t) => {
+test('@setup-command openspec initialized and skills', (t) => {
   const repo = repoWith(t);
   const none = checkSetup(repo, { home: tempHome(t, []), run: fakeRun(), nodeVersion: TESTED.node });
   assert.deepEqual(none.openspec, { initialized: false, skills: false });
@@ -112,7 +112,7 @@ test('@setup-command.script openspec initialized and skills', (t) => {
   assert.deepEqual(r.openspec, { initialized: true, skills: true });
 });
 
-test('@setup-command.script storyRule present after the snippet is added', (t) => {
+test('@setup-command storyRule present after the snippet is added', (t) => {
   const repo = repoWith(t);
   fs.mkdirSync(path.join(repo, 'openspec'));
   const file = path.join(repo, 'openspec', 'config.yaml');
@@ -125,12 +125,12 @@ test('@setup-command.script storyRule present after the snippet is added', (t) =
   assert.deepEqual(yaml.load(fs.readFileSync(file, 'utf8')).rules.tasks, STORY_RULES);
 });
 
-test('@setup-command.script STORY_RULES equal the first three tasks rules of this repository', (t) => {
+test('@setup-command STORY_RULES equal the first three tasks rules of this repository', (t) => {
   const data = yaml.load(fs.readFileSync(path.join(__dirname, '../../openspec/config.yaml'), 'utf8'));
   assert.deepEqual(STORY_RULES, data.rules.tasks.slice(0, 3));
 });
 
-test('@setup-command.script bobbinDir before and after prepare, second prepare changes nothing', (t) => {
+test('@setup-command bobbinDir before and after prepare, second prepare changes nothing', (t) => {
   const repo = repoWith(t);
   assert.deepEqual(check(t, {}, repo).bobbinDir, { gitignore: false, ignored: false });
   const gitignoreBefore = fs.existsSync(path.join(repo, '.gitignore'));
@@ -145,7 +145,7 @@ test('@setup-command.script bobbinDir before and after prepare, second prepare c
   assert.equal(fs.existsSync(path.join(repo, '.gitignore')), gitignoreBefore);
 });
 
-test('@setup-command.script a user rule that ignores .bobbin/ counts', (t) => {
+test('@setup-command a user rule that ignores .bobbin/ counts', (t) => {
   const repo = repoWith(t);
   fs.writeFileSync(path.join(repo, '.gitignore'), '.bobbin/\n');
   assert.deepEqual(check(t, {}, repo).bobbinDir, { gitignore: false, ignored: true });
@@ -164,7 +164,7 @@ const PERM_YAML = `components:
 mcp: [context7, github/get_file_contents]
 `;
 
-test('@setup-command.script permissions: fixed rules, programs and MCP once each, in order', (t) => {
+test('@setup-command permissions: fixed rules, programs and MCP once each, in order', (t) => {
   const repo = repoWith(t, { 'bobbin.yaml': PERM_YAML });
   const r = check(t, {}, repo);
   assert.equal(r.config.ok, true, JSON.stringify(r.config.errors));
@@ -175,7 +175,7 @@ test('@setup-command.script permissions: fixed rules, programs and MCP once each
   assert.ok(r.permissions.every((p) => p.present === false));
 });
 
-test('@setup-command.script permissions: a rule in settings.local.json is present', (t) => {
+test('@setup-command permissions: a rule in settings.local.json is present', (t) => {
   const repo = repoWith(t, { 'bobbin.yaml': PERM_YAML });
   fs.mkdirSync(path.join(repo, '.claude'));
   fs.writeFileSync(path.join(repo, '.claude', 'settings.local.json'), JSON.stringify({ permissions: { allow: ['Bash(npm:*)'] } }));
@@ -183,7 +183,7 @@ test('@setup-command.script permissions: a rule in settings.local.json is presen
   assert.deepEqual(r.permissions.filter((p) => p.present).map((p) => p.rule), ['Bash(npm:*)']);
 });
 
-test('@setup-command.script permissions: a missing bobbin.yaml gives only the fixed rules', (t) => {
+test('@setup-command permissions: a missing bobbin.yaml gives only the fixed rules', (t) => {
   const repo = repoWith(t, {});
   const r = check(t, {}, repo);
   assert.equal(r.config.exists, false);
@@ -191,7 +191,7 @@ test('@setup-command.script permissions: a missing bobbin.yaml gives only the fi
   assert.deepEqual(r.permissions.map((p) => p.rule), ['Edit(/.bobbin/worktrees/**)', 'Bash(cd:*)', 'Bash(node:*)', 'Bash(git:*)']);
 });
 
-test('@worker-skills.setup skill rules: one per name, deduplicated, none without skills', (t) => {
+test('@worker-skills skill rules: one per name, deduplicated, none without skills', (t) => {
   const repo = repoWith(t, { 'bobbin.yaml': `${PERM_YAML}skills:\n  worker: [db-migration, "my-plugin:api-style"]\n  planning: ["my-plugin:api-style", doc-review]\n` });
   const r = check(t, {}, repo);
   assert.equal(r.config.ok, true, JSON.stringify(r.config.errors));
@@ -203,7 +203,7 @@ test('@worker-skills.setup skill rules: one per name, deduplicated, none without
   assert.ok(!plain.permissions.some((p) => p.rule.startsWith('Skill(')));
 });
 
-test('@setup-command.script mcp: missing, unlisted and none', (t) => {
+test('@setup-command mcp: missing, unlisted and none', (t) => {
   const repo = repoWith(t, { 'bobbin.yaml': `${YAML}mcp: [context7, playwright]\n` });
   const r = check(t, { servers: ['context7', 'jetbrains'] }, repo);
   assert.deepEqual(r.mcp, { missing: ['playwright'], unlisted: ['jetbrains'], none: false });
@@ -213,7 +213,7 @@ test('@setup-command.script mcp: missing, unlisted and none', (t) => {
   assert.equal(check(t, {}, repo).mcp, null);
 });
 
-test('@setup-command.script check changes no file', (t) => {
+test('@setup-command check changes no file', (t) => {
   const repo = repoWith(t);
   const before = git(['status', '--porcelain', '--ignored'], repo);
   check(t, {}, repo);

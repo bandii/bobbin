@@ -91,7 +91,7 @@ const epicTasks = (dir) => fs.readFileSync(path.join(epicDir(dir), 'openspec/cha
 
 // --- integrate --------------------------------------------------------------------------
 
-test('@epic-execution.merge @commit-messages.script worker finished: committed with the trailer, rebased and clean', () => {
+test('@epic-execution @commit-messages worker finished: committed with the trailer, rebased and clean', () => {
   const dir = tempEpic();
   try {
     const wt = worker(dir, 'demo.one', GOOD);
@@ -111,7 +111,7 @@ test('@epic-execution.merge @commit-messages.script worker finished: committed w
   }
 });
 
-test('@epic-execution.merge done after the budget stops at the budget stage and commits nothing', () => {
+test('@epic-execution done after the budget stops at the budget stage and commits nothing', () => {
   const dir = tempEpic();
   try {
     const wt = worker(dir, 'demo.one', GOOD);
@@ -128,7 +128,7 @@ test('@epic-execution.merge done after the budget stops at the budget stage and 
   }
 });
 
-test('@epic-execution.merge nothing to commit stops at the empty stage', () => {
+test('@epic-execution nothing to commit stops at the empty stage', () => {
   const dir = tempEpic();
   try {
     worker(dir, 'demo.one', {});
@@ -140,7 +140,7 @@ test('@epic-execution.merge nothing to commit stops at the empty stage', () => {
   }
 });
 
-test('@epic-execution.merge rebase conflict aborts the rebase and leaves the worktree clean on its own commit', () => {
+test('@epic-execution rebase conflict aborts the rebase and leaves the worktree clean on its own commit', () => {
   const dir = tempEpic();
   try {
     const wt = worker(dir, 'demo.one', {...GOOD, 'src/one/shared.txt': 'story version\n'});
@@ -159,7 +159,7 @@ test('@epic-execution.merge rebase conflict aborts the rebase and leaves the wor
   }
 });
 
-test('@epic-execution.merge path violation lists the file outside the allowed paths', () => {
+test('@epic-execution path violation lists the file outside the allowed paths', () => {
   const dir = tempEpic();
   try {
     worker(dir, 'demo.one', {...GOOD, 'src/two/stray.js': 'x\n'});
@@ -172,7 +172,7 @@ test('@epic-execution.merge path violation lists the file outside the allowed pa
   }
 });
 
-test('@epic-test-tags.guard @epic-execution.merge missing tagged test stops at the untagged stage', () => {
+test('@epic-test-tags @epic-execution missing tagged test stops at the untagged stage', () => {
   const dir = tempEpic();
   try {
     worker(dir, 'demo.one', {
@@ -189,7 +189,7 @@ test('@epic-test-tags.guard @epic-execution.merge missing tagged test stops at t
   }
 });
 
-test('@epic-test-tags.guard @epic-execution.merge a tag only in old lines of the epic stops at the untagged stage', () => {
+test('@epic-test-tags @epic-execution a tag only in old lines of the epic stops at the untagged stage', () => {
   const dir = tempEpic();
   try {
     epicCommit(dir, 'test/one/old.test.js', "require('node:test')('@demo old', () => {});\n");
@@ -205,7 +205,7 @@ test('@epic-test-tags.guard @epic-execution.merge a tag only in old lines of the
   }
 });
 
-test('@epic-test-tags.guard @epic-execution.merge a tag in a line the story adds to an existing test file passes', () => {
+test('@epic-test-tags @epic-execution a tag in a line the story adds to an existing test file passes', () => {
   const dir = tempEpic();
   try {
     epicCommit(dir, 'test/one/old.test.js', "require('node:test')('@demo old', () => {});\n");
@@ -220,7 +220,7 @@ test('@epic-test-tags.guard @epic-execution.merge a tag in a line the story adds
   }
 });
 
-test('@epic-test-tags.guard @epic-execution.merge mark.<change_safe> passes; the story ID form and a longer name block', () => {
+test('@epic-test-tags @epic-execution mark.<change_safe> passes; the story ID form and a longer name block', () => {
   const cases = [
     ['@pytest.mark.demo\n', true],
     ['@demo.one a\n', false],
@@ -239,7 +239,7 @@ test('@epic-test-tags.guard @epic-execution.merge mark.<change_safe> passes; the
   }
 });
 
-test('@epic-test-tags.guard @epic-execution.merge mixed components: a docs change does not excuse missing tags under tests', () => {
+test('@epic-test-tags @epic-execution mixed components: a docs change does not excuse missing tags under tests', () => {
   const dir = tempEpic();
   try {
     worker(dir, 'demo.one', {'docs/readme.md': '@demo\n', 'src/one/a.js': 'exports.a = 1;\n'});
@@ -251,7 +251,7 @@ test('@epic-test-tags.guard @epic-execution.merge mixed components: a docs chang
   }
 });
 
-test('@epic-execution.merge story in a component without tests needs no tagged test', () => {
+test('@epic-execution story in a component without tests needs no tagged test', () => {
   const dir = tempEpic();
   try {
     worker(dir, 'demo.one', {'docs/readme.md': 'hello\n'});
@@ -262,7 +262,7 @@ test('@epic-execution.merge story in a component without tests needs no tagged t
   }
 });
 
-test('@epic-execution.merge fix story needs no tagged test', () => {
+test('@epic-execution fix story needs no tagged test', () => {
   const dir = tempEpic();
   try {
     const wt = worker(dir, 'demo.fix-1', {'src/two/fix.js': 'exports.f = 1;\n', 'docs/note.md': 'n\n'});
@@ -274,7 +274,7 @@ test('@epic-execution.merge fix story needs no tagged test', () => {
   }
 });
 
-test('@epic-execution.merge fix edits the plan stops at the paths stage', () => {
+test('@epic-execution fix edits the plan stops at the paths stage', () => {
   const dir = tempEpic();
   try {
     worker(dir, 'demo.fix-1', {
@@ -290,7 +290,7 @@ test('@epic-execution.merge fix edits the plan stops at the paths stage', () => 
   }
 });
 
-test('@epic-execution.merge fix edits bobbin.yaml stops at the paths stage', () => {
+test('@epic-execution fix edits bobbin.yaml stops at the paths stage', () => {
   const dir = tempEpic();
   try {
     worker(dir, 'demo.fix-1', {'bobbin.yaml': YAML + '# changed\n'});
@@ -303,7 +303,7 @@ test('@epic-execution.merge fix edits bobbin.yaml stops at the paths stage', () 
   }
 });
 
-test('@epic-execution.merge work already committed after a resume is not committed twice', () => {
+test('@epic-execution work already committed after a resume is not committed twice', () => {
   const dir = tempEpic();
   try {
     const wt = worker(dir, 'demo.one', GOOD);
@@ -318,7 +318,7 @@ test('@epic-execution.merge work already committed after a resume is not committ
   }
 });
 
-test('@epic-execution.merge several worker commits become one commit with the trailer', () => {
+test('@epic-execution several worker commits become one commit with the trailer', () => {
   const dir = tempEpic();
   try {
     const wt = worker(dir, 'demo.one', GOOD);
@@ -336,7 +336,7 @@ test('@epic-execution.merge several worker commits become one commit with the tr
   }
 });
 
-test('@epic-execution.merge unknown story is an error', () => {
+test('@epic-execution unknown story is an error', () => {
   const dir = tempEpic();
   try {
     const r = M.integrate(dir, 'demo', 'demo.nope');
@@ -349,7 +349,7 @@ test('@epic-execution.merge unknown story is an error', () => {
 
 // --- merge ------------------------------------------------------------------------------
 
-test('@epic-execution.merge clean integration: one commit, only this story ticked, worktree and branch removed', () => {
+test('@epic-execution clean integration: one commit, only this story ticked, worktree and branch removed', () => {
   const dir = tempEpic();
   try {
     const wt = worker(dir, 'demo.one', GOOD);
@@ -375,7 +375,7 @@ test('@epic-execution.merge clean integration: one commit, only this story ticke
   }
 });
 
-test('@epic-execution.merge ticking keeps CRLF line endings', () => {
+test('@epic-execution ticking keeps CRLF line endings', () => {
   const dir = tempEpic({eol: '\r\n'});
   try {
     worker(dir, 'demo.one', GOOD);
@@ -388,7 +388,7 @@ test('@epic-execution.merge ticking keeps CRLF line endings', () => {
   }
 });
 
-test('@epic-execution.merge a fix story ticks nothing', () => {
+test('@epic-execution a fix story ticks nothing', () => {
   const dir = tempEpic();
   try {
     worker(dir, 'demo.fix-1', {'src/two/fix.js': 'exports.f = 1;\n'});
@@ -403,7 +403,7 @@ test('@epic-execution.merge a fix story ticks nothing', () => {
   }
 });
 
-test('@epic-execution.merge refuses a story that is not exactly one commit ahead and changes nothing', () => {
+test('@epic-execution refuses a story that is not exactly one commit ahead and changes nothing', () => {
   const dir = tempEpic();
   try {
     const wt = worker(dir, 'demo.one', GOOD);
@@ -432,7 +432,7 @@ test('@epic-execution.merge refuses a story that is not exactly one commit ahead
   }
 });
 
-test('@epic-execution.merge refuses a story that is not rebased on the epic tip', () => {
+test('@epic-execution refuses a story that is not rebased on the epic tip', () => {
   const dir = tempEpic();
   try {
     const wt = worker(dir, 'demo.one', GOOD);
@@ -448,7 +448,7 @@ test('@epic-execution.merge refuses a story that is not rebased on the epic tip'
   }
 });
 
-test('@epic-execution.merge story discarded leaves none of its checkboxes ticked', () => {
+test('@epic-execution story discarded leaves none of its checkboxes ticked', () => {
   const dir = tempEpic();
   try {
     worker(dir, 'demo.one', GOOD);
@@ -461,7 +461,7 @@ test('@epic-execution.merge story discarded leaves none of its checkboxes ticked
   }
 });
 
-test('@epic-test-tags.guard @epic-execution.merge after merge the next story rebases cleanly on the new tip', () => {
+test('@epic-test-tags @epic-execution after merge the next story rebases cleanly on the new tip', () => {
   const dir = tempEpic();
   try {
     worker(dir, 'demo.one', GOOD);
@@ -480,7 +480,7 @@ test('@epic-test-tags.guard @epic-execution.merge after merge the next story reb
 
 // --- commit-plan ------------------------------------------------------------------------
 
-test('@epic-execution.merge @commit-messages.script commitPlan commits valid edits under the change folder', () => {
+test('@epic-execution @commit-messages commitPlan commits valid edits under the change folder', () => {
   const dir = tempEpic();
   try {
     const epic = epicDir(dir);
@@ -500,7 +500,7 @@ test('@epic-execution.merge @commit-messages.script commitPlan commits valid edi
   }
 });
 
-test('@epic-execution.merge commitPlan refuses invalid stories and commits nothing', () => {
+test('@epic-execution commitPlan refuses invalid stories and commits nothing', () => {
   const dir = tempEpic();
   try {
     const epic = epicDir(dir);
@@ -516,7 +516,7 @@ test('@epic-execution.merge commitPlan refuses invalid stories and commits nothi
   }
 });
 
-test('@epic-execution.merge commitPlan refuses when a file outside the change folder is dirty', () => {
+test('@epic-execution commitPlan refuses when a file outside the change folder is dirty', () => {
   const dir = tempEpic();
   try {
     const epic = epicDir(dir);
@@ -538,7 +538,7 @@ test('@epic-execution.merge commitPlan refuses when a file outside the change fo
 const msgOf = (wt) => git(['log', '-1', '--format=%B'], wt);
 const trailerCount = (m) => m.split('\n').filter((l) => l.startsWith('Story:')).length;
 
-test('@commit-messages.script message without the trailer gets the story trailer', () => {
+test('@commit-messages message without the trailer gets the story trailer', () => {
   const dir = tempEpic();
   try {
     const wt = worker(dir, 'demo.one', GOOD);
@@ -552,7 +552,7 @@ test('@commit-messages.script message without the trailer gets the story trailer
   }
 });
 
-test('@commit-messages.script message with its own trailers keeps them and adds the story trailer', () => {
+test('@commit-messages message with its own trailers keeps them and adds the story trailer', () => {
   const dir = tempEpic();
   try {
     const wt = worker(dir, 'demo.one', GOOD);
@@ -565,7 +565,7 @@ test('@commit-messages.script message with its own trailers keeps them and adds 
   }
 });
 
-test('@commit-messages.script wrong trailer in the message is dropped', () => {
+test('@commit-messages wrong trailer in the message is dropped', () => {
   const dir = tempEpic();
   try {
     const wt = worker(dir, 'demo.one', GOOD);
@@ -580,7 +580,7 @@ test('@commit-messages.script wrong trailer in the message is dropped', () => {
   }
 });
 
-test('@commit-messages.script integrate without a message uses feat(change): title', () => {
+test('@commit-messages integrate without a message uses feat(change): title', () => {
   const dir = tempEpic();
   try {
     const wt = worker(dir, 'demo.one', GOOD);
@@ -591,7 +591,7 @@ test('@commit-messages.script integrate without a message uses feat(change): tit
   }
 });
 
-test('@commit-messages.script integrate of a fix story without a message uses fix(change): title', () => {
+test('@commit-messages integrate of a fix story without a message uses fix(change): title', () => {
   const dir = tempEpic();
   try {
     const wt = worker(dir, 'demo.fix-1', {'src/one/f.js': 'exports.f = 1;\n'});
@@ -604,7 +604,7 @@ test('@commit-messages.script integrate of a fix story without a message uses fi
   }
 });
 
-test('@commit-messages.script commitPlan uses the given message, else docs(change): edit plan', () => {
+test('@commit-messages commitPlan uses the given message, else docs(change): edit plan', () => {
   const dir = tempEpic();
   try {
     const epic = epicDir(dir);

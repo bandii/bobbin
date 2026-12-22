@@ -57,7 +57,7 @@ test('bad and duplicate keys', () => {
   assert.match(r.errors[1].message, /"## 3\. C".*"b".*"## 2\. B"/);
 });
 
-test('@gate-and-tier-rules.story-keys fix-<n> keys are reserved for fix stories', () => {
+test('@gate-and-tier-rules fix-<n> keys are reserved for fix stories', () => {
   const md = (key) => `## 1. A\nStory: ${key}\nPaths: src/Core/**\n- [ ] t\n\n## 2. B\nStory: other\nPaths: src/Api/**\n- [ ] t\n`;
   const r = check(md('fix-1'));
   assert.deepEqual(codes(r), ['reserved-key']);
@@ -67,7 +67,7 @@ test('@gate-and-tier-rules.story-keys fix-<n> keys are reserved for fix stories'
   assert.deepEqual(codes(check(md('fixes'))), []);
 });
 
-test('@gate-and-tier-rules.story-keys a single-story change named fix-1 stays valid', () => {
+test('@gate-and-tier-rules a single-story change named fix-1 stays valid', () => {
   const r = validateStories(parseStories('fix-1', '## 1. Fix\nPaths: src/Core/**\n- [ ] t\n'), { components: exampleComponents });
   assert.deepEqual(r.errors, []);
 });
@@ -185,7 +185,7 @@ const BEFORE = [
   '',
 ].join('\n');
 
-test('@change-planning.check split and renumbered task lines pass', () => {
+test('@change-planning split and renumbered task lines pass', () => {
   const after = [
     '# Tasks',
     '## 3. Parsing',
@@ -204,26 +204,26 @@ test('@change-planning.check split and renumbered task lines pass', () => {
   assert.deepEqual(r, { ok: true, missing: [], added: [] });
 });
 
-test('@change-planning.check a reworded task fails and names the old line', () => {
+test('@change-planning a reworded task fails and names the old line', () => {
   const r = compareTaskLines(BEFORE, BEFORE.replace('Add the parser', 'Add a parser'));
   assert.equal(r.ok, false);
   assert.deepEqual(r.missing, [{ line: 4, text: '- [ ] 2.3 Add the parser' }]);
   assert.deepEqual(r.added.map((a) => a.text), ['- [ ] 2.3 Add a parser']);
 });
 
-test('@change-planning.check a changed tick fails', () => {
+test('@change-planning a changed tick fails', () => {
   const r = compareTaskLines(BEFORE, BEFORE.replace('- [x] 2.4', '- [ ] 2.4'));
   assert.equal(r.ok, false);
   assert.deepEqual(r.missing.map((m) => m.text), ['- [x] 2.4 Done thing']);
 });
 
-test('@change-planning.check dropped verify text fails and names the line', () => {
+test('@change-planning dropped verify text fails and names the line', () => {
   const r = compareTaskLines(BEFORE, BEFORE.replace(/  Verify with.*\n/, ''));
   assert.equal(r.ok, false);
   assert.deepEqual(r.missing, [{ line: 5, text: 'Verify with `node --test test/parser.test.js`.' }]);
 });
 
-test('@change-planning.check a duplicated task line dropped once fails', () => {
+test('@change-planning a duplicated task line dropped once fails', () => {
   const before = '## 1. A\n- [ ] 1.1 Same\n- [ ] 1.2 Same\n';
   const r = compareTaskLines(before, '## 1. A\n- [ ] 1.1 Same\n');
   assert.equal(r.ok, false);
@@ -232,14 +232,14 @@ test('@change-planning.check a duplicated task line dropped once fails', () => {
   assert.equal(compareTaskLines(before, before).ok, true);
 });
 
-test('@change-planning.check an added explanation line is listed and ok stays true', () => {
+test('@change-planning an added explanation line is listed and ok stays true', () => {
   const r = compareTaskLines(BEFORE, `${BEFORE}Split because it spans two components.\n### Notes\n`);
   assert.equal(r.ok, true);
   assert.deepEqual(r.missing, []);
   assert.deepEqual(r.added.map((a) => a.text), ['Split because it spans two components.', '### Notes']);
 });
 
-test('@change-planning.check ### headings and fenced lines are content lines', () => {
+test('@change-planning ### headings and fenced lines are content lines', () => {
   const before = '## 1. A\n### Sub\n```\nrun the thing\n```\n- [ ] 1.1 t\n';
   assert.equal(compareTaskLines(before, before).ok, true);
   const r = compareTaskLines(before, '## 1. A\n```\n```\n- [ ] 1.1 t\n');

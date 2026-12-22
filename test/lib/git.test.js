@@ -30,7 +30,7 @@ function tempRepo() {
   return dir;
 }
 
-test('@hooks.runner mainCheckout is the same from the main checkout and a linked worktree', (t) => {
+test('@hooks mainCheckout is the same from the main checkout and a linked worktree', (t) => {
   const repo = tempRepo();
   t.after(() => fs.rmSync(repo, {recursive: true, force: true}));
   const wt = path.join(repo, '.bobbin', 'worktrees', 'demo');
@@ -40,7 +40,7 @@ test('@hooks.runner mainCheckout is the same from the main checkout and a linked
   assert.ok(samePath(topLevel(wt), wt));
 });
 
-test('@hooks.runner changedFiles lists modified, untracked and renamed files but not ignored ones', (t) => {
+test('@hooks changedFiles lists modified, untracked and renamed files but not ignored ones', (t) => {
   const repo = tempRepo();
   t.after(() => fs.rmSync(repo, {recursive: true, force: true}));
   fs.writeFileSync(path.join(repo, 'a.txt'), 'changed\n');
@@ -51,7 +51,7 @@ test('@hooks.runner changedFiles lists modified, untracked and renamed files but
   assert.deepEqual(changedFiles(repo).sort(), ['a.txt', 'renamed.txt', 'src/deep/new.js']);
 });
 
-test('@epic-test-tags.guard addedLines gives the new lines of an edited file, all lines of an untracked file, none of a deleted one', (t) => {
+test('@epic-test-tags addedLines gives the new lines of an edited file, all lines of an untracked file, none of a deleted one', (t) => {
   const repo = tempRepo();
   t.after(() => fs.rmSync(repo, {recursive: true, force: true}));
   fs.writeFileSync(path.join(repo, 'a.txt'), 'a\nnew one\nnew two\n');
@@ -64,7 +64,7 @@ test('@epic-test-tags.guard addedLines gives the new lines of an edited file, al
   assert.deepEqual(addedLines(repo, 'ignored.log'), []);
 });
 
-test('@epic-test-tags.guard addedLines between two refs gives only the lines the commits add', (t) => {
+test('@epic-test-tags addedLines between two refs gives only the lines the commits add', (t) => {
   const repo = tempRepo();
   t.after(() => fs.rmSync(repo, {recursive: true, force: true}));
   const base = git(['rev-parse', 'HEAD'], repo).trim();
@@ -78,7 +78,7 @@ test('@epic-test-tags.guard addedLines between two refs gives only the lines the
   assert.deepEqual(addedLines(repo, 'a.txt'), []);
 });
 
-test('@hooks.runner branchExists and isMerged follow the branch history', (t) => {
+test('@hooks branchExists and isMerged follow the branch history', (t) => {
   const repo = tempRepo();
   t.after(() => fs.rmSync(repo, {recursive: true, force: true}));
   assert.equal(branchExists('bobbin/demo', repo), false);
@@ -93,7 +93,7 @@ test('@hooks.runner branchExists and isMerged follow the branch history', (t) =>
   assert.equal(isMerged('bobbin/demo', repo), true);
 });
 
-test('@tiers.select diffFiles lists committed modify, add, delete and both paths of a move, not uncommitted edits', (t) => {
+test('@tiers diffFiles lists committed modify, add, delete and both paths of a move, not uncommitted edits', (t) => {
   const repo = tempRepo();
   t.after(() => fs.rmSync(repo, {recursive: true, force: true}));
   fs.mkdirSync(path.join(repo, 'core'));
@@ -118,7 +118,7 @@ test('@tiers.select diffFiles lists committed modify, add, delete and both paths
   assert.deepEqual(diffFiles(wt, 'bobbin-story/demo.a'), []);
 });
 
-test('@hooks.runner git errors carry stderr', () => {
+test('@hooks git errors carry stderr', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-nogit-'));
   try {
     assert.throws(() => git(['rev-parse', '--show-toplevel'], dir), /not a git repository/i);
@@ -127,7 +127,7 @@ test('@hooks.runner git errors carry stderr', () => {
   }
 });
 
-test('@commit-messages.script a commit-msg hook that prints to stdout reaches the integrate message', (t) => {
+test('@commit-messages a commit-msg hook that prints to stdout reaches the integrate message', (t) => {
   const repo = tempRepo();
   t.after(() => fs.rmSync(repo, {recursive: true, force: true}));
   const S = require('../../plugin/lib/epic-start.js');

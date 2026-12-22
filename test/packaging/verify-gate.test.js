@@ -51,7 +51,7 @@ function stop(repo, agentId, result = 'done') {
   return spawnSync(process.execPath, [SCRIPT], {input: JSON.stringify(input), encoding: 'utf8', cwd: repo});
 }
 
-test('@epic-test-tags.guard @hooks.verify-gate red steps block, the budget ends in RESULT: failed, a green tagged story passes', (t) => {
+test('@epic-test-tags @hooks red steps block, the budget ends in RESULT: failed, a green tagged story passes', (t) => {
   const {repo, wt} = setup();
   t.after(() => fs.rmSync(repo, {recursive: true, force: true}));
   const counter = (id) => path.join(repo, '.bobbin', 'gate', `${id}.json`);
@@ -88,7 +88,7 @@ test('@epic-test-tags.guard @hooks.verify-gate red steps block, the budget ends 
   assert.equal(fs.existsSync(counter('a2')), false);
 });
 
-test('@hooks.verify-gate the gate reads bobbin.yaml from the main checkout, not the worktree', (t) => {
+test('@hooks the gate reads bobbin.yaml from the main checkout, not the worktree', (t) => {
   const {repo, wt} = setup();
   t.after(() => fs.rmSync(repo, {recursive: true, force: true}));
   // The worker weakens its own copy of the config; the gate still runs the main checkout's step.
@@ -98,7 +98,7 @@ test('@hooks.verify-gate the gate reads bobbin.yaml from the main checkout, not 
   assert.match(r.stderr, /step "check" failed/);
 });
 
-test('@hooks.verify-gate a missing worktree and a stop outside any repository block instead of crashing', (t) => {
+test('@hooks a missing worktree and a stop outside any repository block instead of crashing', (t) => {
   const {repo} = setup();
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-vg-out-'));
   t.after(() => {
@@ -117,7 +117,7 @@ test('@hooks.verify-gate a missing worktree and a stop outside any repository bl
   assert.match(r.stderr, /could not find the repository/);
 });
 
-test('@hooks.verify-gate hooks.json gives verify-gate a 3600 second time limit', () => {
+test('@hooks hooks.json gives verify-gate a 3600 second time limit', () => {
   const file = path.join(__dirname, '..', '..', 'plugin', 'hooks', 'hooks.json');
   const {hooks} = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.equal(hooks.SubagentStop[0].hooks[0].timeout, 3600);

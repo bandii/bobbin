@@ -84,7 +84,7 @@ function epicCommit(dir, file, text) {
 
 // --- prepare ----------------------------------------------------------------------------
 
-test('@epic-execution.prepare single-story change gets its worktree next to the epic without a clash', () => {
+test('@epic-execution single-story change gets its worktree next to the epic without a clash', () => {
   const dir = tempEpic({tasksText: '## 1. Only\nPaths: src/**\n\n- [ ] 1.1 do it\n'});
   try {
     const epic = path.join(dir, '.bobbin', 'epics', 'demo');
@@ -102,7 +102,7 @@ test('@epic-execution.prepare single-story change gets its worktree next to the 
   }
 });
 
-test('@epic-execution.prepare stale counter from an earlier attempt is removed', () => {
+test('@epic-execution stale counter from an earlier attempt is removed', () => {
   const dir = tempEpic();
   try {
     const stale = gateFile(dir, 'agent-1.json', {failures: 3, exhausted: true, story: 'demo.one'});
@@ -115,7 +115,7 @@ test('@epic-execution.prepare stale counter from an earlier attempt is removed',
   }
 });
 
-test('@epic-execution.prepare parallel stories keep the count file of another story', () => {
+test('@epic-execution parallel stories keep the count file of another story', () => {
   const dir = tempEpic();
   try {
     const other = gateFile(dir, 'agent-2.json', {failures: 3, exhausted: true, story: 'demo.two'});
@@ -130,7 +130,7 @@ test('@epic-execution.prepare parallel stories keep the count file of another st
   }
 });
 
-test('@epic-execution.prepare dependent story starts from the epic tip with the earlier commit', () => {
+test('@epic-execution dependent story starts from the epic tip with the earlier commit', () => {
   const dir = tempEpic();
   try {
     const tip = epicCommit(dir, 'src/one.txt', 'from story one\n');
@@ -144,7 +144,7 @@ test('@epic-execution.prepare dependent story starts from the epic tip with the 
   }
 });
 
-test('@epic-execution.prepare refuses when the worktree exists and leaves its work untouched', () => {
+test('@epic-execution refuses when the worktree exists and leaves its work untouched', () => {
   const dir = tempEpic();
   try {
     const r1 = P.prepare(dir, 'demo', 'demo.one');
@@ -166,7 +166,7 @@ test('@epic-execution.prepare refuses when the worktree exists and leaves its wo
   }
 });
 
-test('@epic-execution.prepare a leftover branch without a worktree is replaced', () => {
+test('@epic-execution a leftover branch without a worktree is replaced', () => {
   const dir = tempEpic();
   try {
     git(['branch', 'bobbin-story/demo.one', 'HEAD'], dir);
@@ -179,7 +179,7 @@ test('@epic-execution.prepare a leftover branch without a worktree is replaced',
   }
 });
 
-test('@epic-execution.prepare discard removes worktree, branch and own count files', () => {
+test('@epic-execution discard removes worktree, branch and own count files', () => {
   const dir = tempEpic();
   try {
     const r = P.prepare(dir, 'demo', 'demo.one');
@@ -198,7 +198,7 @@ test('@epic-execution.prepare discard removes worktree, branch and own count fil
   }
 });
 
-test('@epic-execution.prepare discard of a missing worktree succeeds', () => {
+test('@epic-execution discard of a missing worktree succeeds', () => {
   const dir = tempEpic();
   try {
     const d = P.discard(dir, 'demo', 'demo.one');
@@ -210,7 +210,7 @@ test('@epic-execution.prepare discard of a missing worktree succeeds', () => {
   }
 });
 
-test('@epic-execution.prepare an unknown story gives an error and creates nothing', () => {
+test('@epic-execution an unknown story gives an error and creates nothing', () => {
   const dir = tempEpic();
   try {
     const before = git(['branch', '--list'], dir);
@@ -226,7 +226,7 @@ test('@epic-execution.prepare an unknown story gives an error and creates nothin
   }
 });
 
-test('@epic-execution.prepare without an epic branch is an error', () => {
+test('@epic-execution without an epic branch is an error', () => {
   const dir = tempEpic();
   try {
     const r = P.prepare(dir, 'other', 'other.one');
@@ -237,7 +237,7 @@ test('@epic-execution.prepare without an epic branch is an error', () => {
   }
 });
 
-test('@epic-execution.prepare fix story gets the fix scope and the fixer model', () => {
+test('@epic-execution fix story gets the fix scope and the fixer model', () => {
   const dir = tempEpic();
   try {
     const r = P.prepare(dir, 'demo', 'demo.fix-1');
@@ -255,7 +255,7 @@ test('@epic-execution.prepare fix story gets the fix scope and the fixer model',
 
 // --- brief ------------------------------------------------------------------------------
 
-test('@epic-execution.prepare brief has the story section verbatim and the absolute worktree path', () => {
+test('@epic-execution brief has the story section verbatim and the absolute worktree path', () => {
   const dir = tempEpic();
   try {
     const r = P.prepare(dir, 'demo', 'demo.one');
@@ -271,7 +271,7 @@ test('@epic-execution.prepare brief has the story section verbatim and the absol
   }
 });
 
-test('@epic-execution.prepare brief has paths, notes and test tagging with the ID filled in', () => {
+test('@epic-execution brief has paths, notes and test tagging with the ID filled in', () => {
   const dir = tempEpic();
   try {
     const r = P.prepare(dir, 'demo', 'demo.one');
@@ -285,7 +285,7 @@ test('@epic-execution.prepare brief has paths, notes and test tagging with the I
   }
 });
 
-test('@report.brief-id brief has the story steps with the ID and the result reminder', () => {
+test('@report brief has the story steps with the ID and the result reminder', () => {
   const dir = tempEpic();
   try {
     const r = P.prepare(dir, 'demo', 'demo.one');
@@ -298,7 +298,7 @@ test('@report.brief-id brief has the story steps with the ID and the result remi
   }
 });
 
-test('@report.brief-id fix story brief shows the fix ID in the result reminder', () => {
+test('@report fix story brief shows the fix ID in the result reminder', () => {
   const dir = tempEpic();
   try {
     const r = P.prepare(dir, 'demo', 'demo.fix-1');
@@ -308,7 +308,7 @@ test('@report.brief-id fix story brief shows the fix ID in the result reminder',
   }
 });
 
-test('@epic-execution.headless brief shows each step as one ready-to-run cd line', () => {
+test('@epic-execution brief shows each step as one ready-to-run cd line', () => {
   const dir = tempEpic();
   try {
     const r = P.prepare(dir, 'demo', 'demo.one');
@@ -319,7 +319,7 @@ test('@epic-execution.headless brief shows each step as one ready-to-run cd line
   }
 });
 
-test('@epic-execution.prepare fix brief has the component steps and no story section', () => {
+test('@epic-execution fix brief has the component steps and no story section', () => {
   const dir = tempEpic();
   try {
     const r = P.prepare(dir, 'demo', 'demo.fix-1');
@@ -332,7 +332,7 @@ test('@epic-execution.prepare fix brief has the component steps and no story sec
   }
 });
 
-test('@epic-execution.prepare MCP entries passed are named in the brief', () => {
+test('@epic-execution MCP entries passed are named in the brief', () => {
   const dir = tempEpic({extra: 'mcp: [context7, playwright]\n'});
   try {
     const r = P.prepare(dir, 'demo', 'demo.one');
@@ -343,7 +343,7 @@ test('@epic-execution.prepare MCP entries passed are named in the brief', () => 
   }
 });
 
-test('@epic-execution.prepare no MCP says so in the brief', () => {
+test('@epic-execution no MCP says so in the brief', () => {
   const dir = tempEpic();
   try {
     const r = P.prepare(dir, 'demo', 'demo.one');
@@ -353,7 +353,7 @@ test('@epic-execution.prepare no MCP says so in the brief', () => {
   }
 });
 
-test('@worker-skills.worker brief lists the worker skills after MCP', () => {
+test('@worker-skills brief lists the worker skills after MCP', () => {
   const dir = tempEpic({extra: 'skills: { worker: [db-migration, my-plugin:api-style] }\n'});
   try {
     const r = P.prepare(dir, 'demo', 'demo.one');
@@ -367,7 +367,7 @@ test('@worker-skills.worker brief lists the worker skills after MCP', () => {
 
 const ANY_SKILL = 'You may use any installed skill except `bobbin:` skills';
 
-test('@agent-notes.brief brief without skills allows any skill except bobbin', () => {
+test('@agent-notes brief without skills allows any skill except bobbin', () => {
   const dir = tempEpic();
   try {
     const r = P.prepare(dir, 'demo', 'demo.one');
@@ -377,7 +377,7 @@ test('@agent-notes.brief brief without skills allows any skill except bobbin', (
   }
 });
 
-test('@agent-notes.brief planning-only skills are not in the brief', () => {
+test('@agent-notes planning-only skills are not in the brief', () => {
   const dir = tempEpic({extra: 'skills: { planning: [doc-review] }\n'});
   try {
     const r = P.prepare(dir, 'demo', 'demo.one');
@@ -388,7 +388,7 @@ test('@agent-notes.brief planning-only skills are not in the brief', () => {
   }
 });
 
-test('@agent-notes.brief empty worker skills say no skills', () => {
+test('@agent-notes empty worker skills say no skills', () => {
   const dir = tempEpic({extra: 'skills: { worker: [] }\n'});
   try {
     const r = P.prepare(dir, 'demo', 'demo.one');
@@ -399,7 +399,7 @@ test('@agent-notes.brief empty worker skills say no skills', () => {
   }
 });
 
-test('@agent-notes.brief a skills list names the entries', () => {
+test('@agent-notes a skills list names the entries', () => {
   const dir = tempEpic({extra: 'skills: { worker: [a-skill, b:skill] }\n'});
   try {
     const r = P.prepare(dir, 'demo', 'demo.one');
@@ -425,7 +425,7 @@ function briefFor(config, fix = false) {
   });
 }
 
-test('@agent-notes.brief brief holds overall, worker and component notes in order without the conductor note', () => {
+test('@agent-notes brief holds overall, worker and component notes in order without the conductor note', () => {
   const b = briefFor({notes: 'Overall note', roleNotes: {worker: 'Worker note', conductor: 'Conductor note'}});
   const o = b.indexOf('Overall note');
   const w = b.indexOf('Worker note');
@@ -434,39 +434,39 @@ test('@agent-notes.brief brief holds overall, worker and component notes in orde
   assert.ok(!b.includes('Conductor note'));
 });
 
-test('@agent-notes.brief a worker note that names a skill is unchanged', () => {
+test('@agent-notes a worker note that names a skill is unchanged', () => {
   const note = 'When a test fails, use the skill my-plugin:debug.';
   const b = briefFor({roleNotes: {worker: note}});
   assert.ok(b.includes(`${note}\n`));
 });
 
-test('@agent-notes.brief a worker pointer gives the absolute path in the worktree', () => {
+test('@agent-notes a worker pointer gives the absolute path in the worktree', () => {
   const b = briefFor({roleNotes: {worker: {file: 'docs/worker.md'}}});
   const abs = path.join(os.tmpdir(), 'wt', 'docs/worker.md');
   assert.ok(b.includes(`Read \`${abs}\` for these notes.`), b);
 });
 
-test('@agent-notes.brief the notes section ends with the closing text', () => {
+test('@agent-notes the notes section ends with the closing text', () => {
   const b = briefFor({notes: 'Overall note'});
   assert.ok(b.includes(CLOSING));
   assert.ok(b.indexOf(CLOSING) > b.indexOf('app: Component note'));
   assert.ok(b.indexOf(CLOSING) < b.indexOf('## Test tagging') || !b.includes('## Test tagging'));
 });
 
-test('@agent-notes.brief a fix story brief holds the overall and worker notes', () => {
+test('@agent-notes a fix story brief holds the overall and worker notes', () => {
   const b = briefFor({notes: 'Overall note', roleNotes: {worker: 'Worker note'}}, true);
   assert.ok(b.includes('Overall note'));
   assert.ok(b.includes('Worker note'));
   assert.ok(b.includes(CLOSING));
 });
 
-test('@agent-notes.brief a config without notes has no Notes section', () => {
+test('@agent-notes a config without notes has no Notes section', () => {
   const b = briefFor({components: {app: {paths: ['src/**']}}});
   assert.ok(!b.includes('## Notes'));
   assert.ok(!b.includes(CLOSING));
 });
 
-test('@worker-skills.worker fix brief has the skills section', () => {
+test('@worker-skills fix brief has the skills section', () => {
   const dir = tempEpic({extra: 'skills: { worker: [db-migration] }\n'});
   try {
     const r = P.prepare(dir, 'demo', 'demo.fix-1');
@@ -477,7 +477,7 @@ test('@worker-skills.worker fix brief has the skills section', () => {
   }
 });
 
-test('@epic-test-tags.brief-scan brief closes the tagging section with the change name', () => {
+test('@epic-test-tags brief closes the tagging section with the change name', () => {
   const dir = tempEpic();
   try {
     const r = P.prepare(dir, 'demo', 'demo.one');
@@ -488,13 +488,13 @@ test('@epic-test-tags.brief-scan brief closes the tagging section with the chang
   }
 });
 
-test('@epic-test-tags.brief-scan a {change} note is filled with the change name', () => {
+test('@epic-test-tags a {change} note is filled with the change name', () => {
   const b = briefFor({test_tagging: 'Name tests @{change} here'});
   assert.ok(b.includes('Name tests @demo here'));
   assert.ok(b.includes('with the change name `demo`'));
 });
 
-test('@epic-test-tags.brief-scan a fix story brief has no tagging section', () => {
+test('@epic-test-tags a fix story brief has no tagging section', () => {
   const b = briefFor({test_tagging: 'Name tests @{change} here'}, true);
   assert.ok(!b.includes('## Test tagging'));
   assert.ok(!b.includes('Tag every test'));

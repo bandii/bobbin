@@ -63,7 +63,7 @@ function work(wt, id) {
   fs.writeFileSync(path.join(wt, 'test', id, 'a.test.js'), "require('node:test')('@demo a', () => {});\n");
 }
 
-test('@epic-test-tags.guard @epic-execution.script a whole cycle ends with one Story commit per story on the epic branch', (t) => {
+test('@epic-test-tags @epic-execution a whole cycle ends with one Story commit per story on the epic branch', (t) => {
   const repo = setup();
   t.after(() => cleanup(repo));
 
@@ -102,7 +102,7 @@ test('@epic-test-tags.guard @epic-execution.script a whole cycle ends with one S
   assert.equal(git(['rev-parse', '--abbrev-ref', 'HEAD'], repo).trim(), 'main');
 });
 
-test('@epic-execution.script ready takes --running, --held and --limit', (t) => {
+test('@epic-execution ready takes --running, --held and --limit', (t) => {
   const repo = setup(TASKS.replace('Depends: one\n', ''));
   t.after(() => cleanup(repo));
   assert.equal(run(repo, ['start', 'demo']).status, 0);
@@ -115,7 +115,7 @@ test('@epic-execution.script ready takes --running, --held and --limit', (t) => 
   assert.deepEqual(r.out.dispatch, []);
 });
 
-test('@epic-execution.script prepare of an existing worktree exits 1, discard then prepare works', (t) => {
+test('@epic-execution prepare of an existing worktree exits 1, discard then prepare works', (t) => {
   const repo = setup();
   t.after(() => cleanup(repo));
   run(repo, ['start', 'demo']);
@@ -127,7 +127,7 @@ test('@epic-execution.script prepare of an existing worktree exits 1, discard th
   assert.equal(run(repo, ['prepare', 'demo.one', '--change', 'demo']).status, 0);
 });
 
-test('@epic-execution.script integrate stopped at a stage exits 1', (t) => {
+test('@epic-execution integrate stopped at a stage exits 1', (t) => {
   const repo = setup();
   t.after(() => cleanup(repo));
   run(repo, ['start', 'demo']);
@@ -138,7 +138,7 @@ test('@epic-execution.script integrate stopped at a stage exits 1', (t) => {
   assert.equal(r.out.stage, 'empty');
 });
 
-test('@epic-execution.script commit-plan with no edits exits 0 and commits nothing', (t) => {
+test('@epic-execution commit-plan with no edits exits 0 and commits nothing', (t) => {
   const repo = setup();
   t.after(() => cleanup(repo));
   run(repo, ['start', 'demo']);
@@ -147,7 +147,7 @@ test('@epic-execution.script commit-plan with no edits exits 0 and commits nothi
   assert.equal(r.out.committed, false);
 });
 
-test('@epic-execution.script invalid stories exit 1 and create nothing', (t) => {
+test('@epic-execution invalid stories exit 1 and create nothing', (t) => {
   const repo = setup(TASKS.replace('Paths: src/one/**, test/one/**', 'Paths: nowhere/**'));
   t.after(() => cleanup(repo));
   const before = snapshot(repo);
@@ -159,7 +159,7 @@ test('@epic-execution.script invalid stories exit 1 and create nothing', (t) => 
   assert.equal(snapshot(repo), before);
 });
 
-test('@epic-execution.script an unknown subcommand and an unknown story exit 2 and change nothing', (t) => {
+test('@epic-execution an unknown subcommand and an unknown story exit 2 and change nothing', (t) => {
   const repo = setup();
   t.after(() => cleanup(repo));
   assert.equal(run(repo, ['start', 'demo']).status, 0);
@@ -181,7 +181,7 @@ test('@epic-execution.script an unknown subcommand and an unknown story exit 2 a
   assert.equal(snapshot(repo), before);
 });
 
-test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup cleanup exits 0 after a merge, 1 for an unmerged epic, 2 for a bad flag', (t) => {
+test('@epic-execution @go-asks-instead-of-stopping cleanup exits 0 after a merge, 1 for an unmerged epic, 2 for a bad flag', (t) => {
   const repo = setup();
   t.after(() => cleanup(repo));
   run(repo, ['start', 'demo']);
@@ -215,7 +215,7 @@ test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup cleanup exits
   assert.equal(git(['branch', '--list', 'bobbin/*'], repo).trim(), '');
 });
 
-test('@epic-execution.script outside a repository exits 2 with an error', (t) => {
+test('@epic-execution outside a repository exits 2 with an error', (t) => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-epic-none-')));
   t.after(() => cleanup(dir));
   const {status, out} = run(dir, ['start', 'demo']);
@@ -223,7 +223,7 @@ test('@epic-execution.script outside a repository exits 2 with an error', (t) =>
   assert.equal(out.ok, false);
 });
 
-test('@commit-messages.script --message on merge exits 2', (t) => {
+test('@commit-messages --message on merge exits 2', (t) => {
   const repo = setup();
   t.after(() => cleanup(repo));
   run(repo, ['start', 'demo']);
@@ -235,7 +235,7 @@ test('@commit-messages.script --message on merge exits 2', (t) => {
   assert.equal(snapshot(repo), before);
 });
 
-test('@commit-messages.script a blank --message on integrate exits 2 and the epic tip is unchanged', (t) => {
+test('@commit-messages a blank --message on integrate exits 2 and the epic tip is unchanged', (t) => {
   const repo = setup();
   t.after(() => cleanup(repo));
   run(repo, ['start', 'demo']);
@@ -248,7 +248,7 @@ test('@commit-messages.script a blank --message on integrate exits 2 and the epi
   assert.equal(git(['rev-list', '--count', 'bobbin/demo..HEAD'], wt).trim(), '0');
 });
 
-test('@commit-messages.script integrate --message commits the text with one Story trailer', (t) => {
+test('@commit-messages integrate --message commits the text with one Story trailer', (t) => {
   const repo = setup();
   t.after(() => cleanup(repo));
   run(repo, ['start', 'demo']);

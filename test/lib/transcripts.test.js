@@ -24,14 +24,14 @@ const tool = (id, name, input, mid, ts) => asst(mid, 'claude-haiku-5-5', {
     output_tokens: 1
 }, [{type: 'tool_use', id, name, input}], ts);
 
-test('@report.transcripts slug and projectsDir', () => {
+test('@report slug and projectsDir', () => {
     assert.strictEqual(T.slug('D:\\repo\\bobbin'), 'D--repo-bobbin');
     assert.strictEqual(T.slug('/home/a/my.repo'), '-home-a-my-repo');
     assert.strictEqual(T.projectsDir({CLAUDE_CONFIG_DIR: '/cfg'}), path.join('/cfg', 'projects'));
     assert.strictEqual(T.projectsDir({}), path.join(os.homedir(), '.claude', 'projects'));
 });
 
-test('@report.transcripts projectDir finds, ignores case on win32, and reports misses', () => {
+test('@report projectDir finds, ignores case on win32, and reports misses', () => {
     const cfg = tmp();
     fs.mkdirSync(path.join(cfg, 'projects', 'D--repo-bobbin'), {recursive: true});
     const env = {CLAUDE_CONFIG_DIR: cfg};
@@ -44,7 +44,7 @@ test('@report.transcripts projectDir finds, ignores case on win32, and reports m
     assert.strictEqual(miss.tried, path.join(cfg, 'projects', 'd--repo-bobbin'));
 });
 
-test('@report.transcripts readTranscript counts a message id once, per model', () => {
+test('@report readTranscript counts a message id once, per model', () => {
     const d = tmp();
     const f = path.join(d, 's.jsonl');
     const u1 = {
@@ -83,7 +83,7 @@ function conductor(dir, sid, lines) {
     jsonl(path.join(dir, `${sid}.jsonl`), lines);
 }
 
-test('@report.transcripts findRuns matches the three command forms and not a longer name', () => {
+test('@report findRuns matches the three command forms and not a longer name', () => {
     const d = tmp();
     conductor(d, 'a', [{
         type: 'queue-operation',
@@ -103,7 +103,7 @@ test('@report.transcripts findRuns matches the three command forms and not a lon
     assert.ok(runs.every((r) => r.subagentsMissing === true));
 });
 
-test('@drop-models-json.models findRuns finds the alias from the family name in the model ID', () => {
+test('@drop-models-json findRuns finds the alias from the family name in the model ID', () => {
     const d = tmp();
     conductor(d, 's1', [{type: 'queue-operation', timestamp: '2026-01-01T00:00:00Z', content: '/bobbin:run demo'}]);
     const sub = path.join(d, 's1', 'subagents');
@@ -128,7 +128,7 @@ test('@drop-models-json.models findRuns finds the alias from the family name in 
     assert.deepStrictEqual(run.workers.map((w) => w.model), ['opus', 'sonnet', null, 'haiku']);
 });
 
-test('@report.transcripts findRuns reads workers, story, result, model and gate blocks', () => {
+test('@report findRuns reads workers, story, result, model and gate blocks', () => {
     const d = tmp();
     conductor(d, 's1', [{type: 'queue-operation', timestamp: '2026-01-01T00:00:00Z', content: '/bobbin:run demo'}]);
     const sub = path.join(d, 's1', 'subagents');
@@ -184,7 +184,7 @@ test('@report.transcripts findRuns reads workers, story, result, model and gate 
     assert.strictEqual(w3.result, 'none');
 });
 
-test('@report.handback findRuns reads the result block from a SubagentHandback call', () => {
+test('@report findRuns reads the result block from a SubagentHandback call', () => {
     const d = tmp();
     conductor(d, 's1', [{type: 'queue-operation', timestamp: '2026-01-01T00:00:00Z', content: '/bobbin:run demo'}]);
     const sub = path.join(d, 's1', 'subagents');
@@ -223,7 +223,7 @@ test('@report.handback findRuns reads the result block from a SubagentHandback c
     assert.strictEqual(w3.result, 'blocked');
 });
 
-test('@report.transcripts findRuns collects questions, fix prepares, tier runs and tier results', () => {
+test('@report findRuns collects questions, fix prepares, tier runs and tier results', () => {
     const d = tmp();
     const notice = (id, status, code) => user(`<task-notification><tool-use-id>${id}</tool-use-id><status>${status}</status><summary>Background command exited with exit code ${code}</summary></task-notification>`, '2026-01-01T00:00:09Z');
     const result = (id, text) => ({
@@ -289,7 +289,7 @@ function workerFile(d, sid, name, lines) {
     fs.writeFileSync(path.join(sub, `${name}.meta.json`), JSON.stringify(META('haiku')));
 }
 
-test('@report.time a worker starts at its brief, not at copied answers before it', () => {
+test('@report a worker starts at its brief, not at copied answers before it', () => {
     const d = tmp();
     conductor(d, 's1', [RUN(at(0))]);
     workerFile(d, 's1', 'agent-1', [
@@ -306,7 +306,7 @@ test('@report.time a worker starts at its brief, not at copied answers before it
     assert.strictEqual(Date.parse(run.workers[0].end) - Date.parse(run.workers[0].start), 21000);
 });
 
-test('@report.time the run starts at the prompt, not at planning 9 minutes before', () => {
+test('@report the run starts at the prompt, not at planning 9 minutes before', () => {
     const d = tmp();
     conductor(d, 's1', [
         human('/openspec-propose demo', at(0)),
@@ -321,7 +321,7 @@ test('@report.time the run starts at the prompt, not at planning 9 minutes befor
     assert.strictEqual(run.start, at(0));
 });
 
-test('@report.time calls after the last epic.js or tier.js call do not move the run end', () => {
+test('@report calls after the last epic.js or tier.js call do not move the run end', () => {
     const d = tmp();
     const lines = [
         RUN(at(0)),
@@ -346,7 +346,7 @@ test('@report.time calls after the last epic.js or tier.js call do not move the 
     assert.strictEqual(b.waitMs, a.waitMs);
 });
 
-test('@report.time a question answered after 2 minutes is a 2-minute wait, and 0 while a worker ran', () => {
+test('@report a question answered after 2 minutes is a 2-minute wait, and 0 while a worker ran', () => {
     const d = tmp();
     conductor(d, 's1', [
         RUN(at(0)),
@@ -379,7 +379,7 @@ test('@report.time a question answered after 2 minutes is a 2-minute wait, and 0
     assert.strictEqual(run2.waitMs, 0);
 });
 
-test('@report.time a question asked in a turn set off by a notification is a wait when nothing runs', () => {
+test('@report a question asked in a turn set off by a notification is a wait when nothing runs', () => {
     const d = tmp();
     conductor(d, 's1', [
         RUN(at(0)),
@@ -397,7 +397,7 @@ test('@report.time a question asked in a turn set off by a notification is a wai
     assert.strictEqual(run.waitMs, 2 * 60 * 1000);
 });
 
-test('@report.time an end_turn followed 4 minutes later by a human prompt is a 4-minute wait, less with a tier task pending', () => {
+test('@report an end_turn followed 4 minutes later by a human prompt is a 4-minute wait, less with a tier task pending', () => {
     const d = tmp();
     conductor(d, 's1', [
         RUN(at(0)),
@@ -426,7 +426,7 @@ test('@report.time an end_turn followed 4 minutes later by a human prompt is a 4
     assert.strictEqual(run2.waitMs, 2 * 60 * 1000);
 });
 
-test('@report.time active time splits into workers building, checks only and conductor alone', () => {
+test('@report active time splits into workers building, checks only and conductor alone', () => {
     const d = tmp();
     conductor(d, 's1', [
         RUN(at(0)),
@@ -463,7 +463,7 @@ test('@report.time active time splits into workers building, checks only and con
     assert.deepStrictEqual(run.split.full, {runs: 1, ms: 2 * MIN, longestMs: 2 * MIN});
 });
 
-test('@report.transcripts tier.js calls with a quoted script path are counted and timed', () => {
+test('@report tier.js calls with a quoted script path are counted and timed', () => {
     for (const q of ['"', "'"]) {
         const script = `node ${q}D:/some repo/plugin/scripts/tier.js${q}`;
         const d = tmp();

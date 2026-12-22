@@ -22,14 +22,14 @@ function split(text) {
 
 const skill = () => split(fs.readFileSync(SKILL, 'utf8'));
 
-test('@epic-execution.conductor frontmatter has name conductor and a real description', () => {
+test('@epic-execution frontmatter has name conductor and a real description', () => {
   const {front} = skill();
   assert.equal(front.name, 'conductor');
   assert.ok(front.description.length > 20);
   assert.ok(!/placeholder|not implemented/i.test(front.description));
 });
 
-test('@epic-execution.conductor body names every epic.js subcommand and both tier.js forms', () => {
+test('@epic-execution body names every epic.js subcommand and both tier.js forms', () => {
   const {body} = skill();
   for (const sub of ['start', 'ready', 'prepare', 'integrate', 'merge', 'discard', 'commit-plan']) {
     assert.ok(body.includes(`\`${sub} `), `epic.js ${sub}`);
@@ -39,7 +39,7 @@ test('@epic-execution.conductor body names every epic.js subcommand and both tie
   assert.ok(body.includes('scripts/tier.js" full'));
 });
 
-test('@epic-execution.conductor body names the worker agent and background runs', () => {
+test('@epic-execution body names the worker agent and background runs', () => {
   const {body} = skill();
   assert.ok(body.includes('bobbin:bobbin-worker'));
   assert.ok(body.includes('run_in_background'));
@@ -47,12 +47,12 @@ test('@epic-execution.conductor body names the worker agent and background runs'
   assert.ok(body.includes('AskUserQuestion'));
 });
 
-test('@epic-execution.conductor body contains no git write command', () => {
+test('@epic-execution body contains no git write command', () => {
   const {body} = skill();
   assert.ok(!/git\s+(commit|rebase|merge|worktree)/.test(body));
 });
 
-test('@commit-messages.conductor body passes --message, names the fallback, AGENTS.md and commit-msg', () => {
+test('@commit-messages body passes --message, names the fallback, AGENTS.md and commit-msg', () => {
   const {body} = skill();
   assert.ok(body.includes('--message'));
   assert.ok(body.includes('Conventional Commits'));
@@ -62,19 +62,19 @@ test('@commit-messages.conductor body passes --message, names the fallback, AGEN
   assert.ok(/commit-plan <change> --message/.test(body));
 });
 
-test('@commit-messages.conductor body still contains no git write command', () => {
+test('@commit-messages body still contains no git write command', () => {
   const {body} = skill();
   assert.ok(!/git\s+(commit|rebase|merge|worktree|push|checkout|branch)/.test(body));
 });
 
-test('@epic-execution.conductor body names each failure-dialogue option', () => {
+test('@epic-execution body names each failure-dialogue option', () => {
   const {body} = skill();
   for (const opt of ['Retry with a note', 'Edit or split', 'Fix the spec and re-plan', 'Skip', 'Stop']) {
     assert.ok(body.includes(opt), opt);
   }
 });
 
-test('@agent-notes.conductor body names conductorNotes and has the notes section with its rules', () => {
+test('@agent-notes body names conductorNotes and has the notes section with its rules', () => {
   const {body} = skill();
   assert.ok(body.includes('conductorNotes'));
   const m = /^## Notes from bobbin\.yaml\r?\n([\s\S]*?)(?=^## )/m.exec(body);
@@ -85,7 +85,7 @@ test('@agent-notes.conductor body names conductorNotes and has the notes section
   assert.match(m[1], /git write commands/);
 });
 
-test('@agent-notes.conductor step 1 points to the notes and step 9 mentions them', () => {
+test('@agent-notes step 1 points to the notes and step 9 mentions them', () => {
   const {body} = skill();
   const step1 = /^1\. \*\*Start\.\*\*[\s\S]*?(?=^2\. )/m.exec(body);
   assert.ok(step1 && step1[0].includes('conductorNotes'));
@@ -93,7 +93,7 @@ test('@agent-notes.conductor step 1 points to the notes and step 9 mentions them
   assert.ok(step9 && /notes/.test(step9[0]));
 });
 
-test('@epic-execution.conductor run.md keeps its argument hint, names the skill and is no placeholder', () => {
+test('@epic-execution run.md keeps its argument hint, names the skill and is no placeholder', () => {
   const {front, body} = split(fs.readFileSync(RUN, 'utf8'));
   assert.equal(front['argument-hint'], '<change> [sequential | <max workers>]');
   assert.ok(front.description);

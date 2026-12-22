@@ -21,7 +21,7 @@ const alive = (pid) => {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-test('@hooks.runner selectComponents picks the owners of the changed files in config order', () => {
+test('@hooks selectComponents picks the owners of the changed files in config order', () => {
   const config = {
     components: {
       core: {paths: ['src/**']},
@@ -34,7 +34,7 @@ test('@hooks.runner selectComponents picks the owners of the changed files in co
   assert.deepEqual(selectComponents(config, []), []);
 });
 
-test('@hooks.runner resolveCmd uses the windows and macos overrides only on their platform', () => {
+test('@hooks resolveCmd uses the windows and macos overrides only on their platform', () => {
   const step = {name: 't', cmd: ['npm', 'test'], windows: ['npm.cmd', 'test'], macos: ['mac', 'test']};
   assert.deepEqual(resolveCmd(step, 'win32'), ['npm.cmd', 'test']);
   assert.deepEqual(resolveCmd(step, 'darwin'), ['mac', 'test']);
@@ -42,7 +42,7 @@ test('@hooks.runner resolveCmd uses the windows and macos overrides only on thei
   assert.deepEqual(resolveCmd({cmd: ['a']}, 'win32'), ['a']);
 });
 
-test('@hooks.runner substitute fills {id} and {id_safe}', () => {
+test('@hooks substitute fills {id} and {id_safe}', () => {
   assert.equal(idSafe('add-upload.parser'), 'add_upload_parser');
   assert.deepEqual(
     substitute(['-t', '@{id}', '-k', '{id_safe}', 'plain'], 'add-upload.parser'),
@@ -51,7 +51,7 @@ test('@hooks.runner substitute fills {id} and {id_safe}', () => {
   assert.deepEqual(substitute(['{id}'], undefined), ['{id}']);
 });
 
-test('@epic-test-tags.guard substitute fills {change} and {change_safe} from the story ID', () => {
+test('@epic-test-tags substitute fills {change} and {change_safe} from the story ID', () => {
   assert.equal(changeOf('add-upload.parser'), 'add-upload');
   assert.equal(changeOf('fix-login'), 'fix-login');
   assert.deepEqual(
@@ -63,7 +63,7 @@ test('@epic-test-tags.guard substitute fills {change} and {change_safe} from the
   assert.deepEqual(substitute(['{change}', '{change_safe}'], undefined), ['{change}', '{change_safe}']);
 });
 
-test('@hooks.runner tailOf keeps the last 60 lines and at most 4 KB', () => {
+test('@hooks tailOf keeps the last 60 lines and at most 4 KB', () => {
   const many = Array.from({length: 100}, (_, i) => `line ${i}`).join('\n');
   const t = tailOf(many);
   assert.equal(t.split('\n').length, 60);
@@ -71,7 +71,7 @@ test('@hooks.runner tailOf keeps the last 60 lines and at most 4 KB', () => {
   assert.ok(Buffer.byteLength(tailOf('x'.repeat(10000))) <= 4096);
 });
 
-test('@hooks.runner a passing step is ok and a failing one returns its exit code and output tail', async () => {
+test('@hooks a passing step is ok and a failing one returns its exit code and output tail', async () => {
   const ok = await runStep(nodeStep('pass', 'console.log("fine")'), {id: 'a.b'});
   assert.equal(ok.ok, true);
   assert.equal(ok.code, 0);
@@ -82,7 +82,7 @@ test('@hooks.runner a passing step is ok and a failing one returns its exit code
   assert.match(bad.tail, /broken here/);
 });
 
-test('@hooks.runner placeholders reach the program and cwd is honored', async () => {
+test('@hooks placeholders reach the program and cwd is honored', async () => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-steps-')));
   try {
     const r = await runStep(
@@ -99,20 +99,20 @@ test('@hooks.runner placeholders reach the program and cwd is honored', async ()
   }
 });
 
-test('@hooks.runner a missing program fails with "command not found"', async () => {
+test('@hooks a missing program fails with "command not found"', async () => {
   const r = await runStep({name: 'nope', cmd: ['bobbin-no-such-program-xyz', '--version']});
   assert.equal(r.ok, false);
   assert.match(r.tail, /command not found: bobbin-no-such-program-xyz/);
 });
 
-test('@hooks.runner runSteps stops at the first failure', async () => {
+test('@hooks runSteps stops at the first failure', async () => {
   const r = await runSteps([nodeStep('one', ''), nodeStep('two', 'process.exit(1)'), nodeStep('three', '')]);
   assert.equal(r.ok, false);
   assert.equal(r.failed.name, 'two');
   assert.equal(r.results.length, 2);
 });
 
-test('@hooks.runner a timed-out step is stopped together with its child processes', async () => {
+test('@hooks a timed-out step is stopped together with its child processes', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-steps-'));
   const pidFile = path.join(dir, 'grandchild.pid');
   try {
@@ -135,7 +135,7 @@ test('@hooks.runner a timed-out step is stopped together with its child processe
   }
 });
 
-test('@hooks.runner a .cmd step on Windows receives its arguments intact', {skip: process.platform !== 'win32'}, async () => {
+test('@hooks a .cmd step on Windows receives its arguments intact', {skip: process.platform !== 'win32'}, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin steps '));
   try {
     const script = path.join(dir, 'echo-args.cmd');
@@ -158,7 +158,7 @@ const flakyCode = (marker, failWith) => `
   if (fs.existsSync(m)) process.exit(0);
   fs.writeFileSync(m, 'x'); ${failWith}`;
 
-test('@tiers.rerun a step that fails once and then passes is ok, flaky, with two attempts', async () => {
+test('@tiers a step that fails once and then passes is ok, flaky, with two attempts', async () => {
   const dir = tmp();
   try {
     const r = await runSteps([nodeStep('flaky', flakyCode(path.join(dir, 'm'), 'process.exit(1)'))], {rerun: true});
@@ -170,7 +170,7 @@ test('@tiers.rerun a step that fails once and then passes is ok, flaky, with two
   }
 });
 
-test('@tiers.rerun a step that always fails is rerun once and then fails', async () => {
+test('@tiers a step that always fails is rerun once and then fails', async () => {
   const r = await runSteps([nodeStep('bad', 'process.exit(1)'), nodeStep('never', '')], {rerun: true});
   assert.equal(r.ok, false);
   assert.equal(r.failed.attempts, 2);
@@ -178,7 +178,7 @@ test('@tiers.rerun a step that always fails is rerun once and then fails', async
   assert.equal(r.results.length, 1);
 });
 
-test('@tiers.rerun a missing program is tried once', async () => {
+test('@tiers a missing program is tried once', async () => {
   const r = await runSteps([{name: 'nope', cmd: ['bobbin-no-such-program-xyz']}], {rerun: true});
   assert.equal(r.ok, false);
   assert.equal(r.failed.attempts, 1);
@@ -186,7 +186,7 @@ test('@tiers.rerun a missing program is tried once', async () => {
   assert.match(r.failed.tail, /command not found/);
 });
 
-test('@tiers.rerun a step killed by SIGKILL on its first run is rerun and flaky', {skip: process.platform === 'win32'}, async () => {
+test('@tiers a step killed by SIGKILL on its first run is rerun and flaky', {skip: process.platform === 'win32'}, async () => {
   const dir = tmp();
   try {
     const r = await runSteps([nodeStep('killed', flakyCode(path.join(dir, 'm'), "process.kill(process.pid, 'SIGKILL');"))], {rerun: true});
@@ -198,7 +198,7 @@ test('@tiers.rerun a step killed by SIGKILL on its first run is rerun and flaky'
   }
 });
 
-test('@tiers.rerun without rerun an always-failing step runs once', async () => {
+test('@tiers without rerun an always-failing step runs once', async () => {
   const r = await runSteps([nodeStep('bad', 'process.exit(1)')]);
   assert.equal(r.ok, false);
   assert.equal(r.failed.attempts, 1);
@@ -206,7 +206,7 @@ test('@tiers.rerun without rerun an always-failing step runs once', async () => 
   assert.equal(r.failed.cutOff, false);
 });
 
-test('@tiers.rerun a deadline stops a long step early with cutOff and no rerun', async () => {
+test('@tiers a deadline stops a long step early with cutOff and no rerun', async () => {
   const started = Date.now();
   const r = await runSteps(
     [nodeStep('long', 'setTimeout(()=>{},60000)', {timeout_minutes: 1})],
@@ -219,7 +219,7 @@ test('@tiers.rerun a deadline stops a long step early with cutOff and no rerun',
   assert.equal(r.failed.attempts, 1);
 });
 
-test('@tiers.rerun a step after an expired deadline is cut off and never started', async () => {
+test('@tiers a step after an expired deadline is cut off and never started', async () => {
   const dir = tmp();
   const marker = path.join(dir, 'started');
   try {
@@ -237,7 +237,7 @@ test('@tiers.rerun a step after an expired deadline is cut off and never started
   }
 });
 
-test('@tiers.rerun a step that times out on its own limit is not cut off', async () => {
+test('@tiers a step that times out on its own limit is not cut off', async () => {
   const r = await runSteps([nodeStep('slow', 'setTimeout(()=>{},60000)', {timeout_minutes: 0.02})], {deadline: Date.now() + 10 * 60000});
   assert.equal(r.failed.timedOut, true);
   assert.equal(r.failed.cutOff, false);

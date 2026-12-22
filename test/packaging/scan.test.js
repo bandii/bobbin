@@ -32,7 +32,7 @@ function scan(dir, args, input) {
 
 const PKG = JSON.stringify({name: 'demo', scripts: {test: 'node --test test/'}});
 
-test('@scan.script Detection changes nothing and finds an untracked new project', () => {
+test('@scan Detection changes nothing and finds an untracked new project', () => {
     const dir = makeRepo({'README.md': 'hi\n', 'app/package.json': PKG, 'app/test/a.test.js': 'x\n'});
     git(dir, 'add', 'README.md');
     const before = git(dir, 'status', '--porcelain');
@@ -46,7 +46,7 @@ test('@scan.script Detection changes nothing and finds an untracked new project'
     assert.equal(fs.existsSync(path.join(dir, 'bobbin.yaml')), false);
 });
 
-test('@scan.script Sample run result: untagged test run with the sample ID exits 0 with code 0', () => {
+test('@scan Sample run result: untagged test run with the sample ID exits 0 with code 0', () => {
     const dir = makeRepo({'test/a.test.js': "require('node:test')('plain', () => {});\n"});
     const step = JSON.stringify({
         name: 'test',
@@ -62,7 +62,7 @@ test('@scan.script Sample run result: untagged test run with the sample ID exits
     assert.equal(typeof json.tail, 'string');
 });
 
-test('@scan.script a step that exits non-zero is reported with exit 0', () => {
+test('@scan a step that exits non-zero is reported with exit 0', () => {
     const dir = makeRepo({});
     const step = JSON.stringify({name: 'bad', cmd: ['node', '-e', 'process.exit(3)']});
     const {code, json} = scan(dir, ['try', step]);
@@ -70,7 +70,7 @@ test('@scan.script a step that exits non-zero is reported with exit 0', () => {
     assert.equal(json.code, 3);
 });
 
-test('@scan.script a step whose program does not exist exits 2', () => {
+test('@scan a step whose program does not exist exits 2', () => {
     const dir = makeRepo({});
     const step = JSON.stringify({name: 'x', cmd: ['bobbin-no-such-program-xyz', '{id}']});
     const {code, json} = scan(dir, ['try', step]);
@@ -84,7 +84,7 @@ function writeIn(dir, rel, text) {
     fs.writeFileSync(path.join(dir, rel), text);
 }
 
-test('@scan.script Proposal validated from a file: unowned file exits 1 and nothing is written', () => {
+test('@scan Proposal validated from a file: unowned file exits 1 and nothing is written', () => {
     const dir = makeRepo({'README.md': 'hi\n', 'src/a.js': 'x\n'});
     git(dir, 'add', '.');
     const yaml = 'components:\n  app:\n    paths: ["src/**"]\n    tests: none\n';
@@ -96,7 +96,7 @@ test('@scan.script Proposal validated from a file: unowned file exits 1 and noth
     assert.equal(fs.existsSync(path.join(dir, 'bobbin.yaml')), false);
 });
 
-test('@scan-merged-validate.script validate --file with flow-style steps and full ownership exits 0', () => {
+test('@scan-merged-validate validate --file with flow-style steps and full ownership exits 0', () => {
     const dir = makeRepo({'README.md': 'hi\n'});
     git(dir, 'add', '.');
     const yaml = [
@@ -114,7 +114,7 @@ test('@scan-merged-validate.script validate --file with flow-style steps and ful
     assert.equal(json.ok, true);
 });
 
-test('@scan-merged-validate.script validate --file leaves .bobbin/ ignored by git', () => {
+test('@scan-merged-validate validate --file leaves .bobbin/ ignored by git', () => {
     const dir = makeRepo({'README.md': 'hi\n'});
     git(dir, 'add', '.');
     writeIn(dir, '.bobbin/scan/bobbin.yaml', 'components:\n  repo:\n    paths: ["*"]\n    tests: none\n');
@@ -125,7 +125,7 @@ test('@scan-merged-validate.script validate --file leaves .bobbin/ ignored by gi
     assert.deepEqual(status, []);
 });
 
-test('@scan-merged-validate.script validate --file outside .bobbin/ and --stdin exit 2', () => {
+test('@scan-merged-validate validate --file outside .bobbin/ and --stdin exit 2', () => {
     const dir = makeRepo({
         'README.md': 'hi\n',
         'bobbin.yaml': 'components:\n  repo:\n    paths: ["*"]\n    tests: none\n'
@@ -143,7 +143,7 @@ test('@scan-merged-validate.script validate --file outside .bobbin/ and --stdin 
     assert.match(stdin.json.error, /unknown option/);
 });
 
-test('@scan-merged-validate.script detect reports componentsStyle and changes nothing', () => {
+test('@scan-merged-validate detect reports componentsStyle and changes nothing', () => {
     const block = 'components:\n  repo:\n    paths: ["*"]\n    tests: none\n';
     const flow = 'components: { repo: { paths: ["*"], tests: none } }\n';
     for (const [yaml, want] of [[block, 'block'], [flow, 'flow']]) {
@@ -157,7 +157,7 @@ test('@scan-merged-validate.script detect reports componentsStyle and changes no
     }
 });
 
-test('@scan.script validate without --stdin on a valid bobbin.yaml exits 0', () => {
+test('@scan validate without --stdin on a valid bobbin.yaml exits 0', () => {
     const dir = makeRepo({
         'README.md': 'hi\n',
         'bobbin.yaml': 'components:\n  repo:\n    paths: ["*"]\n    tests: none\n',
@@ -169,7 +169,7 @@ test('@scan.script validate without --stdin on a valid bobbin.yaml exits 0', () 
     assert.deepEqual(json.errors, []);
 });
 
-test('@scan.script an unknown subcommand and bad step JSON exit 2', () => {
+test('@scan an unknown subcommand and bad step JSON exit 2', () => {
     const dir = makeRepo({});
     const a = scan(dir, ['frobnicate']);
     assert.equal(a.code, 2);

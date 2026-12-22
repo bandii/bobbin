@@ -13,7 +13,7 @@ test('tested-versions.json has one version per key', () => {
     assert.match(v.node, /^\d+\.\d+\.\d+$/);
 });
 
-test('@drop-models-json.models the four names are in order from weakest to strongest', () => {
+test('@drop-models-json the four names are in order from weakest to strongest', () => {
     assert.deepEqual(models.ALIASES, ['haiku', 'sonnet', 'opus', 'fable']);
     assert.deepEqual(models.ALIASES.map((a) => models.rank(a)), [0, 1, 2, 3]);
 });

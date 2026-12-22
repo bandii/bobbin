@@ -49,10 +49,10 @@ Acceptance: no test name in `test/` uses the `@<change>.<key>` form, and a packa
 
 Your brief and worker rule 3 come from the installed plugin and ask you to tag tests with `epic-test-tags.retag`. In this story, do not: it exists to remove story-ID tags. The comment in 4.1 satisfies the installed gate (design decision 6).
 
-- [ ] 4.1 Add `test/packaging/test-tags.test.js`. It has a detector that finds test names (first argument of `test(`, `it(`, `describe(`) that start with `@<change>.<key>`, and a test named `@epic-test-tags every test name uses the change tag` that runs it over `test/lib`, `test/packaging` and `test/install` and expects none. Add a test named `@epic-test-tags the detector flags story-ID tags` that checks bare name strings: `@epic-test-tags.retag x` is flagged, `@epic-test-tags x` is not. Put the comment `// epic_test_tags_retag` at the top of the file; it satisfies the installed gate (design decision 6).
+- [x] 4.1 Add `test/packaging/test-tags.test.js`. It has a detector that finds test names (first argument of `test(`, `it(`, `describe(`) that start with `@<change>.<key>`, and a test named `@epic-test-tags every test name uses the change tag` that runs it over `test/lib`, `test/packaging` and `test/install` and expects none. Add a test named `@epic-test-tags the detector flags story-ID tags` that checks bare name strings: `@epic-test-tags.retag x` is flagged, `@epic-test-tags x` is not. Put the comment `// epic_test_tags_retag` at the top of the file; it satisfies the installed gate (design decision 6).
 
   Verify with `node --test test/packaging/test-tags.test.js`: the detector test passes, and the repo-wide test fails before 4.2 and passes after.
-- [ ] 4.2 Retag every test name in `test/` from `@<change>.<key> rest` to `@<change> rest`, following design decision 7, with a one-off script you do not commit. Leave test data strings alone.
+- [x] 4.2 Retag every test name in `test/` from `@<change>.<key> rest` to `@<change> rest`, following design decision 7, with a one-off script you do not commit. Leave test data strings alone.
 
   Verify with `node --test`: all tests pass, the count of tests is the same as before the retag, and `git diff --stat` shows only test files.
 

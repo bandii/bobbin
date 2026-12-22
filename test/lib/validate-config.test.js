@@ -30,7 +30,7 @@ test('the design.md example validates with no errors', () => {
   assert.match(r.warnings[0].message, /Component "core"/);
 });
 
-test('@drop-models-json.models an unknown model fails and the message lists the four names in order', () => {
+test('@drop-models-json an unknown model fails and the message lists the four names in order', () => {
   const r = validateConfig(minimal({models: {worker: 'gpt-4'}}), opts({trackedFiles: null}));
   assert.deepEqual(codes(r.errors), ['unknown-model']);
   assert.match(r.errors[0].message, /known: haiku, sonnet, opus, fable\)/);
@@ -116,7 +116,7 @@ test('unknown keys are warnings, not errors', () => {
 
 // --- tests are required (gate-and-tier-rules) --------------------------------------------------
 
-test('@gate-and-tier-rules.config tests left out fails and offers globs or none', () => {
+test('@gate-and-tier-rules tests left out fails and offers globs or none', () => {
   const r = validateConfig({
     components: {
       web: {
@@ -130,12 +130,12 @@ test('@gate-and-tier-rules.config tests left out fails and offers globs or none'
   assert.match(r.errors[0].message, /"none"/);
 });
 
-test('@gate-and-tier-rules.config tests: [] fails like tests left out', () => {
+test('@gate-and-tier-rules tests: [] fails like tests left out', () => {
   const r = validateConfig({components: {web: {paths: ['web/**'], tests: []}}}, opts({trackedFiles: null}));
   assert.deepEqual(codes(r.errors), ['missing-tests']);
 });
 
-test('@gate-and-tier-rules.config tests: none validates and is marked noTests', () => {
+test('@gate-and-tier-rules tests: none validates and is marked noTests', () => {
   const r = validateConfig({
     components: {
       docs: {paths: ['docs/**'], tests: 'none'},
@@ -149,7 +149,7 @@ test('@gate-and-tier-rules.config tests: none validates and is marked noTests', 
   assert.equal(r.config.components.app.noTests, false);
 });
 
-test('@gate-and-tier-rules.config tests with another string or a non-list fails', () => {
+test('@gate-and-tier-rules tests with another string or a non-list fails', () => {
   const r = validateConfig({
     components: {
       a: {paths: ['a/**'], tests: 'test/**'},
@@ -159,7 +159,7 @@ test('@gate-and-tier-rules.config tests with another string or a non-list fails'
   assert.deepEqual(codes(r.errors), ['bad-tests', 'bad-tests']);
 });
 
-test('@gate-and-tier-rules.config parallel.full_every_merges is an unknown setting', () => {
+test('@gate-and-tier-rules parallel.full_every_merges is an unknown setting', () => {
   const r = validateConfig(minimal({parallel: {max_workers: 2, full_every_merges: 5}}), opts({trackedFiles: null}));
   assert.equal(r.ok, true);
   assert.deepEqual(codes(r.warnings), ['unknown-key']);
@@ -192,7 +192,7 @@ test('unknown placeholder is named; {id} and {id_safe} are accepted', () => {
   assert.match(r.errors[0].message, /\{story\}/);
 });
 
-test('@epic-test-tags.guard {change} and {change_safe} are accepted; {story} names all four placeholders', () => {
+test('@epic-test-tags {change} and {change_safe} are accepted; {story} names all four placeholders', () => {
   const data = minimal();
   data.components.app.story = [
     {name: 'ok', cmd: ['pytest', '-m', '{change_safe}', '--tag', '@{change}', '-k', '{id_safe}', '{id}']},
@@ -335,38 +335,38 @@ test('checkConfig: owned tracked files pass, a tracked file outside every compon
 
 // --- worker-mcp: the mcp setting ----------------------------------------------------------------
 
-test('@worker-mcp.config server and tool entries validate and normalize', () => {
+test('@worker-mcp server and tool entries validate and normalize', () => {
   const r = validateConfig(minimal({mcp: ['context7', 'github/get_file_contents']}), opts({trackedFiles: null}));
   assert.deepEqual(r.errors, []);
   assert.deepEqual(r.config.mcp, [{server: 'context7', tool: null}, {server: 'github', tool: 'get_file_contents'}]);
 });
 
-test('@worker-mcp.config no mcp setting gives an empty list', () => {
+test('@worker-mcp no mcp setting gives an empty list', () => {
   const r = validateConfig(minimal(), opts({trackedFiles: null}));
   assert.equal(r.ok, true);
   assert.deepEqual(r.config.mcp, []);
 });
 
-test('@worker-mcp.config full tool name fails with the short form', () => {
+test('@worker-mcp full tool name fails with the short form', () => {
   const r = validateConfig(minimal({mcp: ['mcp__github__get_issue']}), opts({trackedFiles: null}));
   assert.deepEqual(codes(r.errors), ['bad-mcp']);
   assert.match(r.errors[0].message, /github\/get_issue/);
 });
 
-test('@worker-mcp.config a value that is not a list fails and shows the list form', () => {
+test('@worker-mcp a value that is not a list fails and shows the list form', () => {
   const r = validateConfig(minimal({mcp: 'playwright'}), opts({trackedFiles: null}));
   assert.deepEqual(codes(r.errors), ['bad-mcp']);
   assert.match(r.errors[0].message, /list such as \[context7/);
 });
 
-test('@worker-mcp.config bad entries fail', () => {
+test('@worker-mcp bad entries fail', () => {
   for (const bad of ['', '  ', 'a/b/c', '/tool', 'server/', 'bad name', 'a$b', 5, null]) {
     const r = validateConfig(minimal({mcp: [bad]}), opts({trackedFiles: null}));
     assert.deepEqual(codes(r.errors), ['bad-mcp'], JSON.stringify(bad));
   }
 });
 
-test('@worker-mcp.config a component-level mcp is a warning, not an unknown key', () => {
+test('@worker-mcp a component-level mcp is a warning, not an unknown key', () => {
   const data = {components: {app: {paths: ['**'], tests: 'none', mcp: ['context7']}}};
   const r = validateConfig(data, opts({trackedFiles: null}));
   assert.equal(r.ok, true);
@@ -375,7 +375,7 @@ test('@worker-mcp.config a component-level mcp is a warning, not an unknown key'
   assert.deepEqual(r.config.mcp, []);
 });
 
-test('@worker-mcp.config the mcp examples in design.md and quick-start.md validate', () => {
+test('@worker-mcp the mcp examples in design.md and quick-start.md validate', () => {
   const docs = [
     'mcp: [context7, github/get_file_contents]\ncomponents:\n  app: { paths: ["**"], tests: none }\n',
     'mcp:\n  - plugin_playwright_playwright\n  - github/get_file_contents\ncomponents:\n  app: { paths: ["**"], tests: none }\n',
@@ -388,7 +388,7 @@ test('@worker-mcp.config the mcp examples in design.md and quick-start.md valida
 
 const withSkills = (skills) => validateConfig(minimal({skills}), opts({trackedFiles: null}));
 
-test('@worker-skills.config skills map is valid and lands in config.skills', () => {
+test('@worker-skills skills map is valid and lands in config.skills', () => {
   const skills = {
     worker: ['db-migration', 'my-plugin:api-style', 'apps/web:deploy'],
     planning: ['compound-engineering:ce-doc-review'],
@@ -398,14 +398,14 @@ test('@worker-skills.config skills map is valid and lands in config.skills', () 
   assert.deepEqual(r.config.skills, skills);
 });
 
-test('@agent-notes.config no skills gives null lists', () => {
+test('@agent-notes no skills gives null lists', () => {
   const r = validateConfig(minimal(), opts({trackedFiles: null}));
   assert.deepEqual(r.config.skills, {worker: null, planning: null});
   assert.equal(withSkills({planning: ['a']}).config.skills.worker, null);
   assert.deepEqual(withSkills({worker: []}).config.skills.worker, []);
 });
 
-test('@agent-notes.config worker without a value fails with a hint', () => {
+test('@agent-notes worker without a value fails with a hint', () => {
   const r = withSkills({worker: null});
   assert.deepEqual(codes(r.errors), ['bad-skills']);
   assert.ok(r.errors[0].message.includes('[]'));
@@ -413,7 +413,7 @@ test('@agent-notes.config worker without a value fails with a hint', () => {
 
 const withNotes = (notes, extra = {}, o = {}) => validateConfig(minimal({notes, ...extra}), opts({trackedFiles: null, ...o}));
 
-test('@agent-notes.config three roles land in notes and roleNotes', () => {
+test('@agent-notes three roles land in notes and roleNotes', () => {
   const r = withNotes({overall: 'all', worker: 'w', conductor: {file: 'docs/c.md'}});
   assert.deepEqual(r.errors, []);
   assert.equal(r.config.notes, 'all');
@@ -422,7 +422,7 @@ test('@agent-notes.config three roles land in notes and roleNotes', () => {
   assert.deepEqual(p.config.roleNotes.worker, {file: 'docs/w.md'});
 });
 
-test('@agent-notes.config plain text and pointer leave role notes unset', () => {
+test('@agent-notes plain text and pointer leave role notes unset', () => {
   for (const notes of ['plain', {file: 'docs/n.md'}]) {
     const r = withNotes(notes);
     assert.deepEqual(r.errors, []);
@@ -432,63 +432,63 @@ test('@agent-notes.config plain text and pointer leave role notes unset', () => 
   }
 });
 
-test('@agent-notes.config missing conductor file names the role', () => {
+test('@agent-notes missing conductor file names the role', () => {
   const r = withNotes({conductor: {file: 'nope.md'}}, {}, {fileExists: () => false});
   assert.deepEqual(codes(r.errors), ['missing-notes-file']);
   assert.equal(r.errors[0].where, 'notes.conductor');
 });
 
-test('@agent-notes.config unknown role fails and names the roles', () => {
+test('@agent-notes unknown role fails and names the roles', () => {
   const r = withNotes({planner: 'x'});
   assert.deepEqual(codes(r.errors), ['bad-notes']);
   for (const role of ['overall', 'worker', 'conductor']) assert.ok(r.errors[0].message.includes(role));
 });
 
-test('@agent-notes.config file with a role, empty map and bad role fail', () => {
+test('@agent-notes file with a role, empty map and bad role fail', () => {
   for (const notes of [{file: 'a.md', worker: 'x'}, {}, {worker: 5}]) {
     assert.deepEqual(codes(withNotes(notes).errors), ['bad-notes']);
   }
 });
 
-test('@agent-notes.config roles in a component fail with a top level hint', () => {
+test('@agent-notes roles in a component fail with a top level hint', () => {
   const data = {components: {app: {paths: ['**'], tests: 'none', notes: {worker: 'x'}}}};
   const r = validateConfig(data, opts({trackedFiles: null}));
   assert.deepEqual(codes(r.errors), ['bad-notes']);
   assert.ok(r.errors[0].message.includes('top level'));
 });
 
-test('@agent-notes.config a null role counts as not set', () => {
+test('@agent-notes a null role counts as not set', () => {
   const r = withNotes({worker: null});
   assert.deepEqual(r.errors, []);
   assert.equal(r.config.roleNotes.worker, undefined);
 });
 
-test('@worker-skills.config skills as a plain list fails with a hint', () => {
+test('@worker-skills skills as a plain list fails with a hint', () => {
   const r = withSkills(['db-migration']);
   assert.deepEqual(codes(r.errors), ['bad-skills']);
   assert.match(r.errors[0].message, /worker:/);
 });
 
-test('@worker-skills.config unknown skills key fails and names worker and planning', () => {
+test('@worker-skills unknown skills key fails and names worker and planning', () => {
   const r = withSkills({conductor: ['a']});
   assert.deepEqual(codes(r.errors), ['bad-skills']);
   assert.match(r.errors[0].message, /worker/);
   assert.match(r.errors[0].message, /planning/);
 });
 
-test('@worker-skills.config bad skills lists and entries fail', () => {
+test('@worker-skills bad skills lists and entries fail', () => {
   for (const skills of [{worker: 'db-migration'}, {worker: ['']}, {worker: ['a b']}]) {
     assert.deepEqual(codes(withSkills(skills).errors), ['bad-skills']);
   }
 });
 
-test('@worker-skills.config a leading slash fails and the hint drops it', () => {
+test('@worker-skills a leading slash fails and the hint drops it', () => {
   const r = withSkills({worker: ['/db-migration']});
   assert.deepEqual(codes(r.errors), ['bad-skills']);
   assert.match(r.errors[0].message, /write "db-migration"/);
 });
 
-test('@worker-skills.config Bobbin skills fail in both lists', () => {
+test('@worker-skills Bobbin skills fail in both lists', () => {
   for (const skills of [{worker: ['bobbin:conductor']}, {planning: ['bobbin:run']}]) {
     const r = withSkills(skills);
     assert.deepEqual(codes(r.errors), ['bad-skills']);
@@ -496,7 +496,7 @@ test('@worker-skills.config Bobbin skills fail in both lists', () => {
   }
 });
 
-test('@worker-skills.config a component with skills gives component-skills', () => {
+test('@worker-skills a component with skills gives component-skills', () => {
   const data = {components: {app: {paths: ['**'], tests: 'none', skills: {worker: ['a']}}}};
   const r = validateConfig(data, opts({trackedFiles: null}));
   assert.deepEqual(r.errors, []);

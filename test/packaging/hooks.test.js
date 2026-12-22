@@ -26,7 +26,7 @@ const SAMPLES = {
   },
 };
 
-test('@worker-skills.guard hooks.json registers the three scripts in exec form', () => {
+test('@worker-skills hooks.json registers the three scripts in exec form', () => {
   const { hooks } = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'hooks', 'hooks.json'), 'utf8'));
   const entry = (event) => hooks[event][0].hooks[0];
   assert.deepEqual(entry('SubagentStop').args, ['${CLAUDE_PLUGIN_ROOT}/hooks/verify-gate.js']);

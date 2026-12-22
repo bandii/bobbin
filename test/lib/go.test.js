@@ -69,7 +69,7 @@ function epic(repo, change, tasks) {
 
 const step = (repo, change, home) => nextStep(repo, change, { home });
 
-test('@guided-flow.script row 1: no tasks.md gives propose, with skills', (t) => {
+test('@guided-flow row 1: no tasks.md gives propose, with skills', (t) => {
   const repo = repoWith(t, { demo: null });
   const r = step(repo, 'demo', tempHome(t, ['openspec-propose']));
   assert.equal(r.found, 'active');
@@ -78,7 +78,7 @@ test('@guided-flow.script row 1: no tasks.md gives propose, with skills', (t) =>
   assert.deepEqual(r.epic, { exists: false, merged: false });
 });
 
-test('@guided-flow.script skills.propose is false when no SKILL.md exists in the checked folders', (t) => {
+test('@guided-flow skills.propose is false when no SKILL.md exists in the checked folders', (t) => {
   const repo = repoWith(t, { demo: null });
   assert.deepEqual(step(repo, 'demo', tempHome(t)).skills, { propose: false, archive: false });
   // a skill in the repo's own .claude/skills counts
@@ -87,7 +87,7 @@ test('@guided-flow.script skills.propose is false when no SKILL.md exists in the
   assert.equal(step(repo, 'demo', tempHome(t)).skills.propose, true);
 });
 
-test('@guided-flow.script row 2: a ticked change without Paths lines gives stories', (t) => {
+test('@guided-flow row 2: a ticked change without Paths lines gives stories', (t) => {
   const repo = repoWith(t, { demo: TASKS(true, '') });
   const r = step(repo, 'demo', tempHome(t));
   assert.equal(r.step, 'stories');
@@ -95,13 +95,13 @@ test('@guided-flow.script row 2: a ticked change without Paths lines gives stori
   assert.equal(r.skills, undefined);
 });
 
-test('@guided-flow.script row 2 comes before row 3: invalid stories that are uncommitted give stories', (t) => {
+test('@guided-flow row 2 comes before row 3: invalid stories that are uncommitted give stories', (t) => {
   const repo = repoWith(t, { demo: TASKS(false) });
   fs.writeFileSync(path.join(repo, 'openspec', 'changes', 'demo', 'tasks.md'), TASKS(false, ''));
   assert.equal(step(repo, 'demo', tempHome(t)).step, 'stories');
 });
 
-test('@guided-flow.script row 3: an edited tasks.md gives commit with the files', (t) => {
+test('@guided-flow row 3: an edited tasks.md gives commit with the files', (t) => {
   const repo = repoWith(t, { demo: TASKS(false) });
   fs.appendFileSync(path.join(repo, 'openspec', 'changes', 'demo', 'tasks.md'), '\n- [ ] 1.2 more\n');
   const r = step(repo, 'demo', tempHome(t));
@@ -109,7 +109,7 @@ test('@guided-flow.script row 3: an edited tasks.md gives commit with the files'
   assert.deepEqual(r.uncommitted, ['openspec/changes/demo/tasks.md']);
 });
 
-test('@guided-flow.script row 3: an untracked new change folder gives commit', (t) => {
+test('@guided-flow row 3: an untracked new change folder gives commit', (t) => {
   const repo = repoWith(t, {});
   const dir = path.join(repo, 'openspec', 'changes', 'fresh');
   fs.mkdirSync(dir, { recursive: true });
@@ -120,7 +120,7 @@ test('@guided-flow.script row 3: an untracked new change folder gives commit', (
   assert.deepEqual(r.uncommitted, ['openspec/changes/fresh/proposal.md', 'openspec/changes/fresh/tasks.md']);
 });
 
-test('@guided-flow.script row 4: an unmerged epic with an unticked task gives run with resume', (t) => {
+test('@guided-flow row 4: an unmerged epic with an unticked task gives run with resume', (t) => {
   const repo = repoWith(t, { demo: TASKS(false) });
   epic(repo, 'demo', TASKS(false));
   const r = step(repo, 'demo', tempHome(t));
@@ -129,20 +129,20 @@ test('@guided-flow.script row 4: an unmerged epic with an unticked task gives ru
   assert.deepEqual(r.epic, { exists: true, merged: false });
 });
 
-test('@guided-flow.script row 5: an epic with all tasks ticked and the checkout unticked gives review', (t) => {
+test('@guided-flow row 5: an epic with all tasks ticked and the checkout unticked gives review', (t) => {
   const repo = repoWith(t, { demo: TASKS(false) });
   epic(repo, 'demo', TASKS(true));
   assert.equal(step(repo, 'demo', tempHome(t)).step, 'review');
 });
 
-test('@guided-flow.script row 6: an unticked checkout without an epic gives run, resume false', (t) => {
+test('@guided-flow row 6: an unticked checkout without an epic gives run, resume false', (t) => {
   const repo = repoWith(t, { demo: TASKS(false) });
   const r = step(repo, 'demo', tempHome(t));
   assert.equal(r.step, 'run');
   assert.equal(r.resume, false);
 });
 
-test('@guided-flow.script row 6: a merged epic with an unticked checkout gives run with resume', (t) => {
+test('@guided-flow row 6: a merged epic with an unticked checkout gives run with resume', (t) => {
   const repo = repoWith(t, { demo: TASKS(false) });
   git(['branch', 'bobbin/demo'], repo);
   const r = step(repo, 'demo', tempHome(t));
@@ -151,7 +151,7 @@ test('@guided-flow.script row 6: a merged epic with an unticked checkout gives r
   assert.deepEqual(r.epic, { exists: true, merged: true });
 });
 
-test('@guided-flow.script row 7: a squash-merged epic (checkout ticked) gives archive-blocked', (t) => {
+test('@guided-flow row 7: a squash-merged epic (checkout ticked) gives archive-blocked', (t) => {
   const repo = repoWith(t, { demo: TASKS(false) });
   epic(repo, 'demo', TASKS(true));
   fs.writeFileSync(path.join(repo, 'openspec', 'changes', 'demo', 'tasks.md'), TASKS(true));
@@ -162,7 +162,7 @@ test('@guided-flow.script row 7: a squash-merged epic (checkout ticked) gives ar
   assert.match(r.problems.join('\n'), /branch bobbin\/demo is not merged/);
 });
 
-test('@guided-flow.script row 7: a leftover story worktree folder gives archive-blocked', (t) => {
+test('@guided-flow row 7: a leftover story worktree folder gives archive-blocked', (t) => {
   const repo = repoWith(t, { demo: TASKS(true) });
   fs.mkdirSync(path.join(repo, '.bobbin', 'worktrees', 'demo.x'), { recursive: true });
   const r = step(repo, 'demo', tempHome(t));
@@ -170,14 +170,14 @@ test('@guided-flow.script row 7: a leftover story worktree folder gives archive-
   assert.match(r.problems.join('\n'), /demo\.x/);
 });
 
-test('@guided-flow.script row 8: a finished change gives archive, with skills', (t) => {
+test('@guided-flow row 8: a finished change gives archive, with skills', (t) => {
   const repo = repoWith(t, { demo: TASKS(true) });
   const r = step(repo, 'demo', tempHome(t, ['openspec-archive-change']));
   assert.equal(r.step, 'archive');
   assert.deepEqual(r.skills, { propose: false, archive: true });
 });
 
-test('@guided-flow.script an archived folder gives found archived, a missing change gives unknown', (t) => {
+test('@guided-flow an archived folder gives found archived, a missing change gives unknown', (t) => {
   const repo = repoWith(t, {});
   fs.mkdirSync(path.join(repo, 'openspec', 'changes', 'archive', '2026-01-01-demo'), { recursive: true });
   const a = step(repo, 'demo', tempHome(t));
@@ -189,7 +189,7 @@ test('@guided-flow.script an archived folder gives found archived, a missing cha
   assert.equal(u.step, null);
 });
 
-test('@guided-flow.script nextStep changes no file', (t) => {
+test('@guided-flow nextStep changes no file', (t) => {
   const repo = repoWith(t, { demo: TASKS(false) });
   epic(repo, 'demo', TASKS(true));
   fs.writeFileSync(path.join(repo, 'stray.txt'), 'x\n');
@@ -198,7 +198,7 @@ test('@guided-flow.script nextStep changes no file', (t) => {
   assert.equal(git(['status', '--porcelain'], repo), before);
 });
 
-test('@guided-flow.script listChanges lists active changes with their steps', (t) => {
+test('@guided-flow listChanges lists active changes with their steps', (t) => {
   const repo = repoWith(t, { a: null, b: TASKS(true) });
   assert.deepEqual(listChanges(repo, { home: tempHome(t) }), [
     { change: 'a', step: 'propose' },
