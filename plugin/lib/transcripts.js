@@ -334,7 +334,7 @@ function conductorRecord(entries, change) {
                   // code of the land call may come from tier 2.
                   if (form === 'full') runs.push({form, story: null, exitCode: result.ok ? 0 : 1});
                 }
-              } elseif (o && typeof o === 'object' && 'tier' in o && 'steps' in o) {
+              } else if (o && typeof o === 'object' && 'tier' in o && 'steps' in o) {
                 tierResults.push({
                   tier: o.tier,
                   story: o.story || null,
@@ -382,7 +382,7 @@ function conductorRecord(entries, change) {
     fixPrepares: fixes,
     tierRuns: runs.map(({form, story, exitCode}) => ({form, story, exitCode})),
     tierResults,
-  landedChecks,
+    landedChecks,
   };
 }
 
