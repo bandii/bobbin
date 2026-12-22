@@ -386,10 +386,69 @@ test('@worker-skills.config skills map is valid and lands in config.skills', () 
     assert.deepEqual(r.config.skills, skills);
 });
 
-test('@worker-skills.config no skills gives empty lists', () => {
+test('@agent-notes.config no skills gives null lists', () => {
     const r = validateConfig(minimal(), opts({trackedFiles: null}));
-    assert.deepEqual(r.config.skills, {worker: [], planning: []});
-    assert.deepEqual(withSkills({planning: ['a']}).config.skills.worker, []);
+    assert.deepEqual(r.config.skills, {worker: null, planning: null});
+    assert.equal(withSkills({planning: ['a']}).config.skills.worker, null);
+    assert.deepEqual(withSkills({worker: []}).config.skills.worker, []);
+});
+
+test('@agent-notes.config worker without a value fails with a hint', () => {
+    const r = withSkills({worker: null});
+    assert.deepEqual(codes(r.errors), ['bad-skills']);
+    assert.ok(r.errors[0].message.includes('[]'));
+});
+
+const withNotes = (notes, extra = {}, o = {}) => validateConfig(minimal({notes, ...extra}), opts({trackedFiles: null, ...o}));
+
+test('@agent-notes.config three roles land in notes and roleNotes', () => {
+    const r = withNotes({overall: 'all', worker: 'w', conductor: {file: 'docs/c.md'}});
+    assert.deepEqual(r.errors, []);
+    assert.equal(r.config.notes, 'all');
+    assert.deepEqual(r.config.roleNotes, {worker: 'w', conductor: {file: 'docs/c.md'}});
+    const p = withNotes({worker: {file: 'docs/w.md'}});
+    assert.deepEqual(p.config.roleNotes.worker, {file: 'docs/w.md'});
+});
+
+test('@agent-notes.config plain text and pointer leave role notes unset', () => {
+    for (const notes of ['plain', {file: 'docs/n.md'}]) {
+        const r = withNotes(notes);
+        assert.deepEqual(r.errors, []);
+        assert.deepEqual(r.config.notes, notes);
+        assert.equal(r.config.roleNotes.worker, undefined);
+        assert.equal(r.config.roleNotes.conductor, undefined);
+    }
+});
+
+test('@agent-notes.config missing conductor file names the role', () => {
+    const r = withNotes({conductor: {file: 'nope.md'}}, {}, {fileExists: () => false});
+    assert.deepEqual(codes(r.errors), ['missing-notes-file']);
+    assert.equal(r.errors[0].where, 'notes.conductor');
+});
+
+test('@agent-notes.config unknown role fails and names the roles', () => {
+    const r = withNotes({planner: 'x'});
+    assert.deepEqual(codes(r.errors), ['bad-notes']);
+    for (const role of ['overall', 'worker', 'conductor']) assert.ok(r.errors[0].message.includes(role));
+});
+
+test('@agent-notes.config file with a role, empty map and bad role fail', () => {
+    for (const notes of [{file: 'a.md', worker: 'x'}, {}, {worker: 5}]) {
+        assert.deepEqual(codes(withNotes(notes).errors), ['bad-notes']);
+    }
+});
+
+test('@agent-notes.config roles in a component fail with a top level hint', () => {
+    const data = {components: {app: {paths: ['**'], tests: 'none', notes: {worker: 'x'}}}};
+    const r = validateConfig(data, opts({trackedFiles: null}));
+    assert.deepEqual(codes(r.errors), ['bad-notes']);
+    assert.ok(r.errors[0].message.includes('top level'));
+});
+
+test('@agent-notes.config a null role counts as not set', () => {
+    const r = withNotes({worker: null});
+    assert.deepEqual(r.errors, []);
+    assert.equal(r.config.roleNotes.worker, undefined);
 });
 
 test('@worker-skills.config skills as a plain list fails with a hint', () => {

@@ -78,11 +78,43 @@ function validateConfig(data, opts = {}) {
             }
             return {file: value.file};
         }
-        error('bad-notes', `${where} must be text or a pointer { file: <path> }`, where);
+        if (isMap(value) && Object.keys(value).some((k) => ROLES.includes(k)) && where.startsWith('components.')) {
+            error('bad-notes', `${where}: roles work only at the top level; a component's notes are text or a pointer { file: <path> }`, where);
+            return undefined;
+        }error('bad-notes', `${where} must be text or a pointer { file: <path> }`, where);
         return undefined;
     }
 
-    config.notes = checkNote(data.notes, 'notes');
+    const ROLES = ['overall', 'worker', 'conductor'];
+
+    // Top-level notes: text, a pointer, or a map of roles (overall, worker, conductor).
+    function checkTopNotes(value) {
+        if (!isMap(value) || 'file' in value && Object.keys(value).length === 1) {
+            return {overall: checkNote(value, 'notes'), worker: undefined, conductor: undefined};
+        }
+        const keys = Object.keys(value);
+        if (keys.length === 0) {
+            error('bad-notes', 'notes is an empty map; write text, { file: <path> } or roles (overall, worker, conductor)', 'notes');
+            return {};
+        }
+        if (keys.includes('file')) {
+            error('bad-notes', 'notes mixes "file" with roles; put "file" under the role, for example notes: { worker: { file: <path> } }', 'notes');
+            return {};
+        }
+        const out = {};
+        for (const key of keys) {
+            if (!ROLES.includes(key)) {
+                error('bad-notes', `notes.${key}: "${key}" is not a notes role; use overall, worker or conductor`, `notes.${key}`);
+                continue;
+            }
+            out[key] = checkNote(value[key], `notes.${key}`);
+        }
+        return out;
+    }
+
+    const top = checkTopNotes(data.notes);
+    config.notes = top.overall;
+    config.roleNotes = {worker: top.worker, conductor: top.conductor};
     config.test_tagging = checkNote(data.test_tagging, 'test_tagging');
 
     // --- limits -----------------------------------------------------------------------------
@@ -143,7 +175,7 @@ function validateConfig(data, opts = {}) {
     }
 
     // --- skills -------------------------------------------------------------------------------
-    config.skills = {worker: [], planning: []};
+    config.skills = {worker: null, planning: null};
     if (data.skills !== undefined && data.skills !== null) {
         const given = data.skills;
         if (Array.isArray(given)) {
@@ -157,11 +189,12 @@ function validateConfig(data, opts = {}) {
                     error('bad-skills', `${where}: "${key}" is not a skills list; use worker or planning`, where);
                     continue;
                 }
-                if (list === undefined || list === null) continue;
-                if (!Array.isArray(list)) {
+                if (list === undefined || list === null) {
+                    error('bad-skills', `${where} has no value; write "${key}: []" for no skills, or remove the key for no limit`, where);continue;
+                }if (!Array.isArray(list)) {
                     error('bad-skills', `${where} must be a list such as [db-migration, my-plugin:api-style]`, where);
                     continue;
-                }
+                }config.skills[key] = [];
                 list.forEach((entry, i) => {
                     const at = `${where}[${i}]`;
                     if (typeof entry !== 'string' || entry.trim() === '') {

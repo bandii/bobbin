@@ -22,9 +22,11 @@ Call the script as `node "${CLAUDE_PLUGIN_ROOT}/scripts/stories.js" <subcommand>
    - `config` is `invalid`: show the errors, point to `bobbin.yaml` or `/bobbin:setup`, and stop.
 2. **Offer.** Show each problem's message and ask whether to fix `tasks.md`. If the user declines, run `snapshot <change> --remove` (it clears a leftover copy), leave `tasks.md` unchanged, list the problems again, and stop.
 3. **Snapshot.** Run `snapshot <change>`. If the result has `existing: true`, say that an earlier planning step was interrupted and its original copy is reused.
-4. **Read.** Read `proposal.md`, the `specs/**` deltas, `design.md` and `tasks.md` of the change, and `bobbin.yaml` (each component's `paths` and `depends_on`, and `skills.planning`).
+4. **Read.** Read `proposal.md`, the `specs/**` deltas, `design.md` and `tasks.md` of the change, and `bobbin.yaml` (each component's `paths` and `depends_on`, `skills.planning`, and the overall notes).
+   - **Overall notes.** They have three forms: `notes` as plain text; `notes: { file: <path> }`, where you read that file (relative to the repository root); or, when `notes` is a map of roles, `notes.overall`, which is itself text or `{ file: <path> }`. Follow them in this step.
+   - **Other roles.** Do not follow `notes.worker` and `notes.conductor`. They are for other agents.
 5. **Rewrite `tasks.md`.**
-   - **Skills.** With a non-empty `skills.planning` list, this step may call those skills and no other skills. A skill does not lift the rules: you still edit only `tasks.md`, never `bobbin.yaml`, and never commit. With no list (or an empty one), call no skills.
+   - **Skills.** With a non-empty `skills.planning` list, this step may call those skills and no other skills. A skill does not lift the rules: you still edit only `tasks.md`, never `bobbin.yaml`, and never commit. The same holds for the notes: a note does not lift the rules either. With an empty list, call no skills. With no list, you may call only the skills that the overall notes name, and no others.
    - **Story lines.** Under each `##` heading write `Story: <key>` and `Paths:`. The key is kebab-case from the group title, unique, and never `fix-<n>`. Use the narrowest globs that cover the files the tasks name, each inside one component.
    - **Splits.** A group whose tasks touch several components, or several independent behaviors, becomes several groups. Move the task lines unchanged.
    - **Depends.** Add `Depends:` only where a story needs another story's code or output, not because of the order in the text. Stories with overlapping paths and no real dependency stay independent; the conductor already runs overlapping stories one at a time.

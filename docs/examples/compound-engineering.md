@@ -1,6 +1,8 @@
 # Example: Compound Engineering skills
 
-This shows a `skills` map for `bobbin.yaml` that uses skills of the Compound Engineering plugin. Bobbin has no code that depends on Compound Engineering; this page only documents one way to use the `skills` setting.
+This shows how to use skills of the Compound Engineering plugin with Bobbin. Bobbin has no code that depends on Compound Engineering; this page only documents one way to use skills.
+
+A note in `bobbin.yaml` is enough to use a skill. For example, `notes: { worker: "When a test fails and the cause is not clear, use the skill compound-engineering:ce-debug." }` tells the workers when to call it, and without a `skills.worker` list a worker may call any skill except `bobbin:` skills. The `skills` map below is the optional strict form: it limits the workers to the listed skills.
 
 Checked against Compound Engineering version 3.32.2. Skills change between versions, so check each listed skill again after an update.
 
@@ -22,6 +24,7 @@ skills:
 
 ## Notes
 
-- Workers may call only the `worker` list; `bobbin:` skills can never be listed. The `planning` list is a hint and is not enforced.
-- Add a `Skill(<name>)` permission rule for each listed skill yourself; `/bobbin:setup` shows them.
-- List only skills that run inline for workers. A skill that runs in its own subagent is not checked by the guard.
+- With the `skills.worker` setting, workers may call only the listed skills; `bobbin:` skills can never be listed or used. Without `skills.worker`, workers may call any skill except `bobbin:` skills. `skills: { worker: [] }` allows none. The `planning` list is a hint and is not enforced.
+- If a note names a skill that `skills.worker` does not list, the guard blocks the call and the message names the `skills.worker` setting.
+- Add a `Skill(<name>)` permission rule for each skill that a note or a list names yourself; `/bobbin:setup` shows the rules for the lists.
+- With the strict form, list only skills that run inline for workers. A skill that runs in its own subagent is not checked by the guard, with or without `skills.worker`.
