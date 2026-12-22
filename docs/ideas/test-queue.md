@@ -1,6 +1,7 @@
 # Idea: a queue for heavy test runs
 
-**Status:** Parked idea, not designed or specified
+**Status:** Built in part by the change `full-run-queue`: one full run per clone, with a lock (`.bobbin/full.lock`, [design §9](../design.md)). Batching (option 1), resource slots (option 2) and CI (option 3) stay open.
+**Why not a session-only queue:** the first view below (a queue in the session) was not enough, because two sessions in one clone cannot see each other. A small lock file in `.bobbin/` is the one thing they share.
 **Date:** 2026-12-18
 **Related:** verification tiers ([design §9](../design.md)), merge queue ([design §10](../design.md)), epic lock ([design §11](../design.md)), shared ports and databases ([design §15](../design.md)), `parallel.max_workers` ([design §8.1](../design.md)).
 **Question to come back to:** How should Bobbin schedule heavy test runs so that they neither block the epic for too long nor fight each other for the machine?
@@ -45,7 +46,7 @@ Push the epic branch and let CI run tier 3, and the conductor waits for the resu
 
 ## Where to draw the line (current view)
 
-- The queue must live in the session, like the epic lock. No queue file or daemon, in line with "no own state".
+- Original view: the queue lives in the session, like the epic lock, with no queue file or daemon. This held for batching, but not for runs of different sessions. The built lock file is scratch data, not run state.
 - Option 1 is the smallest change to the conductor. Option 2 is more general but touches the gate.
 - Option 3 is the user's own setup. Bobbin could document it, not build it.
 

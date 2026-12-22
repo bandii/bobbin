@@ -40,9 +40,9 @@ Depends: tier3-lock, conductor-text
 Paths: docs/design.md, docs/ideas/test-queue.md
 Acceptance: the design doc describes the full-run lock, the waiting result and exit 3, and the idea page says which part is built
 
-- [ ] 4.1 In `docs/design.md` §9, describe the lock `.bobbin/full.lock`, the takeover, the wait of `--wait-minutes`, the deadline that starts at the lock, the waiting result with exit 3, and that tier 2 and the gate do not take it. In §15, say that full runs of several epics in one clone take turns. In §17, add that the dropped lock file is a different one, and that `.bobbin/full.lock` is scratch data, not run state (design decision 8).
+- [x] 4.1 In `docs/design.md` §9, describe the lock `.bobbin/full.lock`, the takeover, the wait of `--wait-minutes`, the deadline that starts at the lock, the waiting result with exit 3, and that tier 2 and the gate do not take it. In §15, say that full runs of several epics in one clone take turns. In §17, add that the dropped lock file is a different one, and that `.bobbin/full.lock` is scratch data, not run state (design decision 8).
 
   Verify: `grep -n "full.lock" docs/design.md` finds §9, §15 and §17, and `grep -n "exit code 3\|Exit code 3\|exit 3" docs/design.md` finds the tier script text.
-- [ ] 4.2 In `docs/ideas/test-queue.md`, set the status to "Built in part by the change `full-run-queue`": one full run per clone with a lock. Say that batching, resource slots and CI stay open, and that the session-only queue was not enough because sessions cannot see each other.
+- [x] 4.2 In `docs/ideas/test-queue.md`, set the status to "Built in part by the change `full-run-queue`": one full run per clone with a lock. Say that batching, resource slots and CI stay open, and that the session-only queue was not enough because sessions cannot see each other.
 
   Verify: `grep -n "full-run-queue" docs/ideas/test-queue.md` shows the new status.

@@ -358,8 +358,16 @@ It calls the existing skills and commands and copies none of their logic, so eve
 - The changed files are the committed diff of the story worktree against the epic branch `bobbin/<change>`. A moved file counts on both sides, so both owners run, and a deleted file counts too.
 - It reports an error and runs no step when the worktree is missing, when the story has uncommitted changes (the conductor commits the worker's work first), or when `bobbin/<change>` is not an ancestor of the story's `HEAD` ("not rebased").
 - A failed step that started is rerun once; if the rerun passes, the step counts as passed and is listed under `flaky`. A step that could not start (missing program, refused `%` or `!` argument) is not rerun, because it would fail the same way. The first failure that remains stops the run.
-- It stops itself 110 minutes after it starts, under the 2-hour limit of a background Bash task. A step that is stopped or not started because of this is reported with `cutOff: true`, and its processes are killed.
-- It prints one JSON line on stdout: `tier`, `story`, `change`, `ok`, `error`, `cutOff`, `components`, `files`, `steps` (each with `component`, `name`, `ok`, `code`, `attempts`, `flaky`), `failed` (with the output tail) and `flaky`. Bad arguments and unexpected exceptions print `{"ok": false, "error": "..."}`. Exit code 0 means passed, 1 a failed or cut-off step, 2 an error with no step run.
+- It stops itself 110 minutes after the run starts, under the 2-hour limit of a background Bash task. For tier 3 the 110 minutes start when it takes the full-run lock (see below), not when the script starts. A step that is stopped or not started because of this is reported with `cutOff: true`, and its processes are killed.
+- It prints one JSON line on stdout: `tier`, `story`, `change`, `ok`, `error`, `cutOff`, `waiting`, `holder`, `components`, `files`, `steps` (each with `component`, `name`, `ok`, `code`, `attempts`, `flaky`), `failed` (with the output tail) and `flaky`. `waiting` is `true` only when tier 3 gave up waiting for the lock; `holder` then names the run that holds it (`change`, `pid`, `since`). Bad arguments and unexpected exceptions print `{"ok": false, "error": "..."}`. Exit code 0 means passed, 1 a failed or cut-off step, 2 an error with no step run, 3 waiting for the full-run lock (no step ran).
+
+**The full-run lock.** Two conductor sessions in one clone each know only their own epic, so their full runs could start at the same time. Tier 3 therefore takes the lock `.bobbin/full.lock` in the main checkout before it runs a step, and releases it when it ends.
+- The lock is a small JSON file with `pid`, `change`, `since` and `until` (the end of the holder's deadline plus 5 minutes). It is written to a temporary file and hard-linked into place, so it never exists half written.
+- A holder is dead when its process is gone, when the time is past `until`, or when the file is damaged. The next run then takes the lock over. Two runs that find the same dead lock take it over one after the other, through a short-lived guard file, so one cannot remove the fresh lock of the other.
+- When the lock is taken by a live run, tier 3 tries again every 5 seconds for `--wait-minutes <n>` (default 5). If the lock stays taken, it ends with `waiting: true`, the `holder` and exit code 3. The conductor then starts it again at once. Waiting is no failure and no attempt.
+- The 110-minute deadline starts when the lock is taken. A wait of at most 5 minutes plus a 110-minute run stays under the 2-hour limit.
+- A run removes the lock only when it still names its own `pid` and `since`. A run that is killed hard leaves the file; the takeover rule above frees it.
+- Tier 2 and the verify-gate do not take the lock. Only the full run is queued.
 - The conductor will start it with `node "${CLAUDE_PLUGIN_ROOT}/scripts/tier.js" ...` through Bash with `run_in_background: true` and a `timeout` of 7200000, wait for the completion notification, and parse the JSON line. No state file is written.
 
 **Failed-verification budget.** The gate counts its failed checks per worker in `.bobbin/gate/<agent_id>.json`, independent of Claude Code's stop-retry flag. When the count reaches `max_failed_verifications`, it tells the worker to finish with `RESULT: failed` and then lets it go. The file stays, marked `exhausted`, and the conductor counts that as a failed attempt. The gate's verdict is final: if the worker ignores the instruction and still reports `RESULT: done`, the gate lets it stop (blocking forever would only burn tokens), but the conductor reads the file and counts the attempt as failed anyway. Every block counts, including a missing `STORY:` line, an invalid config or a missing worktree. A passing check deletes the file.
@@ -504,6 +512,7 @@ For comparisons, record model choices and `max_workers` per run, and run each co
 - Paths in `bobbin.yaml` and `tasks.md` use `/`. Scripts normalize Windows and POSIX paths.
 - The repo has a `.gitattributes` file. Worktrees follow its line-ending rules.
 - Parallel stories that run tests at the same time can collide on ports, databases or temp folders. `bobbin.yaml` notes say what the tests share; lower `max_workers` when needed.
+- Full runs of several epics in one clone take turns: they share `.bobbin/full.lock` (§9), so only one runs its steps at a time. Tier 1 and tier 2 of other stories can still run next to it.
 
 ## 16. Bobbin builds Bobbin
 
@@ -517,7 +526,7 @@ The first change (`bootstrap-plugin-and-installer`) was applied with `/openspec-
 
 From v1: `bobbin` CLI, runner loop, central server, runner OS account, the big installer with version logic (replaced by a small per-platform installer, §4), notifications, separate reviewer and escalator agents, scope hook.
 
-From v3: Beads (tickets, custom statuses, labels, comments, Beads UI), `bobbin-plan.yaml` and its `tasks_refs` mapping, `/bobbin:status` (folded into `/bobbin:report`), `/bobbin:plan` (folded into `/bobbin:run` as a planning step), the lock file and gate result files, edits to the user's `.gitignore`.
+From v3: Beads (tickets, custom statuses, labels, comments, Beads UI), `bobbin-plan.yaml` and its `tasks_refs` mapping, `/bobbin:status` (folded into `/bobbin:report`), `/bobbin:plan` (folded into `/bobbin:run` as a planning step), the lock file and gate result files (the dropped lock file is a different one: it stored run state. `.bobbin/full.lock`, §9, is scratch data, not run state; deleting it loses nothing), edits to the user's `.gitignore`.
 
 Parked ideas dropped on 2026-12-22:
 - **User-defined agents.** Component `notes` (which can name a skill), `models` and `story` steps cover the need. A separate agent would mean loosening how the hooks recognise a worker.
