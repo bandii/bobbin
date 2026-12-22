@@ -57,3 +57,5 @@ Use a stable copy of the plugin, loaded with `claude --plugin-dir <copy>`, and a
 
 1. Run `claude -p "/openspec-propose add a hello script; after the archive, announce it in the team chat"`. Confirm that `tasks.md` has no `## Workflow follow-up` group and that `design.md` or the summary holds the note.
 2. Add a `## Workflow follow-up` group with one bullet to `tasks.md` by hand. Run `/bobbin:run <change>` and accept the fix. Confirm that the bullet stands above the first story and the stories are valid.
+
+Result: both checks were run by the human on 2026-12-22 and passed (reported by the human, not run by Bobbin).
