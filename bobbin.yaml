@@ -31,7 +31,7 @@ components:
     paths: ["openspec/**"]
     tests: none                   # specs and changes: checked by openspec validate, not by tests
   repo:
-    paths: ["*", "docs/**"]
+    paths: ["*", "docs/**", "assets/**"]
     tests: none                   # root files and docs
 
 # MCP servers every worker may use (top level only; a component cannot set its own list).
