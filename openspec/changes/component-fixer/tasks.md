@@ -46,7 +46,7 @@ Acceptance: the conductor skill uses the component fixer once and then the top-l
 
 ## 4. Design page
 Story: docs
-Paths: docs/design.md
+Paths: docs/design.md, test/packaging/docs.test.js
 Depends: epic-script
 Acceptance: `docs/design.md` describes the component fixer, the required top-level fixer, the warning, and what counts as friction
 
@@ -56,3 +56,6 @@ Acceptance: `docs/design.md` describes the component fixer, the required top-lev
   - In the section on lessons, say that a failed check that the worker fixes itself does not count.
 
   Verify by reading the three sections against the spec deltas of this change, and run `node --test test/lib/*.test.js test/packaging/*.test.js`.
+- [ ] 4.2 Add `test/packaging/docs.test.js` with a node:test test that reads `docs/design.md` and checks the three additions of 4.1: a component's own `fixer` with the required top-level `fixer` and the warning, the one attempt of the component fixer before the top-level fixer, and that a check the worker fixes itself is not friction.
+
+  Verify with `@component-fixer the design page describes the component fixer and friction`.
