@@ -1,6 +1,6 @@
 # Idea: epic tags and finer test categories
 
-**Status:** Parked idea, not designed or specified
+**Status:** Adopted by the OpenSpec change `epic-test-tags`: tests carry the change tag instead of the story ID, with `{change}` / `{change_safe}` placeholders and a guard on added lines (see design §5.1, §6 and §9). Free categories (option 3) stay the repository's own convention.
 **Date:** 2026-12-18
 **Related:** story IDs and test tagging ([design §6](../design.md)), `test_tagging` and `{id}` / `{id_safe}` in `bobbin.yaml` ([design §5.1](../design.md)), the zero-test guard and tiers ([design §9](../design.md)), fix stories ([design §11](../design.md)).
 **Question to come back to:** Besides the story tag, should tests also carry an epic tag (the change) and other categories, so a smaller, chosen set of tests can be run?

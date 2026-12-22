@@ -37,7 +37,7 @@ Story: docs
 Paths: docs/**
 Acceptance: the design doc, quick start and the idea note describe the change tag
 
-- [ ] 3.1 Update `docs/design.md` §5.1 (placeholders, `test_tagging`), §6 (tags) and §9 (zero-test guard on added lines), and `docs/quick-start.md` (sample `bobbin.yaml` with `{change}` filters, and a short note for repositories moving from story tags). Mark `docs/ideas/epic-test-tags.md` as adopted by this change.
+- [x] 3.1 Update `docs/design.md` §5.1 (placeholders, `test_tagging`), §6 (tags) and §9 (zero-test guard on added lines), and `docs/quick-start.md` (sample `bobbin.yaml` with `{change}` filters, and a short note for repositories moving from story tags). Mark `docs/ideas/epic-test-tags.md` as adopted by this change.
 
   Verify with `grep -rn "{id}" docs/quick-start.md docs/design.md`: every remaining hit says `{id}` is optional, and none shows it as the tag filter.
 

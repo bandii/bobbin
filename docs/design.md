@@ -109,9 +109,9 @@ notes:                           # free text or a pointer; roles: overall, worke
     file: docs/prompts/conductor.md
 
 test_tagging: |
-  Every test a story adds or changes must carry the story ID as a tag.
-  .NET: [Trait("story", "add-upload.parser")]. Vitest and Jest: put "@add-upload.parser" in the test name.
-  pytest: put the ID with non-alphanumerics replaced by "_" in the test name (add_upload_parser).
+  Every test a story adds or changes must carry the change name as a tag.
+  .NET: [Trait("epic", "add-upload")]. Vitest and Jest: start the test name with "@add-upload ".
+  pytest: @pytest.mark.add_upload (the change name with non-alphanumerics replaced by "_").
 
 components:
   core:
@@ -119,8 +119,8 @@ components:
     models: { worker: opus }     # complex component: start on the stronger model
     paths: ["src/Core/**", "test/Core/**"]
     tests: ["test/Core/**"]
-    story:                       # tier 1: runs in the story worktree, {id} is the story ID
-      - { name: test, cmd: ["dotnet", "test", "test/Core", "--nologo", "--filter", "story={id}"] }
+    story:                       # tier 1: runs in the story worktree, {change} is the change name
+      - { name: test, cmd: ["dotnet", "test", "test/Core", "--nologo", "--filter", "epic={change}"] }
     component:                   # tier 2: runs before merge, on the story rebased on the epic tip
       - { name: build, cmd: ["dotnet", "build", "src/Core", "--nologo"] }
       - { name: test,  cmd: ["dotnet", "test", "test/Core", "--nologo"] }
@@ -129,14 +129,14 @@ components:
     tests: ["test/Api/**"]
     depends_on: [core]
     story:
-      - { name: test, cmd: ["dotnet", "test", "test/Api", "--nologo", "--filter", "story={id}"] }
+      - { name: test, cmd: ["dotnet", "test", "test/Api", "--nologo", "--filter", "epic={change}"] }
     component:
       - { name: test, cmd: ["dotnet", "test", "test/Api", "--nologo"] }
   web:
     paths: ["web/**"]
     tests: ["web/**/*.test.ts"]
     story:
-      - { name: test, cmd: ["npm", "test", "--prefix", "web", "--", "-t", "@{id}"], windows: ["npm.cmd", "test", "--prefix", "web", "--", "-t", "@{id}"] }
+      - { name: test, cmd: ["npm", "test", "--prefix", "web", "--", "-t", "@{change}( |$)"], windows: ["npm.cmd", "test", "--prefix", "web", "--", "-t", "@{change}( |$)"] }
     component:
       - { name: test, cmd: ["npm", "test", "--prefix", "web"], windows: ["npm.cmd", "test", "--prefix", "web"] }
   repo:                          # root files; no verification steps
@@ -157,7 +157,7 @@ skills:                    # optional; without it workers may call any skill exc
 
 Rules:
 - Verify commands are argument arrays, run without a shell. A `windows` or `macos` key overrides the default. Paths use `/`.
-- `{id}` is the story ID, `{id_safe}` the same ID with every non-alphanumeric character replaced by `_`, for runners that need identifiers (pytest). Name-pattern filters (`-t`, `-k`) are regular expressions or substrings, so avoid `[` `]` around the ID; use `@{id}`.
+- `{change}` is the change name (the story ID up to the first `.`; a single-story change has no `.`, so it is the whole ID), `{change_safe}` the same with every non-alphanumeric character replaced by `_`, for runners that need identifiers (pytest). Tests carry the change tag, so a story step selects every test of the change so far. `{id}` (the story ID) and `{id_safe}` stay valid but are optional: use them only for a filter that really needs the story. Name-pattern filters (`-t`, `--test-name-pattern`) are regular expressions, so avoid `[` `]` around the tag; use `@{change}( |$)`, which does not match `@add-upload-v2`. Change names hold only lowercase letters, digits and `-`, so they need no escaping.
 - Every verify step has `timeout_minutes` (default 10). A step that exceeds it counts as failed. Long suites (tier 3) set a larger value, and the conductor runs them in the background.
 - A component's `component` steps also run when a component it depends on changes. Tier 1 runs only the components that own a changed file.
 - **Every component declares its tests**: `tests` is a list of test globs, or `tests: none` for a part without tests of its own, such as docs or root config. Validation fails when `tests` is left out or empty, so a component with test steps can never lack the globs the zero-test guard needs. Stories in a `tests: none` component need no tagged test.
@@ -168,7 +168,7 @@ Rules:
 - **Skills.** `skills` is a top-level map with two lists of exact skill names, `worker` and `planning`, for example `db-migration` or `my-plugin:api-style`. The `worker` list is an opt-in limit. Without a `worker` list (no `skills`, or only `skills.planning`) a worker may call any skill except `bobbin:` skills; the notes say which skills to use. `skills: { worker: [a] }` limits the workers to `a`. `skills: { worker: [] }` allows no skill. A `skills` map with an empty `worker:` key is a validation error, so that commenting out every entry does not silently remove the limit; write `[]` for none or remove the key for no limit. `bobbin:` skills can never be listed or called. The `worker` list is enforced by `worker-guard`, which still blocks a call with no skill name or an unreadable config. A note that names a skill the list does not hold is blocked, and the guard's message names `skills.worker`. The `planning` list is not enforced, because planning runs in the main session. Without it, the planning step may call the skills that the overall notes name, and no others; with it, only the listed skills. Planning never follows the `worker` or `conductor` notes. A component's `skills` only gives a warning. The risk: a worker can call a skill that nobody named, and a skill that runs in its own subagent is not checked by the guard. Without a list this known gap is wider, so a repository with many plugins should set `skills.worker` (see the README). For an example, see `docs/examples/compound-engineering.md`.
 - The human owns `bobbin.yaml`. Agents propose changes in chat; they do not edit it. The one exception is the `bobbin-scan` skill (§5.2), which may write the file, and only after you approve what it shows.
 - **Defaults** for missing values: `retries: { worker: 2, escalator: 1, max_failed_verifications: 3 }`, `models: { worker: sonnet, escalator: opus, fixer: opus }`, `parallel: { max_workers: 3 }`, and `timeout_minutes: 10` per step. Limits are whole numbers of at least 1, except `retries.escalator`, which may be 0 (no escalation).
-- **Validation.** `plugin/lib/validate-config.js` checks the file. `checkConfig(repoRoot)` loads `bobbin.yaml`, lists tracked files with `git ls-files` and returns `{ ok, errors, warnings, config }`, where every problem has a `code`, a plain-language `message` and a `where`, and `config` has the defaults and each component's effective `models` filled in. `validateConfig(data, { trackedFiles, fileExists, models })` is the same check without I/O; `trackedFiles: null` skips the ownership check. Errors: missing file (run `/bobbin:setup`), YAML errors with the line, a tracked file in no component, a component without `tests` globs or `tests: none`, unknown or cyclic `depends_on`, paths that are absolute, use `\` or `..`, or use braces or `[ ]` (globs support only `*`, `**` and `?`), steps whose `cmd`, `windows` or `macos` is not an argument array, placeholders other than `{id}` and `{id_safe}`, bad limits or timeouts, unknown model aliases or roles, and `notes`/`test_tagging` pointers to missing files. Warnings: unknown keys (including settings that were removed, such as the old full-run interval under `parallel`), a weak escalator, and `{id}` outside `story` steps.
+- **Validation.** `plugin/lib/validate-config.js` checks the file. `checkConfig(repoRoot)` loads `bobbin.yaml`, lists tracked files with `git ls-files` and returns `{ ok, errors, warnings, config }`, where every problem has a `code`, a plain-language `message` and a `where`, and `config` has the defaults and each component's effective `models` filled in. `validateConfig(data, { trackedFiles, fileExists, models })` is the same check without I/O; `trackedFiles: null` skips the ownership check. Errors: missing file (run `/bobbin:setup`), YAML errors with the line, a tracked file in no component, a component without `tests` globs or `tests: none`, unknown or cyclic `depends_on`, paths that are absolute, use `\` or `..`, or use braces or `[ ]` (globs support only `*`, `**` and `?`), steps whose `cmd`, `windows` or `macos` is not an argument array, placeholders other than `{change}`, `{change_safe}`, `{id}` and `{id_safe}`, bad limits or timeouts, unknown model aliases or roles, and `notes`/`test_tagging` pointers to missing files. Warnings: unknown keys (including settings that were removed, such as the old full-run interval under `parallel`), a weak escalator, and `{id}` outside `story` steps.
 
 ### 5.2 `bobbin-scan` skill
 
@@ -188,15 +188,17 @@ Writes or updates `bobbin.yaml`. It is a skill, not an agent, so it runs in the 
 
 **Story filter per framework** (`@scan.detect`):
 
-| Framework | Story step filter |
-|---|---|
-| xUnit | `dotnet test <project> --nologo --filter story={id}` |
-| NUnit, MSTest | `--filter TestCategory={id}` |
-| Microsoft.Testing.Platform | `--filter-trait story={id}` |
-| Vitest, Jest | `npm test -- -t @{id}` |
-| `node --test` | `--test-name-pattern @{id}` |
-| pytest | `python -m pytest -k {id_safe}` |
-| Go | `go test ./... -run {id_safe}` |
+| Framework | Tag in the test | Story step filter |
+|---|---|---|
+| xUnit | `[Trait("epic", "add-upload")]` | `dotnet test <project> --nologo --filter epic={change}` |
+| NUnit, MSTest | `[Category("add-upload")]` / `[TestCategory("add-upload")]` | `--filter TestCategory={change}` |
+| Microsoft.Testing.Platform | `[Trait("epic", "add-upload")]` | `--filter-trait epic={change}` |
+| Vitest, Jest | name starts with `@add-upload ` | `npm test -- -t "@{change}( \|$)"` |
+| `node --test` | name starts with `@add-upload ` | `--test-name-pattern "@{change}( \|$)"` |
+| pytest | `@pytest.mark.add_upload` | `python -m pytest -m {change_safe}` |
+| Go | subtest `t.Run("add-upload", ...)` | `go test ./... -run '/^{change}$'` |
+
+Register the pytest marker or accept the warning. The Go form makes each tagged test one level deeper; a repository may pick another form and write its own filter.
 
 **Question kinds** (`questions`, asked one at a time, never guessed):
 - `test-command`: two test scripts in a `package.json`; which one is the test command.
@@ -231,7 +233,8 @@ Acceptance: rejects files over the size limit with a clear error
 - [ ] 2.2 Enforce the size limit from config; verify with a test at the limit and one above it
 ```
 
-- `Story` is a key unique in the change (lowercase, digits, hyphens). The **story ID** is `<change>.<key>`, for example `add-upload.parser`. Tests are tagged with it, and tagged tests outlive the change, so the change name keeps the ID unique.
+- `Story` is a key unique in the change (lowercase, digits, hyphens). The **story ID** is `<change>.<key>`, for example `add-upload.parser`. The story ID stays in commit trailers, branches, worktrees, result blocks and reports.
+- **Tests carry the change tag, not the story ID.** Every test a story adds or changes is tagged with the change name (`add-upload`), the story ID up to the first `.`. Tagged tests outlive the change, and the change tag stays meaningful after the stories are gone. A tag counts only when it sits directly after `@`, a quote or `mark.`, and is not followed by a letter, digit, `_`, `-` or `.`: `add-upload` matches `@add-upload parses`, `"add-upload"` and `mark.add_upload`, but not `@add-upload-v2` or the old form `@add-upload.parser`. When a story changes a test that already carries another change's tag, it adds its own tag next to the old one (`@hooks @add-upload gate ...`). Free categories (`area:billing`, `slow`) stay the repository's own convention. Repositories that tagged with the story ID: see the migration note in the quick start.
 - **Small changes stay small.** When `tasks.md` has only one group, the `Story` line can be left out: the change is one story and its ID is the change name (`fix-login`). Only `Paths` is required. A large change keeps one shared proposal and design and splits into several stories that can run in parallel. One story per change was considered as a rule and rejected: it repeats the proposal for every piece, scatters a feature's reasons, and moves ordering and parallelism between changes, where OpenSpec has no dependencies.
 - `Paths` are the only files the story may touch. Each must lie inside a component of `bobbin.yaml`.
 - `Depends` lists stories whose results this one needs. `Acceptance` is optional.
@@ -330,11 +333,11 @@ It calls the existing skills and commands and copies none of their logic, so eve
 
 | Tier | Where | What | Who triggers it |
 |---|---|---|---|
-| 1. Story | Story worktree | Tests tagged with the story ID | Worker, and `verify-gate` when the worker finishes |
+| 1. Story | Story worktree | Tests tagged with the change name (every test of the change so far) | Worker, and `verify-gate` when the worker finishes |
 | 2. Component | Story worktree, rebased on the epic tip | All `component` steps of the changed components and the components that depend on them | Conductor, during integration |
 | 3. Full | Epic worktree | `full` steps: integration, UI and end-to-end tests across components | Conductor, after every merge and when a run resumes; the epic is busy meanwhile (no merges, no new workers) |
 
-**Zero-test guard.** Many runners exit 0 when a filter matches nothing. So the gate and the conductor also check that the story's diff adds or changes a file matching the component's `tests` globs that contains the story ID. Components with `tests: none` are skipped by this check; when a story touches only such components, its story steps alone decide. If not, the story fails with "no tagged tests". The `{id_safe}` form (`add_upload_parser`) counts too, for runners such as pytest. Fix stories (§11) are exempt and run their `component` steps instead. The gate recognizes a fix story by its ID ending in `.fix-<n>`, so `fix-<n>` is reserved and should not be used as a story key in `tasks.md`.
+**Zero-test guard.** Many runners exit 0 when a filter matches nothing. So the gate and the conductor also check that the story itself adds a line carrying the change tag to a file matching the component's `tests` globs. The change tag is shared by every story of the change, so the guard reads only the lines the story adds, not the whole file: the gate uses `git diff HEAD` of each changed test file (every line of an untracked file counts as added), the merge queue uses `git diff <epic tip> HEAD`. A story that edits a file an earlier story already tagged, without adding a tagged line, fails. Components with `tests: none` are skipped by this check; when a story touches only such components, its story steps alone decide. If not, the story fails with "no tagged tests for <change> (story <id>)". The `{change_safe}` form (`add_upload`) counts too, for runners such as pytest. Renaming a test so that only the tag moves can still pass; the guard catches forgotten tags, not cheating. Fix stories (§11) are exempt and run their `component` steps instead. The gate recognizes a fix story by its ID ending in `.fix-<n>`, so `fix-<n>` is reserved and should not be used as a story key in `tasks.md`.
 
 **What the gate checks** (`plugin/lib/gate.js`, called by `hooks/verify-gate.js`):
 - It reads `bobbin.yaml` from the main checkout, not the worktree, so a worker cannot loosen its own checks by editing its copy.
