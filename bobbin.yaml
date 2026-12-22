@@ -12,7 +12,7 @@ test_tagging: |
 components:
   plugin:
     notes: "The shipped plugin, its packaging tests and the marketplace file."
-    paths: ["plugin/**", ".claude-plugin/**", "test/lib/**", "test/packaging/**", "test/fixtures/**", "openspec/config.yaml"]
+    paths: ["plugin/**", ".claude-plugin/**", "test/lib/**", "test/packaging/**", "test/fixtures/**", "openspec/config.yaml", "docs/**"]
     tests: ["test/lib/**", "test/packaging/**"]
     story:
       - { name: test, cmd: ["node", "--test", "--test-name-pattern", "@{change}( |$)", "test/lib/*.test.js", "test/packaging/*.test.js"] }
@@ -20,7 +20,7 @@ components:
       - { name: test, cmd: ["node", "--test", "test/lib/*.test.js", "test/packaging/*.test.js"] }
   install:
     notes: "The installer. install.ps1 and install.sh are the only shell scripts in the repo."
-    paths: ["install/**", "test/install/**"]
+    paths: ["install/**", "test/install/**", "docs/**"]
     tests: ["test/install/**"]
     depends_on: [plugin]          # install.js reads plugin/tested-versions.json
     story:
