@@ -5,9 +5,9 @@ notes: |
   under plugin/lib/vendor/). No .sh or .ps1 files inside plugin/. Tests use node:test.
 
 test_tagging: |
-  Every test a story adds or changes carries the story ID in its name as "@<story-id>",
-  for example test('@config-and-stories.helpers * matches root files only', ...).
-  Story steps select tests with --test-name-pattern "@{id}".
+  Every test a story adds or changes carries the change name in its name as "@<change>"
+  followed by a space, for example test('@config-and-stories * matches root files only', ...).
+  Story steps select tests with --test-name-pattern "@{change}( |$)".
 
 components:
   plugin:
@@ -15,7 +15,7 @@ components:
     paths: ["plugin/**", ".claude-plugin/**", "test/lib/**", "test/packaging/**", "test/fixtures/**"]
     tests: ["test/lib/**", "test/packaging/**"]
     story:
-      - { name: test, cmd: ["node", "--test", "--test-name-pattern", "@{id}", "test/lib/*.test.js", "test/packaging/*.test.js"] }
+      - { name: test, cmd: ["node", "--test", "--test-name-pattern", "@{change}( |$)", "test/lib/*.test.js", "test/packaging/*.test.js"] }
     component:
       - { name: test, cmd: ["node", "--test", "test/lib/*.test.js", "test/packaging/*.test.js"] }
   install:
@@ -24,7 +24,7 @@ components:
     tests: ["test/install/**"]
     depends_on: [plugin]          # install.js reads plugin/tested-versions.json
     story:
-      - { name: test, cmd: ["node", "--test", "--test-name-pattern", "@{id}", "test/install/*.test.js"] }
+      - { name: test, cmd: ["node", "--test", "--test-name-pattern", "@{change}( |$)", "test/install/*.test.js"] }
     component:
       - { name: test, cmd: ["node", "--test", "test/install/*.test.js"] }
   openspec:

@@ -23,7 +23,7 @@ test('no shell scripts, package.json or node_modules in plugin/', () => {
     assert.deepEqual(bad, []);
 });
 
-test('@guided-flow.command @setup-command.command every inventory part is present', () => {
+test('@guided-flow @setup-command every inventory part is present', () => {
     const required = [
         '.claude-plugin/plugin.json',
         'commands/setup.md', 'commands/run.md', 'commands/report.md', 'commands/go.md',
@@ -38,7 +38,7 @@ test('@guided-flow.command @setup-command.command every inventory part is presen
     assert.deepEqual(required.filter((f) => !files.includes(f)), []);
 });
 
-test('@drop-models-json.models models.json is gone and no plugin code refers to it', () => {
+test('@drop-models-json models.json is gone and no plugin code refers to it', () => {
     assert.equal(fs.existsSync(path.join(PLUGIN, 'models.json')), false);
     const bad = files
         .filter((f) => f.endsWith('.js') && !f.startsWith('lib/vendor/') && !f.includes('/vendor/'))
@@ -68,12 +68,12 @@ test('scripts and hooks require only Node built-ins or relative paths inside plu
     assert.deepEqual(bad, []);
 });
 
-test('@report.command the inventory lists the report script and the require check covers it', () => {
+test('@report the inventory lists the report script and the require check covers it', () => {
     assert.ok(files.includes('scripts/report.js'));
     assert.ok(files.filter((f) => /^(scripts|hooks)\/.*\.js$/.test(f)).includes('scripts/report.js'));
 });
 
-test('@scan.script the inventory lists the scan script and the require check covers it', () => {
+test('@scan the inventory lists the scan script and the require check covers it', () => {
     assert.ok(files.includes('scripts/scan.js'));
     assert.ok(files.filter((f) => /^(scripts|hooks)\/.*\.js$/.test(f)).includes('scripts/scan.js'));
 });

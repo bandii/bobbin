@@ -45,7 +45,7 @@ function rich() {
   }));
 }
 
-test('@drop-models-json.report @report.markdown @report.time render shows the story table, totals and the tokens heading', () => {
+test('@drop-models-json @report @report render shows the story table, totals and the tokens heading', () => {
   const md = render(rich(), { date: DATE });
   assert.match(md, /# .*demo.*2026-12-19/);
   for (const col of ['State', 'Attempts', 'Models', 'Escalated', 'Failed verifications', 'Flaky reruns', 'Time']) {
@@ -59,7 +59,7 @@ test('@drop-models-json.report @report.markdown @report.time render shows the st
   assert.ok(md.includes('claude-haiku-5-5'));
 });
 
-test('@drop-models-json.report @report.markdown @report.time render prints words, never 0, for not recorded and n/a', () => {
+test('@drop-models-json @report @report render prints words, never 0, for not recorded and n/a', () => {
   const md = render(rich(), { date: DATE });
   assert.match(md, /claude-mystery-9 \| 7 \| 8 \| 0 \| 0 \| 0 \|/);
   assert.ok(md.includes('not recorded'));
@@ -73,7 +73,7 @@ test('@drop-models-json.report @report.markdown @report.time render prints words
   assert.match(empty, /\| First-attempt pass rate \| n\/a \|/);
 });
 
-test('@drop-models-json.report @report.markdown render names the missing sessions, stories and cleanupPeriodDays', () => {
+test('@drop-models-json @report render names the missing sessions, stories and cleanupPeriodDays', () => {
   const md = render(rich(), { date: DATE });
   assert.ok(md.includes('## Missing data'));
   assert.ok(md.includes('demo.b'));
@@ -84,7 +84,7 @@ test('@drop-models-json.report @report.markdown render names the missing session
   assert.ok(noSessions.includes('cleanupPeriodDays'));
 });
 
-test('@report.markdown render has no Missing data section when nothing is missing', () => {
+test('@report render has no Missing data section when nothing is missing', () => {
   const r = compute(base({
     stories: [story('a')],
     sessions: [session([worker('demo.a', 'haiku', { usage: { 'claude-haiku-5-5': u(10) } })])],
@@ -94,12 +94,12 @@ test('@report.markdown render has no Missing data section when nothing is missin
   assert.ok(!md.includes('cleanupPeriodDays'));
 });
 
-test('@report.markdown render gives the same output for the same input', () => {
+test('@report render gives the same output for the same input', () => {
   const r = rich();
   assert.equal(render(r, { date: DATE }), render(r, { date: DATE }));
 });
 
-test('@report.time render shows wall-clock, waiting and active time of a run', () => {
+test('@report render shows wall-clock, waiting and active time of a run', () => {
   const r = compute(base({
     stories: [story('a')],
     sessions: [session([worker('demo.a', 'haiku')], {
@@ -115,7 +115,7 @@ test('@report.time render shows wall-clock, waiting and active time of a run', (
   assert.match(md, /\| Active time \| 28m 0s \|/);
 });
 
-test('@report.time render shows the split of the active time and the check runs', () => {
+test('@report render shows the split of the active time and the check runs', () => {
   const MIN = 60000;
   const r = compute(base({
     stories: [story('a')],
@@ -142,7 +142,7 @@ test('@report.time render shows the split of the active time and the check runs'
   assert.ok(!old.includes('workers building'));
 });
 
-test('@drop-models-json.report render has a Tokens section with total rows, no dollar sign and no cost', () => {
+test('@drop-models-json render has a Tokens section with total rows, no dollar sign and no cost', () => {
   const md = render(rich(), { date: DATE });
   assert.ok(md.includes('## Tokens'));
   assert.match(md, /\| conductor \| total \| 2,000 \| 100 \| 0 \| 0 \| 0 \|/);
@@ -151,7 +151,7 @@ test('@drop-models-json.report render has a Tokens section with total rows, no d
   assert.ok(!/cost/i.test(md));
 });
 
-test('@drop-models-json.report render without a session says Tokens: missing', () => {
+test('@drop-models-json render without a session says Tokens: missing', () => {
   const md = render(compute(base({ stories: [story('a', false)] })), { date: DATE });
   assert.ok(md.includes('Tokens: missing'));
 });

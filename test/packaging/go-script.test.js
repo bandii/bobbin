@@ -36,7 +36,7 @@ function run(cwd, args) {
   return { status: r.status, stdout: r.stdout, json: r.stdout.trim() ? JSON.parse(r.stdout.trim().split('\n').pop()) : null };
 }
 
-test('@guided-flow.script prints one JSON line, exits 0 and changes no file', (t) => {
+test('@guided-flow prints one JSON line, exits 0 and changes no file', (t) => {
   const repo = repoWith(t, ['demo']);
   const before = git(['status', '--porcelain'], repo);
   const r = run(repo, ['demo']);
@@ -48,21 +48,21 @@ test('@guided-flow.script prints one JSON line, exits 0 and changes no file', (t
   assert.equal(git(['status', '--porcelain'], repo), before);
 });
 
-test('@guided-flow.script without a name lists every active change', (t) => {
+test('@guided-flow without a name lists every active change', (t) => {
   const repo = repoWith(t, ['one', 'two']);
   const r = run(repo, []);
   assert.equal(r.status, 0);
   assert.deepEqual(r.json.changes.map((c) => c.change), ['one', 'two']);
 });
 
-test('@guided-flow.script an unknown change exits 0 with found unknown', (t) => {
+test('@guided-flow an unknown change exits 0 with found unknown', (t) => {
   const repo = repoWith(t, []);
   const r = run(repo, ['nope']);
   assert.equal(r.status, 0);
   assert.equal(r.json.found, 'unknown');
 });
 
-test('@guided-flow.script bad arguments exit 2 with ok false', (t) => {
+test('@guided-flow bad arguments exit 2 with ok false', (t) => {
   const repo = repoWith(t, ['demo']);
   for (const args of [['../x'], ['--foo'], ['a', 'b']]) {
     const r = run(repo, args);
@@ -72,7 +72,7 @@ test('@guided-flow.script bad arguments exit 2 with ok false', (t) => {
   }
 });
 
-test('@guided-flow.script outside a git repository exits 2', (t) => {
+test('@guided-flow outside a git repository exits 2', (t) => {
   const r = run(tempDir(t), ['demo']);
   assert.equal(r.status, 2);
   assert.equal(r.json.ok, false);

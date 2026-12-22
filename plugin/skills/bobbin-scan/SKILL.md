@@ -12,7 +12,7 @@ You propose `bobbin.yaml` from what the repository contains. The human approves 
 All detection and checks go through one script. Every call starts with `node`, so one permission rule `Bash(node:*)` covers it:
 
 - `node "${CLAUDE_PLUGIN_ROOT}/scripts/scan.js" detect`
-- `node "${CLAUDE_PLUGIN_ROOT}/scripts/scan.js" try '<step JSON>'` with the step JSON in single quotes, for example `'{"name":"test","cmd":["npm","test","--","-t","@{id}"]}'`.
+- `node "${CLAUDE_PLUGIN_ROOT}/scripts/scan.js" try '<step JSON>'` with the step JSON in single quotes, for example `'{"name":"test","cmd":["npm","test","--","-t","@{change}( |$)"]}'`. The script fills `{change}` with a sample change name.
 - `node "${CLAUDE_PLUGIN_ROOT}/scripts/scan.js" validate` checks the `bobbin.yaml` on disk.
 - To check YAML before it goes into `bobbin.yaml`, use a scratch file:
   1. Write the YAML to `.bobbin/scan/bobbin.yaml` with the Write tool. When the file is left from an earlier scan, read it first, then overwrite it.

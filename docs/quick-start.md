@@ -76,8 +76,8 @@ This file tells Bobbin what your components are and how to test them. Setup prop
 
 ```yaml
 test_tagging: |
-  Tag every test you add or change with the story ID.
-  .NET: [Trait("story", "<id>")]. Vitest: put "@<id>" in the test name.
+  Tag every test you add or change with the change name.
+  .NET: [Trait("epic", "<change>")]. Vitest: start the test name with "@<change> ".
 
 components:
   api:
@@ -85,14 +85,14 @@ components:
     tests: ["test/Api/**"]
     models: { worker: opus }   # complex component: start on the stronger model
     story:      # tier 1: only this story's tests
-      - { name: test, cmd: ["dotnet", "test", "test/Api", "--filter", "story={id}"] }
+      - { name: test, cmd: ["dotnet", "test", "test/Api", "--filter", "epic={change}"] }
     component:  # tier 2: the whole component
       - { name: test, cmd: ["dotnet", "test", "test/Api"] }
   web:
     paths: ["web/**"]
     tests: ["web/**/*.test.ts"]
     story:
-      - { name: test, cmd: ["npm", "test", "--prefix", "web", "--", "-t", "@{id}"], windows: ["npm.cmd", "test", "--prefix", "web", "--", "-t", "@{id}"] }
+      - { name: test, cmd: ["npm", "test", "--prefix", "web", "--", "-t", "@{change}( |$)"], windows: ["npm.cmd", "test", "--prefix", "web", "--", "-t", "@{change}( |$)"] }
     component:
       - { name: test, cmd: ["npm", "test", "--prefix", "web"], windows: ["npm.cmd", "test", "--prefix", "web"] }
   repo:
@@ -108,7 +108,9 @@ models:   { worker: sonnet, escalator: opus, fixer: opus }
 parallel: { max_workers: 3 }
 ```
 
-Commands are argument arrays, not shell strings. `{id}` is replaced with the story ID. Every component needs `tests`: the globs of its test files, or `tests: none` for parts without tests, such as docs.
+Commands are argument arrays, not shell strings. `{change}` is replaced with the change name and `{change_safe}` with the same name with non-alphanumerics turned into `_` (for pytest). Tests carry the change tag, so a story step runs every test of the change so far. `{id}` (the story ID) is optional and not meant for the tag filter. Every component needs `tests`: the globs of its test files, or `tests: none` for parts without tests, such as docs.
+
+**Moving from story tags.** Older Bobbin versions tagged tests with the story ID (`add-upload.parser`). The guard now looks for the change name (`add-upload`) on the lines a story adds, so old-form tags do not count. Change your story filters to `{change}` and your `test_tagging` note to the new form. Bobbin does not edit old tests; retag them yourself if you want them selected by the change filter.
 
 **MCP for workers.** By default workers can call no MCP tools. To let them use some, add a top-level `mcp` list. A server name allows all its tools; `<server>/<tool>` allows one. The list applies to every worker.
 

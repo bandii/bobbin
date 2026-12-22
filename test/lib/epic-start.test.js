@@ -84,7 +84,7 @@ function notesRepo(notesYaml) {
   return dir;
 }
 
-test('@agent-notes.conductor three roles give overall and conductor notes, not the worker note', () => {
+test('@agent-notes three roles give overall and conductor notes, not the worker note', () => {
   const dir = notesRepo('notes:\n  overall: all\n  worker: w\n  conductor: c\n');
   try {
     const r = E.start(dir, 'demo', {});
@@ -95,7 +95,7 @@ test('@agent-notes.conductor three roles give overall and conductor notes, not t
   }
 });
 
-test('@agent-notes.conductor a pointer gives the absolute path in the main checkout', () => {
+test('@agent-notes a pointer gives the absolute path in the main checkout', () => {
   const dir = notesRepo('notes:\n  conductor:\n    file: src/c.md\n');
   try {
     const r = E.start(dir, 'demo', {});
@@ -106,7 +106,7 @@ test('@agent-notes.conductor a pointer gives the absolute path in the main check
   }
 });
 
-test('@agent-notes.conductor without notes the list is empty', () => {
+test('@agent-notes without notes the list is empty', () => {
   const dir = tempRepo();
   try {
     const r = E.start(dir, 'demo', {});
@@ -117,7 +117,7 @@ test('@agent-notes.conductor without notes the list is empty', () => {
   }
 });
 
-test('@agent-notes.conductor a resumed run returns the notes too', () => {
+test('@agent-notes a resumed run returns the notes too', () => {
   const dir = notesRepo('notes:\n  overall: all\n  conductor: c\n');
   try {
     assert.equal(E.start(dir, 'demo', {}).ok, true);
@@ -131,33 +131,33 @@ test('@agent-notes.conductor a resumed run returns the notes too', () => {
 
 // --- helpers of 3.1 ---------------------------------------------------------------------
 
-test('@epic-execution.start story in one component uses that component models', () => {
+test('@epic-execution story in one component uses that component models', () => {
   assert.deepEqual(E.storyModels(cfg(), ['src/a/**']), {worker: 'haiku', escalator: 'sonnet'});
 });
 
-test('@epic-execution.start story across components takes the strongest models', () => {
+test('@epic-execution story across components takes the strongest models', () => {
   assert.deepEqual(E.storyModels(cfg(), ['src/a/x.js', 'src/b/**']), {worker: 'sonnet', escalator: 'opus'});
 });
 
-test('@epic-execution.start fix story models are the fixer for every attempt', () => {
+test('@epic-execution fix story models are the fixer for every attempt', () => {
   assert.deepEqual(E.fixModels(cfg()), {worker: 'opus', escalator: 'opus'});
 });
 
-test('@epic-execution.start a fix ID resolves to a fix story', () => {
+test('@epic-execution a fix ID resolves to a fix story', () => {
   const s = E.findStory([{id: 'demo.one', tasks: []}], 'demo.fix-2', 'demo');
   assert.equal(s.fix, true);
   assert.equal(s.id, 'demo.fix-2');
   assert.equal(s.paths, null);
 });
 
-test('@epic-execution.start a planned story is found and an unknown ID is an error', () => {
+test('@epic-execution a planned story is found and an unknown ID is an error', () => {
   const stories = [{id: 'demo.one', paths: ['src/**'], tasks: []}];
   assert.equal(E.findStory(stories, 'demo.one', 'demo').fix, false);
   assert.throws(() => E.findStory(stories, 'demo.nope', 'demo'), /Unknown story "demo.nope"/);
   assert.throws(() => E.findStory(stories, 'other.fix-1', 'demo'), /Unknown story/);
 });
 
-test('@epic-execution.start paths and branch names', () => {
+test('@epic-execution paths and branch names', () => {
   assert.equal(E.epicBranch('demo'), 'bobbin/demo');
   assert.equal(E.storyBranch('demo.one'), 'bobbin-story/demo.one');
   assert.equal(E.epicPath('/m', 'demo'), path.join('/m', '.bobbin', 'epics', 'demo'));
@@ -166,7 +166,7 @@ test('@epic-execution.start paths and branch names', () => {
 
 // --- start ------------------------------------------------------------------------------
 
-test('@epic-execution.start first run creates the branch and worktree and lists the stories', () => {
+test('@epic-execution first run creates the branch and worktree and lists the stories', () => {
   const dir = tempRepo();
   try {
     const before = snapshot(dir);
@@ -193,7 +193,7 @@ test('@epic-execution.start first run creates the branch and worktree and lists 
   }
 });
 
-test('@epic-execution.start invalid stories create no branch and no worktree', () => {
+test('@epic-execution invalid stories create no branch and no worktree', () => {
   const dir = tempRepo({groups: [{key: 'one', paths: 'nowhere/**'}]});
   try {
     const r = E.start(dir, 'demo', {});
@@ -207,7 +207,7 @@ test('@epic-execution.start invalid stories create no branch and no worktree', (
   }
 });
 
-test('@epic-execution.start uncommitted change folder creates nothing and names the files', () => {
+test('@epic-execution uncommitted change folder creates nothing and names the files', () => {
   const dir = tempRepo();
   try {
     fs.appendFileSync(path.join(dir, 'openspec/changes/demo/tasks.md'), '\n');
@@ -222,7 +222,7 @@ test('@epic-execution.start uncommitted change folder creates nothing and names 
   }
 });
 
-test('@epic-execution.start epic worktree missing is recreated from the existing branch', () => {
+test('@epic-execution epic worktree missing is recreated from the existing branch', () => {
   const dir = tempRepo();
   try {
     assert.equal(E.start(dir, 'demo', {}).ok, true);
@@ -237,7 +237,7 @@ test('@epic-execution.start epic worktree missing is recreated from the existing
   }
 });
 
-test('@epic-execution.start a done story is ticked on the epic branch only', () => {
+test('@epic-execution a done story is ticked on the epic branch only', () => {
   const dir = tempRepo();
   try {
     assert.equal(E.start(dir, 'demo', {}).ok, true);
@@ -254,7 +254,7 @@ test('@epic-execution.start a done story is ticked on the epic branch only', () 
   }
 });
 
-test('@epic-execution.start a hint above the ceiling is lowered with a note', () => {
+test('@epic-execution a hint above the ceiling is lowered with a note', () => {
   const dir = tempRepo({max: 3});
   try {
     const r = E.start(dir, 'demo', {hint: '8'});
@@ -265,7 +265,7 @@ test('@epic-execution.start a hint above the ceiling is lowered with a note', ()
   }
 });
 
-test('@epic-execution.start a hint below the ceiling is kept and sequential gives 1', () => {
+test('@epic-execution a hint below the ceiling is kept and sequential gives 1', () => {
   const dir = tempRepo({max: 3});
   try {
     assert.equal(E.start(dir, 'demo', {hint: 2}).limit, 2);
@@ -278,7 +278,7 @@ test('@epic-execution.start a hint below the ceiling is kept and sequential give
   }
 });
 
-test('@epic-execution.start leftover story and fix worktrees are reported', () => {
+test('@epic-execution leftover story and fix worktrees are reported', () => {
   const dir = tempRepo();
   try {
     assert.equal(E.start(dir, 'demo', {}).ok, true);
@@ -316,14 +316,14 @@ function fakeDeps(groups, {worktrees = []} = {}) {
 
 const g = (key, paths, extra = {}) => ({key, paths, ...extra});
 
-test('@epic-execution.start overlapping stories dispatch one and the other waits with overlap', () => {
+test('@epic-execution overlapping stories dispatch one and the other waits with overlap', () => {
   const r = E.ready('/m', 'demo', {running: [], held: [], limit: 3},
     fakeDeps([g('a', 'src/Upload/**'), g('b', 'src/Upload/Parser.cs'), g('c', 'src/Api/**')]));
   assert.deepEqual(r.dispatch, ['demo.a', 'demo.c']);
   assert.deepEqual(r.waiting, [{id: 'demo.b', reason: 'overlap'}]);
 });
 
-test('@epic-execution.start a dependent story waits with depends until its dependency is ticked', () => {
+test('@epic-execution a dependent story waits with depends until its dependency is ticked', () => {
   const groups = [g('a', 'src/a/**'), g('b', 'src/b/**', {depends: 'a'})];
   let r = E.ready('/m', 'demo', {running: [], held: [], limit: 3}, fakeDeps(groups));
   assert.deepEqual(r.dispatch, ['demo.a']);
@@ -332,7 +332,7 @@ test('@epic-execution.start a dependent story waits with depends until its depen
   assert.deepEqual(r.dispatch, ['demo.b']);
 });
 
-test('@epic-execution.start a dependent of a held story is blocked-by-held, transitively', () => {
+test('@epic-execution a dependent of a held story is blocked-by-held, transitively', () => {
   const groups = [g('a', 'src/a/**'), g('b', 'src/b/**', {depends: 'a'}), g('c', 'src/c/**', {depends: 'b'})];
   const r = E.ready('/m', 'demo', {running: [], held: ['demo.a'], limit: 3}, fakeDeps(groups));
   assert.deepEqual(r.dispatch, []);
@@ -341,7 +341,7 @@ test('@epic-execution.start a dependent of a held story is blocked-by-held, tran
   assert.equal(r.done, false);
 });
 
-test('@epic-execution.start five independent stories, limit 3 and one running dispatch two', () => {
+test('@epic-execution five independent stories, limit 3 and one running dispatch two', () => {
   const groups = ['a', 'b', 'c', 'd', 'e'].map((k) => g(k, `src/${k}/**`));
   const r = E.ready('/m', 'demo', {running: ['demo.a'], held: [], limit: 3}, fakeDeps(groups, {worktrees: ['demo.a']}));
   assert.deepEqual(r.dispatch, ['demo.b', 'demo.c']);
@@ -349,13 +349,13 @@ test('@epic-execution.start five independent stories, limit 3 and one running di
   assert.equal(r.stuck, false);
 });
 
-test('@epic-execution.start all stories done gives done', () => {
+test('@epic-execution all stories done gives done', () => {
   const r = E.ready('/m', 'demo', {running: [], held: [], limit: 3}, fakeDeps([g('a', 'src/a/**', {done: true})]));
   assert.equal(r.done, true);
   assert.deepEqual(r.dispatch, []);
 });
 
-test('@epic-execution.start a story with a worktree is not dispatched and still blocks overlap', () => {
+test('@epic-execution a story with a worktree is not dispatched and still blocks overlap', () => {
   const groups = [g('a', 'src/a/**'), g('b', 'src/a/x.js'), g('c', 'src/c/**')];
   const r = E.ready('/m', 'demo', {running: [], held: [], limit: 3}, fakeDeps(groups, {worktrees: ['demo.a']}));
   assert.deepEqual(r.dispatch, ['demo.c']);
@@ -363,7 +363,7 @@ test('@epic-execution.start a story with a worktree is not dispatched and still 
   assert.equal(r.stuck, false);
 });
 
-test('@epic-execution.start ready reads the epic worktree of a real repository', () => {
+test('@epic-execution ready reads the epic worktree of a real repository', () => {
   const dir = tempRepo();
   try {
     assert.equal(E.start(dir, 'demo', {}).ok, true);

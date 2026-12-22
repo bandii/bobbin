@@ -32,7 +32,7 @@ function run(cwd, args) {
   return { status: r.status, stdout: r.stdout, json: r.stdout.trim() ? JSON.parse(r.stdout.trim().split('\n').pop()) : null };
 }
 
-test('@setup-command.script check prints one JSON line and changes no file', (t) => {
+test('@setup-command check prints one JSON line and changes no file', (t) => {
   const repo = repoWith(t);
   const before = git(['status', '--porcelain'], repo);
   const r = run(repo, ['check']);
@@ -43,14 +43,14 @@ test('@setup-command.script check prints one JSON line and changes no file', (t)
   assert.equal(git(['status', '--porcelain'], repo), before);
 });
 
-test('@setup-command.script check --servers compares with the mcp list', (t) => {
+test('@setup-command check --servers compares with the mcp list', (t) => {
   const repo = repoWith(t);
   assert.deepEqual(run(repo, ['check', '--servers', 'a,b']).json.mcp, { missing: [], unlisted: ['a', 'b'], none: false });
   assert.equal(run(repo, ['check', '--servers', '']).json.mcp.none, true);
   assert.equal(run(repo, ['check', '--servers=']).json.mcp.none, true);
 });
 
-test('@setup-command.script prepare makes .bobbin/worktrees ignored', (t) => {
+test('@setup-command prepare makes .bobbin/worktrees ignored', (t) => {
   const repo = repoWith(t);
   const r = run(repo, ['prepare']);
   assert.equal(r.status, 0);
@@ -59,7 +59,7 @@ test('@setup-command.script prepare makes .bobbin/worktrees ignored', (t) => {
   assert.equal(git(['status', '--porcelain'], repo), '');
 });
 
-test('@setup-command.script bad arguments exit 2 with ok false', (t) => {
+test('@setup-command bad arguments exit 2 with ok false', (t) => {
   const repo = repoWith(t);
   for (const args of [['check', '--servers', '../x'], ['check', '--foo'], ['wipe'], [], ['prepare', '--servers', 'a']]) {
     const r = run(repo, args);
@@ -69,7 +69,7 @@ test('@setup-command.script bad arguments exit 2 with ok false', (t) => {
   }
 });
 
-test('@setup-command.script outside a git repository exits 2', (t) => {
+test('@setup-command outside a git repository exits 2', (t) => {
   const r = run(tempDir(t), ['check']);
   assert.equal(r.status, 2);
   assert.equal(r.json.ok, false);

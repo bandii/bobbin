@@ -47,26 +47,26 @@ test('isGlob and samplePath', () => {
   assert.ok(matchGlob('src/**', samplePath('src/Upload/**')));
 });
 
-test('@epic-execution.overlap nested globs overlap', () => {
+test('@epic-execution nested globs overlap', () => {
   assert.ok(overlaps('src/Upload/**', 'src/Upload/Parser.cs'));
   assert.ok(overlaps('src/Upload/Parser.cs', 'src/Upload/**'));
 });
 
-test('@epic-execution.overlap separate folders do not overlap', () => {
+test('@epic-execution separate folders do not overlap', () => {
   assert.ok(!overlaps('src/Upload/**', 'src/Api/**'));
 });
 
-test('@epic-execution.overlap equal literal paths overlap', () => {
+test('@epic-execution equal literal paths overlap', () => {
   assert.ok(overlaps('src/a.js', 'src/a.js'));
   assert.ok(!overlaps('src/a.js', 'src/b.js'));
 });
 
-test('@epic-execution.overlap * does not overlap docs/**', () => {
+test('@epic-execution * does not overlap docs/**', () => {
   assert.ok(!overlaps('*', 'docs/**'));
   assert.ok(!overlaps('docs/**', '*'));
 });
 
-test('@epic-execution.overlap plugin/** overlaps plugin/lib/*.js', () => {
+test('@epic-execution plugin/** overlaps plugin/lib/*.js', () => {
   assert.ok(overlaps('plugin/**', 'plugin/lib/*.js'));
   assert.ok(overlaps('plugin/lib/*.js', 'plugin/**'));
 });

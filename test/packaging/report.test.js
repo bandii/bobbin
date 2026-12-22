@@ -48,7 +48,7 @@ function run(env, cwd, args) {
   });
 }
 
-test('@report.command Report printed: exit 0, the report on stdout, no file changed', (t) => {
+test('@report Report printed: exit 0, the report on stdout, no file changed', (t) => {
   const s = setup();
   t.after(() => cleanup(s.repo, s.cfg));
   const r = run(s, s.repo, ['demo']);
@@ -58,7 +58,7 @@ test('@report.command Report printed: exit 0, the report on stdout, no file chan
   assert.equal(git(['status', '--porcelain'], s.repo).trim(), '');
 });
 
-test('@report.command Unknown change: exit 1 and the known changes listed', (t) => {
+test('@report Unknown change: exit 1 and the known changes listed', (t) => {
   const s = setup();
   t.after(() => cleanup(s.repo, s.cfg));
   const r = run(s, s.repo, ['nope']);
@@ -68,7 +68,7 @@ test('@report.command Unknown change: exit 1 and the known changes listed', (t) 
   assert.doesNotMatch(r.stdout, /archive/);
 });
 
-test('@report.command Run from a worktree: same output as from the main checkout', (t) => {
+test('@report Run from a worktree: same output as from the main checkout', (t) => {
   const s = setup();
   t.after(() => cleanup(s.repo, s.cfg));
   const wt = path.join(s.repo, '.bobbin', 'epics', 'demo');
@@ -79,7 +79,7 @@ test('@report.command Run from a worktree: same output as from the main checkout
   assert.equal(b.stdout, a.stdout);
 });
 
-test('@report.command Save: the file holds the printed report and the date', (t) => {
+test('@report Save: the file holds the printed report and the date', (t) => {
   const s = setup();
   t.after(() => cleanup(s.repo, s.cfg));
   const r = run(s, s.repo, ['demo', '--save']);
@@ -89,7 +89,7 @@ test('@report.command Save: the file holds the printed report and the date', (t)
   assert.ok(file.endsWith(r.stdout));
 });
 
-test('@report.command bad arguments exit 2', (t) => {
+test('@report bad arguments exit 2', (t) => {
   const s = setup();
   t.after(() => cleanup(s.repo, s.cfg));
   for (const args of [[], ['demo', 'extra'], ['demo', '--bogus'], ['bad name!']]) {
@@ -97,14 +97,14 @@ test('@report.command bad arguments exit 2', (t) => {
   }
 });
 
-test('@report.command report.md keeps its argument-hint, names the script and is no placeholder', () => {
+test('@report report.md keeps its argument-hint, names the script and is no placeholder', () => {
   const text = fs.readFileSync(path.join(PLUGIN, 'commands', 'report.md'), 'utf8');
   assert.match(text, /^argument-hint: <change> \[--save\]$/m);
   assert.match(text, /scripts\/report\.js/);
   assert.doesNotMatch(text, /placeholder/i);
 });
 
-test('@drop-models-json.report the report command and its conductor line do not mention cost', () => {
+test('@drop-models-json the report command and its conductor line do not mention cost', () => {
   const cmd = fs.readFileSync(path.join(PLUGIN, 'commands', 'report.md'), 'utf8');
   assert.doesNotMatch(cmd, /cost/i);
   const skill = fs.readFileSync(path.join(PLUGIN, 'skills', 'conductor', 'SKILL.md'), 'utf8');

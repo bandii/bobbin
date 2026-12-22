@@ -62,7 +62,7 @@ const snapshot = (dir) => [
   fs.existsSync(path.join(dir, '.bobbin/gate')) ? fs.readdirSync(path.join(dir, '.bobbin/gate')).join(',') : '',
 ].join('\n---\n');
 
-test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup merged epic is removed with its gate files', (t) => {
+test('@epic-execution @go-asks-instead-of-stopping merged epic is removed with its gate files', (t) => {
   const dir = tempEpic('x');
   t.after(() => rm(dir));
   gateFile(dir, 'a.json', { story: 'demo.one', failures: 1 });
@@ -78,7 +78,7 @@ test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup merged epic i
   assert.deepEqual(fs.readdirSync(path.join(dir, '.bobbin/gate')), ['b.json']);
 });
 
-test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup a squash-merged epic is unmerged and kept', (t) => {
+test('@epic-execution @go-asks-instead-of-stopping a squash-merged epic is unmerged and kept', (t) => {
   const dir = tempEpic('x');
   t.after(() => rm(dir));
   epicCommit(dir, 'src/new.txt', 'new\n');
@@ -92,7 +92,7 @@ test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup a squash-merg
   assert.equal(snapshot(dir), before);
 });
 
-test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup unmerged epic lists the lost files and removes nothing', (t) => {
+test('@epic-execution @go-asks-instead-of-stopping unmerged epic lists the lost files and removes nothing', (t) => {
   const dir = tempEpic('x');
   t.after(() => rm(dir));
   epicCommit(dir, 'src/new.txt', 'new\n');
@@ -105,7 +105,7 @@ test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup unmerged epic
   assert.equal(snapshot(dir), before);
 });
 
-test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup a leftover story worktree is named and blocks removal', (t) => {
+test('@epic-execution @go-asks-instead-of-stopping a leftover story worktree is named and blocks removal', (t) => {
   const dir = tempEpic('x');
   t.after(() => rm(dir));
   git(['worktree', 'add', '-b', 'bobbin-story/demo.one', path.join(dir, '.bobbin/worktrees/demo.one'), 'bobbin/demo'], dir);
@@ -115,7 +115,7 @@ test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup a leftover st
   assert.equal(snapshot(dir), before);
 });
 
-test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup a run in progress reports the unticked tasks', (t) => {
+test('@epic-execution @go-asks-instead-of-stopping a run in progress reports the unticked tasks', (t) => {
   const dir = tempEpic(' ');
   t.after(() => rm(dir));
   assert.equal(git(['rev-parse', 'bobbin/demo'], dir), git(['rev-parse', 'HEAD'], dir));
@@ -128,7 +128,7 @@ test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup a run in prog
   assert.equal(snapshot(dir), before);
 });
 
-test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup --force removes a dirty story worktree and an unmerged epic', (t) => {
+test('@epic-execution @go-asks-instead-of-stopping --force removes a dirty story worktree and an unmerged epic', (t) => {
   const dir = tempEpic('x');
   t.after(() => rm(dir));
   epicCommit(dir, 'src/new.txt', 'new\n');
@@ -147,7 +147,7 @@ test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup --force remov
   assert.deepEqual(fs.readdirSync(path.join(dir, '.bobbin/gate')), []);
 });
 
-test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup other changes with a similar name stay untouched', (t) => {
+test('@epic-execution @go-asks-instead-of-stopping other changes with a similar name stay untouched', (t) => {
   const dir = tempEpic('x');
   t.after(() => rm(dir));
   git(['branch', 'bobbin/demo-v2', 'HEAD'], dir);
@@ -161,7 +161,7 @@ test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup other changes
   assert.deepEqual(fs.readdirSync(path.join(dir, '.bobbin/gate')), ['v2.json']);
 });
 
-test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup --dry-run changes nothing and lists the removals', (t) => {
+test('@epic-execution @go-asks-instead-of-stopping --dry-run changes nothing and lists the removals', (t) => {
   const dir = tempEpic('x');
   t.after(() => rm(dir));
   gateFile(dir, 'a.json', { story: 'demo.one' });

@@ -75,7 +75,7 @@ function withRepo(t, tasks) {
   return repo;
 }
 
-test('@change-planning.check valid stories exit 0 with kept null and nothing uncommitted', (t) => {
+test('@change-planning valid stories exit 0 with kept null and nothing uncommitted', (t) => {
   const repo = withRepo(t);
   const { status: code, out } = run(repo, ['check', 'demo']);
   assert.equal(code, 0, JSON.stringify(out));
@@ -91,7 +91,7 @@ test('@change-planning.check valid stories exit 0 with kept null and nothing unc
   ]);
 });
 
-test('@change-planning.check a group without Paths exits 1, names the group and changes no file', (t) => {
+test('@change-planning a group without Paths exits 1, names the group and changes no file', (t) => {
   const repo = withRepo(t, TASKS.replace('Paths: api/**\n', ''));
   const before = status(repo);
   const { status: code, out } = run(repo, ['check', 'demo']);
@@ -104,7 +104,7 @@ test('@change-planning.check a group without Paths exits 1, names the group and 
   assert.equal(fs.existsSync(path.join(repo, '.bobbin')), false);
 });
 
-test('@change-planning.check an edited tasks.md is reported as uncommitted', (t) => {
+test('@change-planning an edited tasks.md is reported as uncommitted', (t) => {
   const repo = withRepo(t);
   fs.appendFileSync(tasksFile(repo), '\nA note.\n');
   write(path.join(repo, 'openspec', 'changes', 'demo', 'notes.md'), 'n\n');
@@ -114,7 +114,7 @@ test('@change-planning.check an edited tasks.md is reported as uncommitted', (t)
   assert.deepEqual(out.uncommitted.sort(), ['openspec/changes/demo/notes.md', 'openspec/changes/demo/tasks.md']);
 });
 
-test('@change-planning.check an invalid bobbin.yaml exits 1 with config invalid', (t) => {
+test('@change-planning an invalid bobbin.yaml exits 1 with config invalid', (t) => {
   const repo = withRepo(t);
   write(path.join(repo, 'bobbin.yaml'), JSON.stringify({ components: {} }));
   const { status: code, out } = run(repo, ['check', 'demo']);
@@ -125,7 +125,7 @@ test('@change-planning.check an invalid bobbin.yaml exits 1 with config invalid'
   assert.deepEqual(out.stories, []);
 });
 
-test('@change-planning.check an unknown change and a missing tasks.md exit 2', (t) => {
+test('@change-planning an unknown change and a missing tasks.md exit 2', (t) => {
   const repo = withRepo(t);
   let r = run(repo, ['check', 'nope']);
   assert.equal(r.status, 2);
@@ -140,7 +140,7 @@ test('@change-planning.check an unknown change and a missing tasks.md exit 2', (
   assert.equal(r.out.ok, false);
 });
 
-test('@change-planning.check outside a git repository exits 2', (t) => {
+test('@change-planning outside a git repository exits 2', (t) => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-stories-nogit-')));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const r = run(dir, ['check', 'demo']);
@@ -148,7 +148,7 @@ test('@change-planning.check outside a git repository exits 2', (t) => {
   assert.equal(r.out.ok, false);
 });
 
-test('@change-planning.check a snapshot then a reworded task fails with the old line in kept.missing', (t) => {
+test('@change-planning a snapshot then a reworded task fails with the old line in kept.missing', (t) => {
   const repo = withRepo(t);
   let r = run(repo, ['snapshot', 'demo']);
   assert.equal(r.status, 0);
@@ -169,7 +169,7 @@ test('@change-planning.check a snapshot then a reworded task fails with the old 
   assert.deepEqual(r.out.kept.missing, [{ line: 7, text: '- [ ] 1.1 Add the core thing' }]);
 });
 
-test('@change-planning.check a second snapshot keeps the original copy and reports existing', (t) => {
+test('@change-planning a second snapshot keeps the original copy and reports existing', (t) => {
   const repo = withRepo(t);
   run(repo, ['snapshot', 'demo']);
   fs.writeFileSync(tasksFile(repo), `${TASKS}\nEdited.\n`);
@@ -180,7 +180,7 @@ test('@change-planning.check a second snapshot keeps the original copy and repor
   assert.equal(fs.readFileSync(copyFile(repo), 'utf8'), TASKS);
 });
 
-test('@change-planning.check snapshot --remove deletes the copy and succeeds when there is none', (t) => {
+test('@change-planning snapshot --remove deletes the copy and succeeds when there is none', (t) => {
   const repo = withRepo(t);
   run(repo, ['snapshot', 'demo']);
   let r = run(repo, ['snapshot', 'demo', '--remove']);
@@ -195,7 +195,7 @@ test('@change-planning.check snapshot --remove deletes the copy and succeeds whe
   assert.equal(r.out.ok, true);
 });
 
-test('@change-planning.check an unknown subcommand and bad arguments exit 2 with an error', (t) => {
+test('@change-planning an unknown subcommand and bad arguments exit 2 with an error', (t) => {
   const repo = withRepo(t);
   for (const args of [['bogus'], [], ['check'], ['check', 'demo', 'extra'], ['check', 'demo', '--remove'], ['snapshot'], ['check', 'demo', '--what'], ['check', '../x']]) {
     const { status: code, out } = run(repo, args);

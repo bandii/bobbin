@@ -27,7 +27,7 @@ const xunitTests = (refs, extra = '') =>
 <ItemGroup>${refs.map((r) => `<ProjectReference Include="${r}" />`).join('\n')}</ItemGroup>`);
 const pkg = (o) => JSON.stringify(o);
 
-test('@scan.detect Two projects found', () => {
+test('@scan Two projects found', () => {
     const r = scan({
         'src/Core/Core.csproj': csproj(),
         'src/Core/Class1.cs': '',
@@ -42,7 +42,7 @@ test('@scan.detect Two projects found', () => {
     check(r);
 });
 
-test('@scan.detect Project reference becomes dependency (backslash and slash)', () => {
+test('@scan Project reference becomes dependency (backslash and slash)', () => {
     const r = scan({
         'src/Core/Core.csproj': csproj(),
         'src/Util/Util.csproj': csproj(),
@@ -55,7 +55,7 @@ test('@scan.detect Project reference becomes dependency (backslash and slash)', 
     check(r);
 });
 
-test('@scan.detect Test project joins the tested project', () => {
+test('@epic-test-tags @scan Test project joins the tested project', () => {
     const r = scan({
         'src/Core/Core.csproj': csproj(),
         'src/Core/A.cs': '',
@@ -66,12 +66,12 @@ test('@scan.detect Test project joins the tested project', () => {
     const core = r.proposal.components.core;
     assert.deepEqual(core.paths, ['src/Core/**', 'test/Core.Tests/**']);
     assert.deepEqual(core.tests, ['test/Core.Tests/**']);
-    assert.deepEqual(core.story[0].cmd, ['dotnet', 'test', 'test/Core.Tests/Core.Tests.csproj', '--nologo', '--filter', 'story={id}']);
+    assert.deepEqual(core.story[0].cmd, ['dotnet', 'test', 'test/Core.Tests/Core.Tests.csproj', '--nologo', '--filter', 'epic={change}']);
     assert.deepEqual(core.component.map((s) => s.name), ['build', 'test']);
     check(r);
 });
 
-test('@scan.detect Workspace dependency', () => {
+test('@scan Workspace dependency', () => {
     const r = scan({
         'package.json': pkg({name: 'root', workspaces: ['packages/*'], scripts: {test: 'npm test -ws'}}),
         'packages/web/package.json': pkg({name: '@acme/web', dependencies: {'@acme/shared': '1.0.0', left: '1'}}),
@@ -87,7 +87,7 @@ test('@scan.detect Workspace dependency', () => {
     check(r);
 });
 
-test('@scan.detect Go replace with a local path becomes dependency', () => {
+test('@epic-test-tags @scan Go replace with a local path becomes dependency', () => {
     const r = scan({
         'app/go.mod': 'module example.com/acme/app\n\ngo 1.22\n\nreplace example.com/acme/lib => ../lib\n',
         'app/main.go': '',
@@ -99,11 +99,11 @@ test('@scan.detect Go replace with a local path becomes dependency', () => {
     assert.deepEqual(r.proposal.components.app.depends_on, ['lib']);
     assert.equal(r.proposal.components.lib.depends_on, undefined);
     assert.deepEqual(r.proposal.components.app.tests, ['app/**/*_test.go']);
-    assert.deepEqual(r.proposal.components.app.story[0].cmd, ['go', 'test', './app/...', '-run', '{id_safe}']);
+    assert.deepEqual(r.proposal.components.app.story[0].cmd, ['go', 'test', './app/...', '-run', '/^{change}$']);
     check(r);
 });
 
-test('@scan.detect pytest pyproject.toml in [project] and [tool.poetry] forms', () => {
+test('@epic-test-tags @scan pytest pyproject.toml in [project] and [tool.poetry] forms', () => {
     const r = scan({
         'api/pyproject.toml': '[build-system]\nrequires = ["x"]\n\n[project]\nname = "acme-api"\ndependencies = ["pytest"]\n',
         'api/tests/test_a.py': '',
@@ -114,11 +114,11 @@ test('@scan.detect pytest pyproject.toml in [project] and [tool.poetry] forms', 
     assert.deepEqual(Object.keys(r.proposal.components).sort(), ['acme-api', 'acme-tools', 'repo']);
     assert.deepEqual(r.proposal.components['acme-api'].tests, ['api/tests/**']);
     assert.deepEqual(r.proposal.components['acme-tools'].tests, ['tools/test/**']);
-    assert.deepEqual(r.proposal.components['acme-api'].story[0].cmd, ['python', '-m', 'pytest', 'api', '-k', '{id_safe}']);
+    assert.deepEqual(r.proposal.components['acme-api'].story[0].cmd, ['python', '-m', 'pytest', 'api', '-m', '{change_safe}']);
     check(r);
 });
 
-test('@scan.detect A second project with the same name gets its folder name added', () => {
+test('@scan A second project with the same name gets its folder name added', () => {
     const r = scan({
         'a/Core.csproj': csproj(),
         'tools/Core.csproj': csproj(),
@@ -128,7 +128,7 @@ test('@scan.detect A second project with the same name gets its folder name adde
     check(r);
 });
 
-test('@scan.detect A test project with several references raises test-project-ambiguous', () => {
+test('@scan A test project with several references raises test-project-ambiguous', () => {
     const r = scan({
         'src/A/A.csproj': csproj(),
         'src/B/B.csproj': csproj(),
@@ -143,7 +143,7 @@ test('@scan.detect A test project with several references raises test-project-am
     check(r);
 });
 
-test('@scan.detect A root package.json with workspaces is not a project', () => {
+test('@scan A root package.json with workspaces is not a project', () => {
     const r = scan({
         'package.json': pkg({name: 'mono', workspaces: {packages: ['pkgs/*']}}),
         'pkgs/one/package.json': pkg({name: 'one'}),
@@ -152,7 +152,7 @@ test('@scan.detect A root package.json with workspaces is not a project', () => 
     assert.equal(r.proposal.full, undefined);
 });
 
-test('@scan.detect Microsoft.Testing.Platform projects get --filter-trait', () => {
+test('@epic-test-tags @scan Microsoft.Testing.Platform projects get --filter-trait', () => {
     const r = scan({
         'src/Core/Core.csproj': csproj(),
         'test/Core.Tests/Core.Tests.csproj': xunitTests(['../../src/Core/Core.csproj'], '').replace(
@@ -160,22 +160,22 @@ test('@scan.detect Microsoft.Testing.Platform projects get --filter-trait', () =
             '<PropertyGroup><UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner></PropertyGroup><ItemGroup>',
         ),
     });
-    assert.deepEqual(r.proposal.components.core.story[0].cmd.slice(-2), ['--filter-trait', 'story={id}']);
+    assert.deepEqual(r.proposal.components.core.story[0].cmd.slice(-2), ['--filter-trait', 'epic={change}']);
     check(r);
 });
 
-test('@scan.detect NUnit and MSTest use a TestCategory filter and a .sln gives a full step', () => {
+test('@epic-test-tags @scan NUnit and MSTest use a TestCategory filter and a .sln gives a full step', () => {
     const r = scan({
         'App.sln': '',
         'src/Core/Core.csproj': csproj(),
         'test/Core.Tests/Core.Tests.csproj': csproj('<ItemGroup><PackageReference Include="NUnit" Version="4" /><ProjectReference Include="../../src/Core/Core.csproj" /></ItemGroup>'),
     });
-    assert.deepEqual(r.proposal.components.core.story[0].cmd.slice(-2), ['--filter', 'TestCategory={id}']);
+    assert.deepEqual(r.proposal.components.core.story[0].cmd.slice(-2), ['--filter', 'TestCategory={change}']);
     assert.deepEqual(r.proposal.full, [{name: 'dotnet', cmd: ['dotnet', 'test', 'App.sln', '--nologo']}]);
     check(r);
 });
 
-test('@scan.detect Every tracked file has an owner', () => {
+test('@scan Every tracked file has an owner', () => {
     const r = scan({
         'README.md': '',
         'docs/guide.md': '',
@@ -204,7 +204,7 @@ test('@scan.detect Every tracked file has an owner', () => {
     assert.deepEqual(comps.repo.paths, ['*', '.github/**', 'docs/**', 'src/*', 'src/misc/**']);
 });
 
-test('@scan.detect A project in the repo root owns its folders and the root files go to repo', () => {
+test('@scan A project in the repo root owns its folders and the root files go to repo', () => {
     const r = scan({
         'go.mod': 'module example.com/solo\n',
         'main.go': '',
@@ -219,7 +219,7 @@ test('@scan.detect A project in the repo root owns its folders and the root file
     check(r);
 });
 
-test('@scan.detect Node, Python and Go trees pass the validator without any tool installed', () => {
+test('@scan Node, Python and Go trees pass the validator without any tool installed', () => {
     const r = scan({
         'web/package.json': pkg({name: 'web', devDependencies: {jest: '29'}, scripts: {test: 'jest'}}),
         'web/src/a.spec.js': '',
@@ -237,7 +237,7 @@ test('@scan.detect Node, Python and Go trees pass the validator without any tool
     assert.deepEqual(v.warnings, []);
 });
 
-test('@scan.detect npm on Windows', () => {
+test('@epic-test-tags @scan npm on Windows', () => {
     const r = scan({
         'web/package.json': pkg({name: 'web', devDependencies: {vitest: '1'}, scripts: {test: 'vitest run'}}),
         'web/a.test.ts': '',
@@ -248,11 +248,11 @@ test('@scan.detect npm on Windows', () => {
         assert.equal(step.windows[0], 'npm.cmd');
         assert.deepEqual(step.windows.slice(1), step.cmd.slice(1));
     }
-    assert.deepEqual(web.story[0].cmd, ['npm', 'test', '--prefix', 'web', '--', '-t', '@{id}']);
+    assert.deepEqual(web.story[0].cmd, ['npm', 'test', '--prefix', 'web', '--', '-t', '@{change}( |$)']);
     check(r);
 });
 
-test('@scan.detect Existing config: one new project gives one new component', () => {
+test('@scan Existing config: one new project gives one new component', () => {
     const tree = {
         'src/Core/Core.csproj': csproj(),
         'src/Core/A.cs': '',
@@ -273,7 +273,7 @@ test('@scan.detect Existing config: one new project gives one new component', ()
     assert.deepEqual(r.existing.newComponents[0].component.paths, ['web/**']);
 });
 
-test('@scan.detect Existing config: nothing new gives no new components', () => {
+test('@scan Existing config: nothing new gives no new components', () => {
     const tree = {'src/Core/Core.csproj': csproj(), 'src/Core/A.cs': '', 'README.md': ''};
     const existing = {
         components: {
@@ -286,7 +286,7 @@ test('@scan.detect Existing config: nothing new gives no new components', () => 
     assert.deepEqual(r.questions, []);
 });
 
-test('@scan.detect Two test scripts give a test-command question', () => {
+test('@scan Two test scripts give a test-command question', () => {
     const r = scan({
         'web/package.json': pkg({
             name: 'web',
@@ -301,7 +301,7 @@ test('@scan.detect Two test scripts give a test-command question', () => {
     assert.deepEqual(q[0].options, ['npm test', 'npm run test:unit']);
 });
 
-test('@scan.detect An unknown framework gives untaggable and no story step', () => {
+test('@scan An unknown framework gives untaggable and no story step', () => {
     const r = scan({
         'web/package.json': pkg({name: 'web', devDependencies: {mocha: '10'}, scripts: {test: 'mocha'}}),
         'web/test/a.js': '',
@@ -312,7 +312,7 @@ test('@scan.detect An unknown framework gives untaggable and no story step', () 
     check(r);
 });
 
-test('@scan.detect A known framework without test files gives no-tests-found', () => {
+test('@scan A known framework without test files gives no-tests-found', () => {
     const r = scan({
         'web/package.json': pkg({name: 'web', devDependencies: {vitest: '1'}, scripts: {test: 'vitest'}}),
         'web/a.js': '',
@@ -322,7 +322,7 @@ test('@scan.detect A known framework without test files gives no-tests-found', (
     check(r);
 });
 
-test('@scan.detect A tests folder without pytest gives unknown-framework', () => {
+test('@scan A tests folder without pytest gives unknown-framework', () => {
     const r = scan({
         'py/pyproject.toml': '[project]\nname = "py"\n',
         'py/tests/test_a.py': '',
@@ -331,7 +331,7 @@ test('@scan.detect A tests folder without pytest gives unknown-framework', () =>
     check(r);
 });
 
-test('@scan-merged-validate.script componentsStyle: block and flow cases', () => {
+test('@scan-merged-validate componentsStyle: block and flow cases', () => {
     const {componentsStyle} = require('../../plugin/lib/scan.js');
     const cases = [
         ['components:\n  api:\n    paths: ["src/**"]\n', 'block'],
@@ -348,7 +348,7 @@ test('@scan-merged-validate.script componentsStyle: block and flow cases', () =>
     }
 });
 
-test('@scan-merged-validate.script Existing config: new package depending on a covered package depends on the existing component', () => {
+test('@scan-merged-validate Existing config: new package depending on a covered package depends on the existing component', () => {
     const tree = {
         'web/package.json': pkg({name: 'web', dependencies: {shared: '1.0.0'}}),
         'web/a.js': '',
@@ -367,9 +367,45 @@ test('@scan-merged-validate.script Existing config: new package depending on a c
     assert.deepEqual(r.existing.newComponents[0].component.depends_on, ['lib']);
 });
 
-test('@scan.detect A repo without any project has only the repo component', () => {
+test('@scan A repo without any project has only the repo component', () => {
     const r = scan({'README.md': '', 'docs/a.md': ''});
     assert.equal(r.projects.length, 0);
     assert.deepEqual(Object.keys(r.proposal.components), ['repo']);
     check(r);
+});
+
+test('@epic-test-tags filters and notes match the change-tag table for every framework', () => {
+    const r = scan({
+        'App.sln': '',
+        'src/Core/Core.csproj': csproj(),
+        'test/Core.Tests/Core.Tests.csproj': xunitTests(['../../src/Core/Core.csproj']),
+        'web/package.json': pkg({name: 'web', devDependencies: {vitest: '1'}, scripts: {test: 'vitest run'}}),
+        'web/a.test.ts': '',
+        'ui/package.json': pkg({name: 'ui', devDependencies: {jest: '29'}, scripts: {test: 'jest'}}),
+        'ui/a.spec.js': '',
+        'tool/package.json': pkg({name: 'tool', scripts: {test: 'node --test test/'}}),
+        'tool/test/a.test.js': '',
+        'lib/pyproject.toml': '[project]\nname = "lib"\n[tool.pytest.ini_options]\n',
+        'lib/tests/test_a.py': '',
+        'svc/go.mod': 'module example.com/svc\n',
+        'svc/a_test.go': '',
+    });
+    const c = r.proposal.components;
+    assert.deepEqual(c.core.story[0].cmd.slice(-2), ['--filter', 'epic={change}']);
+    assert.deepEqual(c.web.story[0].cmd.slice(-2), ['-t', '@{change}( |$)']);
+    assert.deepEqual(c.ui.story[0].cmd.slice(-2), ['-t', '@{change}( |$)']);
+    assert.deepEqual(c.tool.story[0].cmd.slice(2, 4), ['--test-name-pattern', '@{change}( |$)']);
+    assert.deepEqual(c.lib.story[0].cmd.slice(-2), ['-m', '{change_safe}']);
+    assert.deepEqual(c.svc.story[0].cmd.slice(-2), ['-run', '/^{change}$']);
+    for (const comp of Object.values(c)) {
+        for (const s of comp.story || []) assert.ok(!/\{id(_safe)?\}/.test(s.cmd.join(' ')), s.cmd.join(' '));
+    }
+    const n = r.proposal.test_tagging;
+    assert.match(n, /\[Trait\("epic", "<change>"\)\]/);
+    assert.match(n, /Vitest: start the test name with "@<change>"/);
+    assert.match(n, /Jest: start the test name with "@<change>"/);
+    assert.match(n, /node:test: start the test name with "@<change>"/);
+    assert.match(n, /@pytest\.mark\.<change_safe>[\s\S]*register the marker/);
+    assert.match(n, /t\.Run\("<change>"/);
+    assert.ok(!n.includes('<story-id>'));
 });

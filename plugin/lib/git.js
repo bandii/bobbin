@@ -2,9 +2,10 @@
 // Small git helpers for hooks and the conductor. Every call is an argument array run without a
 // shell; a failure throws an Error whose message carries git's stderr, then its stdout.
 
+const fs = require('fs');
 const path = require('path');
-const { execFileSync } = require('child_process');
-const { normalizePath } = require('./paths.js');
+const {execFileSync} = require('child_process');
+const {normalizePath} = require('./paths.js');
 
 function git(args, cwd) {
   try {
@@ -58,6 +59,37 @@ function diffFiles(worktree, base) {
   return [...new Set(out.split('\0').filter(Boolean))];
 }
 
+// The lines of the unified diff `out` (made with -U0) that start with `+`, without the file
+// headers, which come before the first `@@` of each file.
+function addedFromDiff(out) {
+  const added = [];
+  let inHunk = false;
+  for (const line of out.split('\n')) {
+    if (line.startsWith('diff --git ')) inHunk = false;
+    else if (line.startsWith('@@')) inHunk = true;
+    else if (inHunk && line.startsWith('+')) added.push(line.slice(1).replace(/\r$/, ''));
+  }
+  return added;
+}
+
+// The lines one file adds. Without `base`: against HEAD, including uncommitted changes; an
+// untracked file counts as all added. With `base`: the committed change between `base` and `head`
+// (default HEAD). A deleted file adds nothing.
+function addedLines(worktree, file, base, head = 'HEAD') {
+  if (base) {
+    return addedFromDiff(git(['diff', '-U0', '--no-color', '--no-ext-diff', '--no-renames', base, head, '--', file], worktree));
+  }
+  if (git(['ls-files', '--others', '--exclude-standard', '--', file], worktree).trim()) {
+    try {
+      const text = fs.readFileSync(path.join(worktree, file), 'utf8');
+      return text === '' ? [] : text.replace(/\r?\n$/, '').split(/\r?\n/);
+    } catch {
+      return [];
+    }
+  }
+  return addedFromDiff(git(['diff', '-U0', '--no-color', '--no-ext-diff', '--no-renames', 'HEAD', '--', file], worktree));
+}
+
 function branchExists(name, cwd) {
   try {
     git(['rev-parse', '--verify', '--quiet', `refs/heads/${name}`], cwd);
@@ -79,4 +111,4 @@ function isMerged(branch, cwd, into = 'HEAD') {
   }
 }
 
-module.exports = { git, mainCheckout, topLevel, changedFiles, diffFiles, branchExists, isMerged };
+module.exports = {git, mainCheckout, topLevel, changedFiles, diffFiles, addedLines, branchExists, isMerged};

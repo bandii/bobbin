@@ -15,22 +15,22 @@ const config = {
   full: [step('full-a'), step('full-b')],
 };
 
-test('@tiers.select a dependent component runs with its dependency', () => {
+test('@tiers a dependent component runs with its dependency', () => {
   const c = { components: { core: { paths: ['core/**'] }, api: { paths: ['api/**'], depends_on: ['core'] } } };
   assert.deepEqual(tier2Components(c, ['core/x.js']), ['core', 'api']);
   assert.deepEqual(tier2Components(c, ['api/x.js']), ['api']);
 });
 
-test('@tiers.select an indirect dependent is left to tier 3', () => {
+test('@tiers an indirect dependent is left to tier 3', () => {
   assert.deepEqual(tier2Components(config, ['core/a.js']), ['api', 'core']);
 });
 
-test('@tiers.select a moved file selects both owners', () => {
+test('@tiers a moved file selects both owners', () => {
   const c = { components: { core: { paths: ['core/**'] }, api: { paths: ['api/**'] } } };
   assert.deepEqual(tier2Components(c, ['core/m.js', 'api/m.js']), ['core', 'api']);
 });
 
-test('@tiers.select order follows the config even when the dependent is listed first', () => {
+test('@tiers order follows the config even when the dependent is listed first', () => {
   const c = { components: { api: { paths: ['api/**'], depends_on: ['core'] }, core: { paths: ['core/**'] } } };
   assert.deepEqual(tier2Components(c, ['core/a.js']), ['api', 'core']);
 });
@@ -61,7 +61,7 @@ function stubs(over = {}) {
   return { deps, calls };
 }
 
-test('@tiers.select tier 2 runs core then api in the story worktree with rerun', async () => {
+test('@tiers tier 2 runs core then api in the story worktree with rerun', async () => {
   const { deps, calls } = stubs();
   const r = await runTier2({ cwd: MAIN, story: 'demo.a', change: 'demo', deadline: 123 }, deps);
   assert.equal(r.ok, true);
@@ -82,7 +82,7 @@ test('@tiers.select tier 2 runs core then api in the story worktree with rerun',
   assert.deepEqual(calls.diffFiles, [[STORY_WT, 'bobbin/demo']]);
 });
 
-test('@tiers.select dependent breakage fails the run and names the api step', async () => {
+test('@tiers dependent breakage fails the run and names the api step', async () => {
   const { deps } = stubs({
     diffFiles: () => ['core/a.js'],
     runSteps: async (list) => {
@@ -101,7 +101,7 @@ test('@tiers.select dependent breakage fails the run and names the api step', as
   assert.equal(exitCode(r), 1);
 });
 
-test('@tiers.select a cut-off step is reported as cut off', async () => {
+test('@tiers a cut-off step is reported as cut off', async () => {
   const { deps } = stubs({
     runSteps: async () => {
       const results = [{ name: 'api-test', ok: false, code: null, attempts: 1, flaky: false, timedOut: true, cutOff: true, tail: 'late' }];
@@ -114,7 +114,7 @@ test('@tiers.select a cut-off step is reported as cut off', async () => {
   assert.equal(exitCode(r), 1);
 });
 
-test('@tiers.select a story not rebased is an error and no step runs', async () => {
+test('@tiers a story not rebased is an error and no step runs', async () => {
   const { deps, calls } = stubs({ isMerged: () => false });
   const r = await runTier2({ cwd: MAIN, story: 'demo.a', change: 'demo' }, deps);
   assert.match(r.error, /story demo\.a is not rebased on bobbin\/demo/);
@@ -123,7 +123,7 @@ test('@tiers.select a story not rebased is an error and no step runs', async () 
   assert.equal(exitCode(r), 2);
 });
 
-test('@tiers.select nothing to run passes with no steps', async () => {
+test('@tiers nothing to run passes with no steps', async () => {
   const { deps, calls } = stubs({ diffFiles: () => ['docs/readme.md'] });
   const r = await runTier2({ cwd: MAIN, story: 'demo.a', change: 'demo' }, deps);
   assert.equal(r.ok, true);
@@ -133,13 +133,13 @@ test('@tiers.select nothing to run passes with no steps', async () => {
   assert.equal(exitCode(r), 0);
 });
 
-test('@tiers.select the config is loaded from the main checkout only', async () => {
+test('@tiers the config is loaded from the main checkout only', async () => {
   const { deps, calls } = stubs();
   await runTier2({ cwd: STORY_WT, story: 'demo.a', change: 'demo' }, deps);
   assert.deepEqual(calls.loadConfig, [MAIN]);
 });
 
-test('@tiers.select a missing epic worktree is an error naming the path', async () => {
+test('@tiers a missing epic worktree is an error naming the path', async () => {
   const { deps, calls } = stubs({ exists: () => false });
   const r = await runTier3({ cwd: MAIN, change: 'demo' }, deps);
   assert.ok(r.error.includes(EPIC_WT), r.error);
@@ -149,7 +149,7 @@ test('@tiers.select a missing epic worktree is an error naming the path', async 
   assert.ok(r2.error.includes(STORY_WT), r2.error);
 });
 
-test('@tiers.select a dirty story worktree is an error naming the files', async () => {
+test('@tiers a dirty story worktree is an error naming the files', async () => {
   const { deps, calls } = stubs({ changedFiles: () => ['core/a.js', 'x.txt'] });
   const r = await runTier2({ cwd: MAIN, story: 'demo.a', change: 'demo' }, deps);
   assert.match(r.error, /uncommitted/);
@@ -157,7 +157,7 @@ test('@tiers.select a dirty story worktree is an error naming the files', async 
   assert.equal(calls.runSteps.length, 0);
 });
 
-test('@tiers.select an invalid config is an error', async () => {
+test('@tiers an invalid config is an error', async () => {
   const { deps, calls } = stubs({ loadConfig: () => ({ ok: false, message: 'bobbin.yaml is invalid' }) });
   const r = await runTier2({ cwd: MAIN, story: 'demo.a', change: 'demo' }, deps);
   assert.equal(r.error, 'bobbin.yaml is invalid');
@@ -165,13 +165,13 @@ test('@tiers.select an invalid config is an error', async () => {
   assert.equal(exitCode(r), 2);
 });
 
-test('@tiers.select a thrown git error becomes an error result', async () => {
+test('@tiers a thrown git error becomes an error result', async () => {
   const { deps } = stubs({ isMerged: () => { throw new Error('git merge-base failed: unknown branch'); } });
   const r = await runTier2({ cwd: MAIN, story: 'demo.a', change: 'demo' }, deps);
   assert.match(r.error, /unknown branch/);
 });
 
-test('@tiers.select a flaky step is listed in flaky', async () => {
+test('@tiers a flaky step is listed in flaky', async () => {
   const { deps } = stubs({
     diffFiles: () => ['core/a.js'],
     runSteps: async (list) => ({
@@ -185,7 +185,7 @@ test('@tiers.select a flaky step is listed in flaky', async () => {
   assert.equal(r.steps[0].flaky, true);
 });
 
-test('@tiers.select tier 3 runs config.full in the epic worktree with component null', async () => {
+test('@tiers tier 3 runs config.full in the epic worktree with component null', async () => {
   const { deps, calls } = stubs();
   const r = await runTier3({ cwd: MAIN, change: 'demo', deadline: 5 }, deps);
   assert.equal(r.ok, true);
@@ -198,14 +198,14 @@ test('@tiers.select tier 3 runs config.full in the epic worktree with component 
   assert.equal(calls.isMerged.length, 0);
 });
 
-test('@tiers.select tier 3 with no full steps passes with no steps', async () => {
+test('@tiers tier 3 with no full steps passes with no steps', async () => {
   const { deps } = stubs({ loadConfig: () => ({ ok: true, config: { components: {}, full: [] } }) });
   const r = await runTier3({ cwd: MAIN, change: 'demo' }, deps);
   assert.equal(r.ok, true);
   assert.deepEqual(r.steps, []);
 });
 
-test('@tiers.select defaultDeps uses the real helpers', () => {
+test('@tiers defaultDeps uses the real helpers', () => {
   const d = defaultDeps();
   for (const k of ['mainCheckout', 'loadConfig', 'exists', 'changedFiles', 'diffFiles', 'isMerged', 'runSteps']) {
     assert.equal(typeof d[k], 'function', k);

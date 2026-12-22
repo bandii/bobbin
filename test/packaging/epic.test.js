@@ -5,8 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync } = require('child_process');
-const { git } = require('../../plugin/lib/git.js');
+const {spawnSync} = require('child_process');
+const {git} = require('../../plugin/lib/git.js');
 
 const SCRIPT = path.join(__dirname, '..', '..', 'plugin', 'scripts', 'epic.js');
 
@@ -14,12 +14,12 @@ const YAML = JSON.stringify({ // JSON is YAML
   components: {
     lib: {
       paths: ['src/**', 'test/**'], tests: ['test/**'],
-      story: [{ name: 'unit', cmd: [process.execPath, '-e', 'process.exit(0)'] }],
-      component: [{ name: 'comp', cmd: [process.execPath, '-e', 'process.exit(0)'] }],
+      story: [{name: 'unit', cmd: [process.execPath, '-e', 'process.exit(0)']}],
+      component: [{name: 'comp', cmd: [process.execPath, '-e', 'process.exit(0)']}],
     },
-    meta: { paths: ['bobbin.yaml', 'openspec/**'], tests: 'none' },
+    meta: {paths: ['bobbin.yaml', 'openspec/**'], tests: 'none'},
   },
-  parallel: { max_workers: 2 },
+  parallel: {max_workers: 2},
 }, null, 2);
 
 const TASKS = [
@@ -33,8 +33,8 @@ function setup(tasks = TASKS) {
   git(['config', 'user.email', 't@example.com'], repo);
   git(['config', 'user.name', 't'], repo);
   git(['config', 'commit.gpgsign', 'false'], repo);
-  fs.mkdirSync(path.join(repo, 'openspec', 'changes', 'demo'), { recursive: true });
-  fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+  fs.mkdirSync(path.join(repo, 'openspec', 'changes', 'demo'), {recursive: true});
+  fs.mkdirSync(path.join(repo, 'src'), {recursive: true});
   fs.writeFileSync(path.join(repo, 'bobbin.yaml'), YAML);
   fs.writeFileSync(path.join(repo, 'src', 'x.txt'), 'x\n');
   fs.writeFileSync(path.join(repo, 'openspec', 'changes', 'demo', 'tasks.md'), tasks);
@@ -43,13 +43,13 @@ function setup(tasks = TASKS) {
   return repo;
 }
 
-const cleanup = (dir) => fs.rmSync(dir, { recursive: true, force: true });
+const cleanup = (dir) => fs.rmSync(dir, {recursive: true, force: true});
 
 function run(repo, args) {
-  const r = spawnSync(process.execPath, [SCRIPT, ...args], { cwd: repo, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [SCRIPT, ...args], {cwd: repo, encoding: 'utf8'});
   const lines = r.stdout.split('\n').filter(Boolean);
   assert.equal(lines.length, 1, `expected one JSON line, got: ${r.stdout}${r.stderr}`);
-  return { status: r.status, out: JSON.parse(lines[0]) };
+  return {status: r.status, out: JSON.parse(lines[0])};
 }
 
 function snapshot(repo) {
@@ -57,13 +57,13 @@ function snapshot(repo) {
 }
 
 function work(wt, id) {
-  fs.mkdirSync(path.join(wt, 'src', id), { recursive: true });
-  fs.mkdirSync(path.join(wt, 'test', id), { recursive: true });
+  fs.mkdirSync(path.join(wt, 'src', id), {recursive: true});
+  fs.mkdirSync(path.join(wt, 'test', id), {recursive: true});
   fs.writeFileSync(path.join(wt, 'src', id, 'a.js'), 'exports.a = 1;\n');
-  fs.writeFileSync(path.join(wt, 'test', id, 'a.test.js'), `// demo.${id}\nrequire('node:test')('demo.${id} a', () => {});\n`);
+  fs.writeFileSync(path.join(wt, 'test', id, 'a.test.js'), "require('node:test')('@demo a', () => {});\n");
 }
 
-test('@epic-execution.script a whole cycle ends with one Story commit per story on the epic branch', (t) => {
+test('@epic-test-tags @epic-execution a whole cycle ends with one Story commit per story on the epic branch', (t) => {
   const repo = setup();
   t.after(() => cleanup(repo));
 
@@ -76,7 +76,7 @@ test('@epic-execution.script a whole cycle ends with one Story commit per story 
   r = run(repo, ['ready', 'demo']);
   assert.equal(r.status, 0);
   assert.deepEqual(r.out.dispatch, ['demo.one']);
-  assert.deepEqual(r.out.waiting, [{ id: 'demo.two', reason: 'depends' }]);
+  assert.deepEqual(r.out.waiting, [{id: 'demo.two', reason: 'depends'}]);
 
   for (const key of ['one', 'two']) {
     const id = `demo.${key}`;
@@ -102,20 +102,20 @@ test('@epic-execution.script a whole cycle ends with one Story commit per story 
   assert.equal(git(['rev-parse', '--abbrev-ref', 'HEAD'], repo).trim(), 'main');
 });
 
-test('@epic-execution.script ready takes --running, --held and --limit', (t) => {
+test('@epic-execution ready takes --running, --held and --limit', (t) => {
   const repo = setup(TASKS.replace('Depends: one\n', ''));
   t.after(() => cleanup(repo));
   assert.equal(run(repo, ['start', 'demo']).status, 0);
   let r = run(repo, ['ready', 'demo', '--limit', '1']);
   assert.deepEqual(r.out.dispatch, ['demo.one']);
-  assert.deepEqual(r.out.waiting, [{ id: 'demo.two', reason: 'limit' }]);
+  assert.deepEqual(r.out.waiting, [{id: 'demo.two', reason: 'limit'}]);
   r = run(repo, ['ready', 'demo', '--held', 'demo.one']);
   assert.deepEqual(r.out.dispatch, ['demo.two']);
   r = run(repo, ['ready', 'demo', '--running', 'demo.one,demo.two']);
   assert.deepEqual(r.out.dispatch, []);
 });
 
-test('@epic-execution.script prepare of an existing worktree exits 1, discard then prepare works', (t) => {
+test('@epic-execution prepare of an existing worktree exits 1, discard then prepare works', (t) => {
   const repo = setup();
   t.after(() => cleanup(repo));
   run(repo, ['start', 'demo']);
@@ -127,7 +127,7 @@ test('@epic-execution.script prepare of an existing worktree exits 1, discard th
   assert.equal(run(repo, ['prepare', 'demo.one', '--change', 'demo']).status, 0);
 });
 
-test('@epic-execution.script integrate stopped at a stage exits 1', (t) => {
+test('@epic-execution integrate stopped at a stage exits 1', (t) => {
   const repo = setup();
   t.after(() => cleanup(repo));
   run(repo, ['start', 'demo']);
@@ -138,7 +138,7 @@ test('@epic-execution.script integrate stopped at a stage exits 1', (t) => {
   assert.equal(r.out.stage, 'empty');
 });
 
-test('@epic-execution.script commit-plan with no edits exits 0 and commits nothing', (t) => {
+test('@epic-execution commit-plan with no edits exits 0 and commits nothing', (t) => {
   const repo = setup();
   t.after(() => cleanup(repo));
   run(repo, ['start', 'demo']);
@@ -147,7 +147,7 @@ test('@epic-execution.script commit-plan with no edits exits 0 and commits nothi
   assert.equal(r.out.committed, false);
 });
 
-test('@epic-execution.script invalid stories exit 1 and create nothing', (t) => {
+test('@epic-execution invalid stories exit 1 and create nothing', (t) => {
   const repo = setup(TASKS.replace('Paths: src/one/**, test/one/**', 'Paths: nowhere/**'));
   t.after(() => cleanup(repo));
   const before = snapshot(repo);
@@ -159,7 +159,7 @@ test('@epic-execution.script invalid stories exit 1 and create nothing', (t) => 
   assert.equal(snapshot(repo), before);
 });
 
-test('@epic-execution.script an unknown subcommand and an unknown story exit 2 and change nothing', (t) => {
+test('@epic-execution an unknown subcommand and an unknown story exit 2 and change nothing', (t) => {
   const repo = setup();
   t.after(() => cleanup(repo));
   assert.equal(run(repo, ['start', 'demo']).status, 0);
@@ -173,7 +173,7 @@ test('@epic-execution.script an unknown subcommand and an unknown story exit 2 a
     ['merge', 'demo.nope', '--change', 'demo'],
     ['prepare', 'other.one', '--change', 'demo'],
   ]) {
-    const { status, out } = run(repo, args);
+    const {status, out} = run(repo, args);
     assert.equal(status, 2, args.join(' '));
     assert.equal(out.ok, false);
     assert.equal(typeof out.error, 'string');
@@ -181,7 +181,7 @@ test('@epic-execution.script an unknown subcommand and an unknown story exit 2 a
   assert.equal(snapshot(repo), before);
 });
 
-test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup cleanup exits 0 after a merge, 1 for an unmerged epic, 2 for a bad flag', (t) => {
+test('@epic-execution @go-asks-instead-of-stopping cleanup exits 0 after a merge, 1 for an unmerged epic, 2 for a bad flag', (t) => {
   const repo = setup();
   t.after(() => cleanup(repo));
   run(repo, ['start', 'demo']);
@@ -215,15 +215,15 @@ test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup cleanup exits
   assert.equal(git(['branch', '--list', 'bobbin/*'], repo).trim(), '');
 });
 
-test('@epic-execution.script outside a repository exits 2 with an error', (t) => {
+test('@epic-execution outside a repository exits 2 with an error', (t) => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-epic-none-')));
   t.after(() => cleanup(dir));
-  const { status, out } = run(dir, ['start', 'demo']);
+  const {status, out} = run(dir, ['start', 'demo']);
   assert.equal(status, 2);
   assert.equal(out.ok, false);
 });
 
-test('@commit-messages.script --message on merge exits 2', (t) => {
+test('@commit-messages --message on merge exits 2', (t) => {
   const repo = setup();
   t.after(() => cleanup(repo));
   run(repo, ['start', 'demo']);
@@ -235,7 +235,7 @@ test('@commit-messages.script --message on merge exits 2', (t) => {
   assert.equal(snapshot(repo), before);
 });
 
-test('@commit-messages.script a blank --message on integrate exits 2 and the epic tip is unchanged', (t) => {
+test('@commit-messages a blank --message on integrate exits 2 and the epic tip is unchanged', (t) => {
   const repo = setup();
   t.after(() => cleanup(repo));
   run(repo, ['start', 'demo']);
@@ -248,7 +248,7 @@ test('@commit-messages.script a blank --message on integrate exits 2 and the epi
   assert.equal(git(['rev-list', '--count', 'bobbin/demo..HEAD'], wt).trim(), '0');
 });
 
-test('@commit-messages.script integrate --message commits the text with one Story trailer', (t) => {
+test('@commit-messages integrate --message commits the text with one Story trailer', (t) => {
   const repo = setup();
   t.after(() => cleanup(repo));
   run(repo, ['start', 'demo']);

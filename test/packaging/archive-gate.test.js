@@ -34,7 +34,7 @@ const run = (prompt, cwd) => spawnSync(process.execPath, [SCRIPT], {
   encoding: 'utf8',
 });
 
-test('@hooks.archive-gate blocked, finished and story-less changes', (t) => {
+test('@hooks blocked, finished and story-less changes', (t) => {
   const repo = setup();
   t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
   let r = run('/openspec-archive-change blocked', repo);
@@ -49,7 +49,7 @@ test('@hooks.archive-gate blocked, finished and story-less changes', (t) => {
   assert.match(r.stderr, /does not have valid Bobbin stories/);
 });
 
-test('@hooks.archive-gate an archive prompt outside a git repository blocks with the error', (t) => {
+test('@hooks an archive prompt outside a git repository blocks with the error', (t) => {
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-ag-out-'));
   t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
   const r = run('/openspec-archive-change demo', outside);
@@ -58,7 +58,7 @@ test('@hooks.archive-gate an archive prompt outside a git repository blocks with
   assert.match(r.stderr, /not a git repository/i);
 });
 
-test('@hooks.archive-gate ordinary prompts pass, even outside a repository', (t) => {
+test('@hooks ordinary prompts pass, even outside a repository', (t) => {
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-ag-out-'));
   t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
   const r = run('please explain the archive gate', outside);

@@ -67,7 +67,7 @@ function run(repo, args) {
 
 const component = ['component', STORY, '--change', 'demo'];
 
-test('@tiers.script green steps exit 0 and the dependent component runs too', (t) => {
+test('@tiers green steps exit 0 and the dependent component runs too', (t) => {
   const { repo, ctl } = setup();
   t.after(() => cleanup(repo, ctl));
   const { status, out } = run(repo, component);
@@ -79,7 +79,7 @@ test('@tiers.script green steps exit 0 and the dependent component runs too', (t
   assert.deepEqual(out.steps.map((s) => [s.component, s.name, s.ok]), [['core', 'check', true], ['api', 'check', true]]);
 });
 
-test('@tiers.script a red api step exits 1 and names the failed step', (t) => {
+test('@tiers a red api step exits 1 and names the failed step', (t) => {
   const { repo, ctl } = setup("console.error('api is red'); process.exit(1)");
   t.after(() => cleanup(repo, ctl));
   const { status, out } = run(repo, component);
@@ -92,7 +92,7 @@ test('@tiers.script a red api step exits 1 and names the failed step', (t) => {
   assert.equal(out.steps[1].attempts, 2);
 });
 
-test('@tiers.script a step that fails once and then passes exits 0 and is listed as flaky', (t) => {
+test('@tiers a step that fails once and then passes exits 0 and is listed as flaky', (t) => {
   const code = "const f = require('path').join(process.argv[1], 'seen'); const fs = require('fs'); if (fs.existsSync(f)) process.exit(0); fs.writeFileSync(f, ''); process.exit(1)";
   const { repo, ctl } = setup(code);
   t.after(() => cleanup(repo, ctl));
@@ -102,7 +102,7 @@ test('@tiers.script a step that fails once and then passes exits 0 and is listed
   assert.deepEqual(out.flaky, [{ component: 'api', name: 'check' }]);
 });
 
-test('@tiers.script a story not rebased on the epic exits 2 and no step runs', (t) => {
+test('@tiers a story not rebased on the epic exits 2 and no step runs', (t) => {
   const marker = "require('fs').writeFileSync(require('path').join(process.argv[1], 'ran'), '')";
   const { repo, ctl, epic } = setup(marker);
   t.after(() => cleanup(repo, ctl));
@@ -116,7 +116,7 @@ test('@tiers.script a story not rebased on the epic exits 2 and no step runs', (
   assert.equal(fs.existsSync(path.join(ctl, 'ran')), false);
 });
 
-test('@tiers.script full runs the full steps in the epic worktree, and a missing epic worktree exits 2', (t) => {
+test('@tiers full runs the full steps in the epic worktree, and a missing epic worktree exits 2', (t) => {
   const { repo, ctl, epic } = setup();
   t.after(() => cleanup(repo, ctl));
   let r = run(repo, ['full', 'demo']);
@@ -131,7 +131,7 @@ test('@tiers.script full runs the full steps in the epic worktree, and a missing
   assert.match(r.out.error, /epic worktree not found/);
 });
 
-test('@tiers.script a deadline cuts a long step off with exit 1 and its child process is gone', async (t) => {
+test('@tiers a deadline cuts a long step off with exit 1 and its child process is gone', async (t) => {
   const code = "require('fs').writeFileSync(require('path').join(process.argv[1], 'pid'), String(process.pid)); setInterval(Boolean, 1000)";
   const { repo, ctl } = setup(code);
   t.after(() => cleanup(repo, ctl));
@@ -158,7 +158,7 @@ test('@tiers.script a deadline cuts a long step off with exit 1 and its child pr
   assert.equal(alive, false, `the step's process ${pid} is still running`);
 });
 
-test('@tiers.script an unknown subcommand and bad arguments exit 2 with an error', (t) => {
+test('@tiers an unknown subcommand and bad arguments exit 2 with an error', (t) => {
   const { repo, ctl } = setup();
   t.after(() => cleanup(repo, ctl));
   for (const args of [['bogus'], [], ['component', STORY], ['full'], ['full', 'demo', '--deadline-minutes', 'soon'], ['full', 'demo', '--what']]) {

@@ -11,7 +11,7 @@ Each `##` group of a change's `tasks.md` SHALL be one story. Directly under the 
 
 #### Scenario: Valid story
 - **WHEN** change `add-upload` has a group `## 2. Parser` with `Story: parser` and `Paths: src/Upload/**`
-- **THEN** the group is story `add-upload.parser` with those allowed paths
+- **THEN** the group is story `add-upload.parser` with those allowed paths, and its tests are tagged with `add-upload`
 
 #### Scenario: Single-story change
 - **WHEN** change `fix-login` has exactly one `##` group with a `Paths` line and no `Story` line
