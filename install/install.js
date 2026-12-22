@@ -9,7 +9,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const {spawnSync} = require('child_process');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const TESTED_VERSIONS_FILE = path.join(REPO_ROOT, 'plugin', 'tested-versions.json');
@@ -27,12 +27,17 @@ const COMPANIONS = [
     label: 'memsearch plugin',
     why: 'optional: keeps memory across sessions and changes. Install: claude plugin marketplace add zilliztech/memsearch, then claude plugin install memsearch@memsearch-plugins',
   },
+  {
+    id: 'compound-engineering@compound-engineering-plugin',
+    label: 'Compound Engineering plugin',
+    why: 'optional: skills for debugging and review that bobbin.yaml can name. Install: claude plugin marketplace add EveryInc/compound-engineering-plugin, then claude plugin install compound-engineering@compound-engineering-plugin',
+  },
 ];
 
 // ---------------------------------------------------------------- helpers
 
 function parseArgs(argv) {
-  const opts = { check: false, yes: false, help: false, unknown: [] };
+  const opts = {check: false, yes: false, help: false, unknown: []};
   for (const a of argv) {
     if (a === '--check') opts.check = true;
     else if (a === '--yes' || a === '-y') opts.yes = true;
@@ -71,7 +76,7 @@ function cmdLine(file, args) {
   return `"${[file, ...args].map(quoteForCmd).join(' ')}"`;
 }
 
-function resolveOnPath(name, { platform = process.platform, envVars = process.env, exists = fs.existsSync } = {}) {
+function resolveOnPath(name, {platform = process.platform, envVars = process.env, exists = fs.existsSync} = {}) {
   if (platform !== 'win32') return name;
   if (/[\\/]/.test(name)) return name;
   const dirs = (envVars.PATH || envVars.Path || '').split(';').filter(Boolean);
@@ -91,19 +96,19 @@ function resolveOnPath(name, { platform = process.platform, envVars = process.en
 function spawnPlan(argv, opts = {}) {
   const platform = opts.platform || process.platform;
   const [name, ...args] = argv;
-  if (platform !== 'win32') return { file: name, args, options: {} };
+  if (platform !== 'win32') return {file: name, args, options: {}};
   const file = resolveOnPath(name, opts);
-  if (!file) return { missing: true };
+  if (!file) return {missing: true};
   if (/\.(cmd|bat)$/i.test(file)) {
     const comspec = (opts.envVars || process.env).ComSpec || 'cmd.exe';
-    return { file: comspec, args: ['/d', '/s', '/c', cmdLine(file, args)], options: { windowsVerbatimArguments: true } };
+    return {file: comspec, args: ['/d', '/s', '/c', cmdLine(file, args)], options: {windowsVerbatimArguments: true}};
   }
-  return { file, args, options: {} };
+  return {file, args, options: {}};
 }
 
-function realRun(argv, { cwd, inherit = false } = {}) {
+function realRun(argv, {cwd, inherit = false} = {}) {
   const plan = spawnPlan(argv);
-  if (plan.missing) return { ok: false, status: null, stdout: '', stderr: '', notFound: true };
+  if (plan.missing) return {ok: false, status: null, stdout: '', stderr: '', notFound: true};
   const r = spawnSync(plan.file, plan.args, {
     ...plan.options,
     cwd,
@@ -113,7 +118,13 @@ function realRun(argv, { cwd, inherit = false } = {}) {
     maxBuffer: 32 * 1024 * 1024,
   });
   const notFound = Boolean(r.error && r.error.code === 'ENOENT');
-  return { ok: !r.error && r.status === 0, status: r.status, stdout: r.stdout || '', stderr: r.stderr || (r.error ? r.error.message : ''), notFound };
+  return {
+    ok: !r.error && r.status === 0,
+    status: r.status,
+    stdout: r.stdout || '',
+    stderr: r.stderr || (r.error ? r.error.message : ''),
+    notFound
+  };
 }
 
 function realPrompt(question) {
@@ -123,7 +134,7 @@ function realPrompt(question) {
       resolve(false);
       return;
     }
-    const rl = require('readline').createInterface({ input: process.stdin, output: process.stdout });
+    const rl = require('readline').createInterface({input: process.stdin, output: process.stdout});
     rl.question(`${question} [y/N] `, (answer) => {
       rl.close();
       resolve(/^y(es)?$/i.test(answer.trim()));
@@ -141,7 +152,7 @@ function createEnv() {
     prompt: realPrompt,
     out: (text) => process.stdout.write(`${text}\n`),
     makeTempDir: () => fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-install-')),
-    removeDir: (dir) => fs.rmSync(dir, { recursive: true, force: true }),
+    removeDir: (dir) => fs.rmSync(dir, {recursive: true, force: true}),
     readTestedVersions: () => JSON.parse(fs.readFileSync(TESTED_VERSIONS_FILE, 'utf8')),
   };
 }
@@ -185,9 +196,9 @@ function buildItems(env, tested) {
       required: true,
       check() {
         const v = versionOf(env, ['git', '--version']);
-        return v ? { state: 'ready', found: v } : { state: 'missing' };
+        return v ? {state: 'ready', found: v} : {state: 'missing'};
       },
-      fix: { kind: 'bootstrap', text: `run the Bobbin install script again, or install from ${GIT_URL}` },
+      fix: {kind: 'bootstrap', text: `run the Bobbin install script again, or install from ${GIT_URL}`},
     },
     {
       id: 'node',
@@ -195,11 +206,14 @@ function buildItems(env, tested) {
       required: true,
       check() {
         const v = parseVersion(env.nodeVersion);
-        if (!v) return { state: 'missing', expected: `>= ${tested.node}` };
-        if (compareVersions(v, tested.node) < 0) return { state: 'too-old', found: v, expected: `>= ${tested.node}` };
-        return { state: 'ready', found: v };
+        if (!v) return {state: 'missing', expected: `>= ${tested.node}`};
+        if (compareVersions(v, tested.node) < 0) return {state: 'too-old', found: v, expected: `>= ${tested.node}`};
+        return {state: 'ready', found: v};
       },
-      fix: { kind: 'bootstrap', text: `run the Bobbin install script again, or install Node.js ${tested.node} or newer from ${NODE_URL}` },
+      fix: {
+        kind: 'bootstrap',
+        text: `run the Bobbin install script again, or install Node.js ${tested.node} or newer from ${NODE_URL}`
+      },
     },
     {
       id: 'npm',
@@ -207,9 +221,9 @@ function buildItems(env, tested) {
       required: true,
       check() {
         const v = versionOf(env, ['npm', '--version']);
-        return v ? { state: 'ready', found: v } : { state: 'missing' };
+        return v ? {state: 'ready', found: v} : {state: 'missing'};
       },
-      fix: { kind: 'link', text: `npm comes with Node.js; reinstall Node.js from ${NODE_URL}` },
+      fix: {kind: 'link', text: `npm comes with Node.js; reinstall Node.js from ${NODE_URL}`},
     },
     {
       id: 'claude',
@@ -217,9 +231,9 @@ function buildItems(env, tested) {
       required: true,
       check() {
         const v = versionOf(env, ['claude', '--version']);
-        return v ? { state: 'ready', found: v } : { state: 'missing' };
+        return v ? {state: 'ready', found: v} : {state: 'missing'};
       },
-      fix: { kind: 'link', text: `install Claude Code first: ${CLAUDE_CODE_URL} (the installer does not install it)` },
+      fix: {kind: 'link', text: `install Claude Code first: ${CLAUDE_CODE_URL} (the installer does not install it)`},
     },
     {
       id: 'openspec',
@@ -227,21 +241,21 @@ function buildItems(env, tested) {
       required: true,
       check() {
         const v = versionOf(env, ['openspec', '--version']);
-        if (!v) return { state: 'missing', expected: tested.openspec };
-        if (v !== tested.openspec) return { state: 'other-version', found: v, expected: tested.openspec };
-        return { state: 'ready', found: v };
+        if (!v) return {state: 'missing', expected: tested.openspec};
+        if (v !== tested.openspec) return {state: 'other-version', found: v, expected: tested.openspec};
+        return {state: 'ready', found: v};
       },
-      fix: { kind: 'command', steps: [['npm', 'install', '-g', `@fission-ai/openspec@${tested.openspec}`]] },
+      fix: {kind: 'command', steps: [['npm', 'install', '-g', `@fission-ai/openspec@${tested.openspec}`]]},
     },
     {
       id: 'openspec-skills',
       label: 'OpenSpec skills for Claude Code',
       required: true,
       check() {
-        return env.exists(skillFile) ? { state: 'ready', found: 'installed' } : { state: 'missing' };
+        return env.exists(skillFile) ? {state: 'ready', found: 'installed'} : {state: 'missing'};
       },
       // Run in a fresh temp directory, so no project files are touched.
-      fix: { kind: 'command', inTempDir: true, steps: [['openspec', 'init', '--tools', 'claude', '--scope', 'global']] },
+      fix: {kind: 'command', inTempDir: true, steps: [['openspec', 'init', '--tools', 'claude', '--scope', 'global']]},
     },
     {
       id: 'plugin',
@@ -250,9 +264,9 @@ function buildItems(env, tested) {
       check() {
         const r = env.run(['claude', 'plugin', 'list', '--json']);
         const p = r.ok ? findPlugin(r.stdout, PLUGIN_ID) : null;
-        if (!p) return { state: 'missing' };
-        if (p.enabled === false) return { state: 'disabled', found: p.version || 'installed' };
-        return { state: 'ready', found: p.version || 'installed' };
+        if (!p) return {state: 'missing'};
+        if (p.enabled === false) return {state: 'disabled', found: p.version || 'installed'};
+        return {state: 'ready', found: p.version || 'installed'};
       },
       fix: {
         kind: 'command',
@@ -281,15 +295,22 @@ function companionItems(env, companions) {
     check() {
       const r = env.run(['claude', 'plugin', 'list', '--json']);
       const p = r.ok ? findPlugin(r.stdout, c.id) : null;
-      return p && p.enabled !== false ? { state: 'ready', found: p.version || 'installed' } : { state: 'absent' };
+      return p && p.enabled !== false ? {state: 'ready', found: p.version || 'installed'} : {state: 'absent'};
     },
-    fix: { kind: 'optional', text: c.why || `optional: claude plugin install ${c.id}` },
+    fix: {kind: 'optional', text: c.why || `optional: claude plugin install ${c.id}`},
   }));
 }
 
 // ---------------------------------------------------------------- output
 
-const MARK = { ready: 'ready', missing: 'MISSING', 'too-old': 'TOO OLD', 'other-version': 'OTHER VERSION', disabled: 'DISABLED', absent: 'optional, absent' };
+const MARK = {
+  ready: 'ready',
+  missing: 'MISSING',
+  'too-old': 'TOO OLD',
+  'other-version': 'OTHER VERSION',
+  disabled: 'DISABLED',
+  absent: 'optional, absent'
+};
 
 function describe(result) {
   const parts = [MARK[result.state] || result.state];
@@ -351,7 +372,7 @@ function printSummary(env, rows) {
 // ---------------------------------------------------------------- main
 
 async function runFix(env, row, opts) {
-  const { item } = row;
+  const {item} = row;
   const steps = fixSteps(item, row.result.state);
   for (const step of steps) env.out(`  ${formatArgv(step)}`);
   const ok = opts.yes ? true : await env.prompt(`Install ${item.label} with the command(s) above?`);
@@ -363,7 +384,7 @@ async function runFix(env, row, opts) {
   try {
     for (const step of steps) {
       env.out(`> ${formatArgv(step)}`);
-      const r = env.run(step, { cwd, inherit: true });
+      const r = env.run(step, {cwd, inherit: true});
       if (r.stdout && r.stdout.trim()) env.out(r.stdout.trimEnd());
       if (!r.ok) {
         if (r.stderr && r.stderr.trim()) env.out(r.stderr.trimEnd());
@@ -379,7 +400,7 @@ async function runFix(env, row, opts) {
   if (row.result.state !== 'ready') row.failure = `still ${describe(row.result)} after the install`;
 }
 
-async function main(argv, env = createEnv(), { companions = COMPANIONS } = {}) {
+async function main(argv, env = createEnv(), {companions = COMPANIONS} = {}) {
   const opts = parseArgs(argv);
   if (opts.help) {
     env.out('Usage: install.js [--check] [--yes]\n  --check  only check and report, change nothing\n  --yes    install missing items without asking');
@@ -393,7 +414,7 @@ async function main(argv, env = createEnv(), { companions = COMPANIONS } = {}) {
   const tested = env.readTestedVersions();
   env.out(`Bobbin installer${opts.check ? ' (check only, nothing is changed)' : ''}`);
   const items = [...buildItems(env, tested), ...companionItems(env, companions)];
-  const rows = items.map((item) => ({ item, result: item.check() }));
+  const rows = items.map((item) => ({item, result: item.check()}));
   printTable(env, rows);
 
   const claude = rows.find((r) => r.item.id === 'claude');

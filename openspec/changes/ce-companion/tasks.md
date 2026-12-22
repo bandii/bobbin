@@ -5,7 +5,7 @@ Story: installer
 Paths: install/install.js, test/install/summary.test.js
 Acceptance: the installer lists Compound Engineering as an optional companion and never installs it
 
-- [ ] 1.1 Add the entry of design decision 1 to `COMPANIONS` in `install/install.js`, after memsearch.
+- [x] 1.1 Add the entry of design decision 1 to `COMPANIONS` in `install/install.js`, after memsearch.
 
   Verify with tests in `test/install/summary.test.js`, named `@ce-companion.installer ...` and built like the memsearch test: with `--yes` and no plugin, the exit code is 0, the output shows "Compound Engineering plugin" as "optional, absent" with both install commands, and no install call holds `compound-engineering`; with the plugin installed and enabled, the line shows "ready". The memsearch test still passes.
 
