@@ -212,6 +212,7 @@ What to know:
 - **Commands are argument arrays**, not shell strings. `windows` and `macos` replace `cmd` on that platform. A step stops after `timeout_minutes` (default 10).
 - **`{change}`** is the change name. `{change_safe}` uses `_` for other characters, for pytest.
 - **Models** are `haiku`, `sonnet`, `opus` or `fable`. A story over several components uses the strongest model among them.
+- **A component can set its own `fixer`** under `models`, for a red branch caused by its stories. The top-level `fixer` must then be set too, because it follows when the component fixer fails. If both name the same model, setup gives a warning, since the second attempt would change nothing.
 - **Notes** are guidance. They never remove a check or a question to you. What must pass belongs in the test steps.
 - **MCP** names are those in Claude Code's tool names, `mcp__<server>__<tool>`.
 - **Skills** of another plugin: see the [Compound Engineering example](examples/compound-engineering.md).
@@ -396,6 +397,7 @@ stateDiagram-v2
 
 - Workers that already run keep going while the branch is busy or locked. Their stories wait in line.
 - A **fix story**, for example `add-csv-export.fix-1`, repairs a red branch with the `fixer` model. It exists only in the session and passes the same path check and tier 2. It needs no tagged test.
+- When a component of the last merged story sets its own `fixer`, that component fixer gets one attempt on the red branch. After that attempt, the top-level `fixer` follows.
 - The lock is not saved. A resumed run starts with tier 3, so it finds a red branch again.
 
 Spec: [epic-lock](../openspec/specs/epic-lock/spec.md)
@@ -468,6 +470,8 @@ Spec: [guided-flow](../openspec/specs/guided-flow/spec.md)
 ## 12. Lessons and reports
 
 **Lessons.** When a run had friction, such as a failed attempt or a question, the conductor drafts short lessons about your repository. For example: "Start test servers on `PORT=0`; a fixed port made two stories fail in parallel." You add, edit or drop each one. The memo is `openspec/lessons.md`, which you commit. The next plan reads it.
+
+A failed check that the worker fixes itself in the same attempt is not friction and gives no lesson.
 
 Drafts wait in `.bobbin/lessons/` until you answer. They never block the archive.
 

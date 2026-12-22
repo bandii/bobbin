@@ -50,12 +50,12 @@ Paths: docs/design.md, test/packaging/docs.test.js
 Depends: epic-script
 Acceptance: `docs/design.md` describes the component fixer, the required top-level fixer, the warning, and what counts as friction
 
-- [ ] 4.1 Update `docs/design.md`:
+- [x] 4.1 Update `docs/design.md`:
   - In the section on `bobbin.yaml`, say that a component can set its own `fixer`, that the top-level `fixer` must then be set, and that equal models give a warning.
   - In the section on the epic branch, say that the component fixer of the last merged story gets one attempt, and that the top-level fixer follows.
   - In the section on lessons, say that a failed check that the worker fixes itself does not count.
 
   Verify by reading the three sections against the spec deltas of this change, and run `node --test test/lib/*.test.js test/packaging/*.test.js`.
-- [ ] 4.2 Add `test/packaging/docs.test.js` with a node:test test that reads `docs/design.md` and checks the three additions of 4.1: a component's own `fixer` with the required top-level `fixer` and the warning, the one attempt of the component fixer before the top-level fixer, and that a check the worker fixes itself is not friction.
+- [x] 4.2 Add `test/packaging/docs.test.js` with a node:test test that reads `docs/design.md` and checks the three additions of 4.1: a component's own `fixer` with the required top-level `fixer` and the warning, the one attempt of the component fixer before the top-level fixer, and that a check the worker fixes itself is not friction.
 
   Verify with `@component-fixer the design page describes the component fixer and friction`.
