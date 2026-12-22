@@ -5,14 +5,14 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync } = require('child_process');
-const { git } = require('../../plugin/lib/git.js');
+const {spawnSync} = require('child_process');
+const {git} = require('../../plugin/lib/git.js');
 
 const SCRIPT = path.join(__dirname, '..', '..', 'plugin', 'scripts', 'tier.js');
 const STORY = 'demo.a';
 
 function write(file, text) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.mkdirSync(path.dirname(file), {recursive: true});
   fs.writeFileSync(file, text);
 }
 
@@ -29,14 +29,14 @@ function setup(apiCode = 'process.exit(0)') {
     components: {
       core: {
         paths: ['core/**'], tests: 'none',
-        component: [{ name: 'check', cmd: [node, '-e', 'process.exit(0)'] }],
+        component: [{name: 'check', cmd: [node, '-e', 'process.exit(0)']}],
       },
       api: {
         paths: ['api/**'], tests: 'none', depends_on: ['core'],
-        component: [{ name: 'check', cmd: [node, '-e', apiCode, ctl], timeout_minutes: 1 }],
+        component: [{name: 'check', cmd: [node, '-e', apiCode, ctl], timeout_minutes: 1}],
       },
     },
-    full: [{ name: 'all', cmd: [node, '-e', 'process.exit(0)'] }],
+    full: [{name: 'all', cmd: [node, '-e', 'process.exit(0)']}],
   };
   write(path.join(repo, 'bobbin.yaml'), JSON.stringify(config, null, 2)); // JSON is YAML
   write(path.join(repo, 'core', 'a.js'), 'a\n');
@@ -51,26 +51,26 @@ function setup(apiCode = 'process.exit(0)') {
   write(path.join(wt, 'core', 'a.js'), 'changed\n');
   git(['add', '-A'], wt);
   git(['commit', '-q', '-m', 'story'], wt);
-  return { repo, ctl, epic, wt };
+  return {repo, ctl, epic, wt};
 }
 
 function cleanup(...dirs) {
-  for (const d of dirs) fs.rmSync(d, { recursive: true, force: true });
+  for (const d of dirs) fs.rmSync(d, {recursive: true, force: true});
 }
 
 function run(repo, args) {
-  const r = spawnSync(process.execPath, [SCRIPT, ...args], { cwd: repo, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [SCRIPT, ...args], {cwd: repo, encoding: 'utf8'});
   const lines = r.stdout.split('\n').filter(Boolean);
   assert.equal(lines.length, 1, `expected one JSON line, got: ${r.stdout}${r.stderr}`);
-  return { status: r.status, out: JSON.parse(lines[0]) };
+  return {status: r.status, out: JSON.parse(lines[0])};
 }
 
 const component = ['component', STORY, '--change', 'demo'];
 
 test('@tiers green steps exit 0 and the dependent component runs too', (t) => {
-  const { repo, ctl } = setup();
+  const {repo, ctl} = setup();
   t.after(() => cleanup(repo, ctl));
-  const { status, out } = run(repo, component);
+  const {status, out} = run(repo, component);
   assert.equal(status, 0);
   assert.equal(out.ok, true);
   assert.equal(out.tier, 'component');
@@ -80,9 +80,9 @@ test('@tiers green steps exit 0 and the dependent component runs too', (t) => {
 });
 
 test('@tiers a red api step exits 1 and names the failed step', (t) => {
-  const { repo, ctl } = setup("console.error('api is red'); process.exit(1)");
+  const {repo, ctl} = setup("console.error('api is red'); process.exit(1)");
   t.after(() => cleanup(repo, ctl));
-  const { status, out } = run(repo, component);
+  const {status, out} = run(repo, component);
   assert.equal(status, 1);
   assert.equal(out.ok, false);
   assert.equal(out.error, null);
@@ -94,22 +94,22 @@ test('@tiers a red api step exits 1 and names the failed step', (t) => {
 
 test('@tiers a step that fails once and then passes exits 0 and is listed as flaky', (t) => {
   const code = "const f = require('path').join(process.argv[1], 'seen'); const fs = require('fs'); if (fs.existsSync(f)) process.exit(0); fs.writeFileSync(f, ''); process.exit(1)";
-  const { repo, ctl } = setup(code);
+  const {repo, ctl} = setup(code);
   t.after(() => cleanup(repo, ctl));
-  const { status, out } = run(repo, component);
+  const {status, out} = run(repo, component);
   assert.equal(status, 0);
   assert.equal(out.ok, true);
-  assert.deepEqual(out.flaky, [{ component: 'api', name: 'check' }]);
+  assert.deepEqual(out.flaky, [{component: 'api', name: 'check'}]);
 });
 
 test('@tiers a story not rebased on the epic exits 2 and no step runs', (t) => {
   const marker = "require('fs').writeFileSync(require('path').join(process.argv[1], 'ran'), '')";
-  const { repo, ctl, epic } = setup(marker);
+  const {repo, ctl, epic} = setup(marker);
   t.after(() => cleanup(repo, ctl));
   write(path.join(epic, 'core', 'b.js'), 'b\n');
   git(['add', '-A'], epic);
   git(['commit', '-q', '-m', 'epic moves on'], epic);
-  const { status, out } = run(repo, component);
+  const {status, out} = run(repo, component);
   assert.equal(status, 2);
   assert.equal(out.ok, false);
   assert.match(out.error, /not rebased on bobbin\/demo/);
@@ -117,7 +117,7 @@ test('@tiers a story not rebased on the epic exits 2 and no step runs', (t) => {
 });
 
 test('@tiers full runs the full steps in the epic worktree, and a missing epic worktree exits 2', (t) => {
-  const { repo, ctl, epic } = setup();
+  const {repo, ctl, epic} = setup();
   t.after(() => cleanup(repo, ctl));
   let r = run(repo, ['full', 'demo']);
   assert.equal(r.status, 0);
@@ -131,12 +131,74 @@ test('@tiers full runs the full steps in the epic worktree, and a missing epic w
   assert.match(r.out.error, /epic worktree not found/);
 });
 
+function lockFile(repo) {
+  return path.join(repo, '.bobbin', 'full.lock');
+}
+
+function writeLock(repo, pid) {
+  const now = Date.now();
+  write(lockFile(repo), JSON.stringify({
+    pid, change: 'other', since: new Date(now).toISOString(), until: new Date(now + 3600000).toISOString(),
+  }));
+}
+
+test('@full-run-queue tier3-lock: a live lock holder makes full exit 3 with waiting and no step', (t) => {
+  const {repo, ctl} = setup();
+  t.after(() => cleanup(repo, ctl));
+  const marker = path.join(ctl, 'ran');
+  const config = JSON.parse(fs.readFileSync(path.join(repo, 'bobbin.yaml'), 'utf8'));
+  config.full = [{
+    name: 'all',
+    cmd: [process.execPath, '-e', `require('fs').writeFileSync(${JSON.stringify(marker)}, '')`]
+  }];
+  write(path.join(repo, 'bobbin.yaml'), JSON.stringify(config));
+  writeLock(repo, process.pid);
+  const {status, out} = run(repo, ['full', 'demo', '--wait-minutes', '0']);
+  assert.equal(status, 3);
+  assert.equal(out.waiting, true);
+  assert.equal(out.ok, false);
+  assert.equal(out.error, null);
+  assert.equal(out.holder.change, 'other');
+  assert.deepEqual(out.steps, []);
+  assert.equal(fs.existsSync(marker), false);
+  assert.equal(fs.existsSync(lockFile(repo)), true);
+});
+
+test('@full-run-queue tier3-lock: a lock of a dead process is taken over and no lock is left', (t) => {
+  const {repo, ctl} = setup();
+  t.after(() => cleanup(repo, ctl));
+  const dead = spawnSync(process.execPath, ['-e', 'process.exit(0)']);
+  assert.ok(dead.pid > 0);
+  writeLock(repo, dead.pid);
+  const {status, out} = run(repo, ['full', 'demo']);
+  assert.equal(status, 0, JSON.stringify(out));
+  assert.equal(out.waiting, false);
+  assert.equal(fs.existsSync(lockFile(repo)), false);
+});
+
+test('@full-run-queue tier3-lock: after a normal full run no lock file is left', (t) => {
+  const {repo, ctl} = setup();
+  t.after(() => cleanup(repo, ctl));
+  const {status} = run(repo, ['full', 'demo']);
+  assert.equal(status, 0);
+  assert.equal(fs.existsSync(lockFile(repo)), false);
+});
+
+test('@full-run-queue tier3-lock: --wait-minutes soon exits 2 with an error', (t) => {
+  const {repo, ctl} = setup();
+  t.after(() => cleanup(repo, ctl));
+  const {status, out} = run(repo, ['full', 'demo', '--wait-minutes', 'soon']);
+  assert.equal(status, 2);
+  assert.equal(out.ok, false);
+  assert.equal(typeof out.error, 'string');
+});
+
 test('@tiers a deadline cuts a long step off with exit 1 and its child process is gone', async (t) => {
   const code = "require('fs').writeFileSync(require('path').join(process.argv[1], 'pid'), String(process.pid)); setInterval(Boolean, 1000)";
-  const { repo, ctl } = setup(code);
+  const {repo, ctl} = setup(code);
   t.after(() => cleanup(repo, ctl));
   const started = Date.now();
-  const { status, out } = run(repo, [...component, '--deadline-minutes', '0.05']);
+  const {status, out} = run(repo, [...component, '--deadline-minutes', '0.05']);
   assert.equal(status, 1, JSON.stringify(out));
   assert.equal(out.ok, false);
   assert.equal(out.cutOff, true);
@@ -159,10 +221,10 @@ test('@tiers a deadline cuts a long step off with exit 1 and its child process i
 });
 
 test('@tiers an unknown subcommand and bad arguments exit 2 with an error', (t) => {
-  const { repo, ctl } = setup();
+  const {repo, ctl} = setup();
   t.after(() => cleanup(repo, ctl));
   for (const args of [['bogus'], [], ['component', STORY], ['full'], ['full', 'demo', '--deadline-minutes', 'soon'], ['full', 'demo', '--what']]) {
-    const { status, out } = run(repo, args);
+    const {status, out} = run(repo, args);
     assert.equal(status, 2, args.join(' '));
     assert.equal(out.ok, false);
     assert.equal(typeof out.error, 'string');
