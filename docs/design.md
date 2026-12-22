@@ -325,7 +325,7 @@ A step that does work (propose, planning, run, cleanup) runs at most once per ca
 
 The go script (`plugin/scripts/go.js`) reads the state and prints the next step. The story check comes before the commit step. "All done" is read from `tasks.md` on the epic branch, and the archive check is the one of `archive-gate`.
 
-It calls the existing skills and commands and copies none of their logic, so every gate applies unchanged. The first version takes typed text and local files as sources; trackers such as Jira stay a [parked idea](ideas/external-trackers.md). The spec is `guided-flow`.
+It calls the existing skills and commands and copies none of their logic, so every gate applies unchanged. The first version takes typed text and local files as sources; for trackers such as Jira, use your own skill (§17). The spec is `guided-flow`.
 
 `parallel.max_workers` in `bobbin.yaml` is the ceiling, default 3. Your hint can lower it for one run but not raise it. What limits the real number is the shape of the change: dependencies and path overlap. After a usage-limit warning the conductor drops to one worker and tells you.
 
@@ -519,6 +519,11 @@ From v1: `bobbin` CLI, runner loop, central server, runner OS account, the big i
 
 From v3: Beads (tickets, custom statuses, labels, comments, Beads UI), `bobbin-plan.yaml` and its `tasks_refs` mapping, `/bobbin:status` (folded into `/bobbin:report`), `/bobbin:plan` (folded into `/bobbin:run` as a planning step), the lock file and gate result files, edits to the user's `.gitignore`.
 
+Parked ideas dropped on 2026-12-22:
+- **User-defined agents.** Component `notes` (which can name a skill), `models` and `story` steps cover the need. A separate agent would mean loosening how the hooks recognise a worker.
+- **Checking for dependency updates.** Claude Code updates plugins. OpenSpec is an npm tool: the maintainer tests a new version and raises `tested-versions.json`.
+- **Ingesting work from external trackers.** Users solve this with their own skills.
+
 ## 18. Findings and open items
 
 **Claude Code** (docs, checked 2026-11-20):
@@ -611,11 +616,7 @@ What the headless run showed:
 - Globs: the proposal uses `tools/test/**/*.test.js`, which Node 22 and newer expand themselves.
 
 **Parked ideas** (not designed yet):
-- [Ingesting work from external trackers](ideas/external-trackers.md), such as Confluence PRDs and Jira epics and stories. It would become a source for `/bobbin:go` (§8.2).
-- [User-defined agents](ideas/user-agents.md), such as a docs writer with its own checks for `tests: none` components, started instead of `bobbin-worker` (§5.1, §7).
-- [Epic tags and finer test categories](ideas/epic-test-tags.md): an epic (change) tag next to the story tag, so a focused set of tests can be run, for example when fixing a bug (§6, §9).
 - [A queue for heavy test runs](ideas/test-queue.md): batching full runs or resource slots, so heavy suites neither block the epic too long nor collide (§9, §10, §15).
-- [Checking for dependency updates](ideas/dependency-updates.md): report newer versions of OpenSpec, Node.js, companions and Bobbin itself, and offer upgrades only to tested versions (§4).
 - Lessons learned about the target repository are no longer parked: the change `lessons-learned` builds them (§12.1, [the idea page](ideas/lessons-learned.md)).
 
 ## 19. References
