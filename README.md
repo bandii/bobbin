@@ -91,6 +91,8 @@ claude plugin validate plugin        check the plugin
 
 `install/install.ps1` (Windows) and `install/install.sh` (macOS, Linux) prepare a machine from a clone. They are optional.
 
+CI runs on every pull request and on `master`. To release, raise `version` in `plugin/.claude-plugin/plugin.json`, merge to `master`, wait for CI to pass, then run `claude plugin tag plugin --push`. This creates a draft release on GitHub; publish it there.
+
 ## License
 
 [MIT](LICENSE)

@@ -1,0 +1,23 @@
+{
+	"files": { "includes": ["**/*.js", "!**/vendor", "!**/.bobbin"] },
+	"formatter": { "enabled": false },
+	"assist": { "enabled": false },
+	"linter": {
+		"rules": {
+			"preset": "none",
+			"correctness": {
+				"preset": "recommended",
+				"noProcessGlobal": "off",
+				"noNodejsModules": "off"
+			},
+			"suspicious": {
+				"preset": "recommended",
+				"noRedundantUseStrict": "off",
+				"useIterableCallbackReturn": "off",
+				"noControlCharactersInRegex": "off",
+				"noAssignInExpressions": "off",
+				"noTemplateCurlyInString": "off"
+			}
+		}
+	}
+}
