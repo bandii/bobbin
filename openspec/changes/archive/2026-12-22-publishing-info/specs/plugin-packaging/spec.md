@@ -11,7 +11,7 @@ The repository SHALL hold `docs/privacy-and-safety.md`. It SHALL say what Bobbin
 
 #### Scenario: Report reads sessions
 - **WHEN** a user reads the file
-- **THEN** it says that `/bobbin:report` reads the saved Claude Code sessions of the project, which data it takes from them, and that this data stays on the machine
+- **THEN** it says that `/bobbin:report` reads the saved Claude Code sessions of the project, which data it takes from them, and that Bobbin's script sends nothing, while the printed report is part of the Claude Code session
 
 #### Scenario: New hook
 - **WHEN** a hook is added to the plugin and the file does not name it

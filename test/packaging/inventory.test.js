@@ -97,6 +97,48 @@ test('@setup-without-installer the license is MIT in the repository root and the
   assert.ok(fs.existsSync(path.join(PLUGIN, 'lib', 'vendor', 'js-yaml.LICENSE')));
 });
 
+test('@publishing-info the manifests hold the listing fields and their file links exist', () => {
+  const root = path.join(PLUGIN, '..');
+  const manifest = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8'));
+  const market = JSON.parse(fs.readFileSync(path.join(root, '.claude-plugin', 'marketplace.json'), 'utf8'));
+  const repo = 'https://github.com/bandii/bobbin';
+
+  assert.equal(manifest.displayName, 'Bobbin');
+  assert.equal(manifest.author.name, 'bandii');
+  assert.equal(manifest.author.url, 'https://github.com/bandii');
+  assert.equal(manifest.homepage, repo);
+  assert.equal(manifest.repository, repo);
+  assert.equal(manifest.documentationUrl, `${repo}/blob/master/docs/quick-start.md`);
+  assert.equal(manifest.supportUrl, `${repo}/issues`);
+  assert.equal(manifest.privacyPolicyUrl, `${repo}/blob/master/docs/privacy-and-safety.md`);
+  assert.equal(market.owner.name, 'bandii');
+  assert.equal(market.owner.url, 'https://github.com/bandii');
+  assert.equal(market.plugins[0].category, 'development');
+  assert.deepEqual(market.plugins[0].tags, ['openspec', 'worktrees', 'testing']);
+
+  assert.equal('version' in market, false);
+  assert.deepEqual(market.plugins.filter((p) => 'version' in p), []);
+
+  const entries = [];
+  const collect = (value) => {
+    if (!value || typeof value !== 'object') return;
+    for (const [key, child] of Object.entries(value)) {
+      entries.push([key, child]);
+      collect(child);
+    }
+  };
+  collect(manifest);
+  collect(market);
+  assert.deepEqual(entries.filter(([key]) => key === 'email'), []);
+
+  const prefix = `${repo}/blob/master/`;
+  const linked = entries
+    .filter(([, value]) => typeof value === 'string' && value.startsWith(prefix))
+    .map(([, value]) => value.slice(prefix.length));
+  assert.ok(linked.length > 0);
+  assert.deepEqual(linked.filter((file) => !fs.existsSync(path.join(root, file))), []);
+});
+
 test('the worker agent is named bobbin-worker', () => {
   const text = fs.readFileSync(path.join(PLUGIN, 'agents', 'bobbin-worker.md'), 'utf8');
   assert.match(text, /^---\r?\nname: bobbin-worker\r?\n/);

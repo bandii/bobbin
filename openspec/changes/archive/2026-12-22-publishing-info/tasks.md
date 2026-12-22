@@ -21,6 +21,6 @@ Depends: privacy-file
 Paths: plugin/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, test/packaging/inventory.test.js
 Acceptance: the manifests hold the fields of design decision 3, and links to files of this repository point to existing files
 
-- [ ] 2.1 Add the fields of design decision 3 to `plugin/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`. Do not change `name`, `version`, `license` or `source`.
+- [x] 2.1 Add the fields of design decision 3 to `plugin/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`. Do not change `name`, `version`, `license` or `source`.
 
   Verify with a test in `test/packaging/inventory.test.js`, named `@publishing-info ...`: each field has the value of the table; each `blob/master/` link names an existing file; the marketplace owner and the plugin author are both `bandii`; no manifest has an `email`; `marketplace.json` has no `version`. Run `claude plugin validate . --strict` when `claude` is available, and say so when it is not.
