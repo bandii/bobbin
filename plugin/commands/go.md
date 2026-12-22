@@ -28,7 +28,7 @@ For a change, run `go.js <change>` and act on its `step`. After each step, run `
 | `run` | Call the skill `bobbin:conductor` with the change (with `resume: true` it continues the run). Then check again. |
 | `review` | Say the epic is ready. Suggest a pull request from `bobbin/<change>`. Then ask with `AskUserQuestion`: "I merged it, archive now" or "Stop". With "merged", check again. With "stop", end. |
 | `archive-blocked` | Show `problems`. When the only problem is the unmerged epic branch, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/epic.js" cleanup <change> --dry-run` and show `lost`. Ask: "It was squash-merged, clean up and archive" or "Stop". With the first answer, run `epic.js cleanup <change> --force` and check again. Otherwise end. |
-| `archive` | Offer to run `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.js" <change> --save`. Call the skill `openspec-archive-change` with the change. Run the cleanup step. Ask the human to commit the report and the archive together. End. |
+| `archive` | When `parkedLessons` is not empty, first ask about the lines: one `AskUserQuestion` question per line, at most four per call, options "Add" and "Drop", and "Other" is the edit. Write the added and edited lines into `openspec/lessons.md` under their `## <topic>` heading (start a new memo with `# Lessons learned (written by Bobbin, edit freely)`), then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/epic.js" lessons <change> --clear`. When `owned` is false, say that a committed `openspec/lessons.md` would stop the next run and show the path to add to a component. Then go on. Offer to run `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.js" <change> --save`. Call the skill `openspec-archive-change` with the change. Run the cleanup step. Ask the human to commit the report, the archive and `openspec/lessons.md` together. End. |
 
 Call every skill with the `Skill` tool. Do not run the script again between the report and the archive.
 
@@ -55,4 +55,5 @@ For `propose` and `archive` the result has `skills`. When the skill you need is 
 
 - Never run a git write command yourself: no `commit`, `merge`, `push` or `worktree`. The only git writes are the epic script's cleanup. The human commits.
 - Never edit `tasks.md`. The conductor ticks the boxes.
+- Parked lessons never stop the archive. A headless call leaves them parked and says so.
 - Headless: when `AskUserQuestion` is not available or returns no answer, write a summary of the state and the next step, and end.

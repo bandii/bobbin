@@ -60,7 +60,7 @@ Depends: go-script
 Paths: plugin/commands/go.md, test/packaging/go.test.js
 Acceptance: the `archive` step of `/bobbin:go` asks about parked lessons before the report and the archive, never blocks on them, and asks to commit `openspec/lessons.md` with the archive
 
-- [ ] 6.1 In `plugin/commands/go.md`, change the `archive` row: when `parkedLessons` is not empty, ask about the lines first with the steps of design decision 6, then go on. Ask the human to commit the report, the archive and `openspec/lessons.md` together. In "Rules", add that parked lessons never stop the archive, and that a headless call leaves them parked and says so.
+- [x] 6.1 In `plugin/commands/go.md`, change the `archive` row: when `parkedLessons` is not empty, ask about the lines first with the steps of design decision 6, then go on. Ask the human to commit the report, the archive and `openspec/lessons.md` together. In "Rules", add that parked lessons never stop the archive, and that a headless call leaves them parked and says so.
 
   Verify with tests in `test/packaging/go.test.js`, named `@lessons-learned.go-text ...`: the `archive` row names `parkedLessons`, `epic.js` `lessons` `--clear` and `openspec/lessons.md`; the rules say parked lessons do not block the archive.
 

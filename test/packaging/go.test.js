@@ -41,3 +41,17 @@ test('@guided-flow @go-asks-instead-of-stopping the cleanup step is described', 
   assert.match(text, /no `commit`, `merge`, `push` or `worktree`/);
   assert.doesNotMatch(text, /git (commit|merge|push|worktree)/);
 });
+
+test('@lessons-learned the archive row asks about parked lessons before the report and archive', () => {
+  const row = text.split(/\r?\n/).find((l) => l.startsWith('| `archive` |')) || '';
+  for (const s of ['parkedLessons', 'epic.js', 'lessons', '--clear', 'openspec/lessons.md']) {
+    assert.ok(row.includes(s), s);
+  }
+  assert.ok(row.indexOf('parkedLessons') < row.indexOf('report.js'));
+  assert.ok(row.indexOf('parkedLessons') < row.indexOf('openspec-archive-change'));
+});
+
+test('@lessons-learned the rules say parked lessons do not block the archive', () => {
+  assert.match(text, /Parked lessons never stop the archive/);
+  assert.match(text, /headless call leaves them parked and says so/);
+});
