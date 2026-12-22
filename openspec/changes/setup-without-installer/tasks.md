@@ -26,6 +26,6 @@ Story: license
 Paths: LICENSE, plugin/LICENSE, test/packaging/inventory.test.js
 Acceptance: the repository root and the plugin folder hold the same MIT license text, and the manifest names MIT
 
-- [ ] 3.1 Create `LICENSE` and `plugin/LICENSE` with the standard MIT text and the line `Copyright (c) 2026 bandii` (design decision 6). Do not change `plugin/lib/vendor/js-yaml.LICENSE`.
+- [x] 3.1 Create `LICENSE` and `plugin/LICENSE` with the standard MIT text and the line `Copyright (c) 2026 bandii` (design decision 6). Do not change `plugin/lib/vendor/js-yaml.LICENSE`.
 
   Verify with a test in `test/packaging/inventory.test.js`, named `@setup-without-installer the license ...`: both files exist and are equal; they start with `MIT License` and hold the copyright line; `license` in `plugin.json` is `MIT`; `lib/vendor/js-yaml.LICENSE` exists.
