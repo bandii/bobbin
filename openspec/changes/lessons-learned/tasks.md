@@ -5,7 +5,7 @@ Story: own-config
 Paths: openspec/config.yaml
 Acceptance: `openspec/config.yaml` holds the lessons rule of design decision 10 as the last `rules.tasks` entry, and the other four entries are unchanged
 
-- [ ] 1.1 In `openspec/config.yaml`, add the lessons rule of design decision 10 as a new `- |` entry at the end of `rules.tasks`. Keep the other content as it is.
+- [x] 1.1 In `openspec/config.yaml`, add the lessons rule of design decision 10 as a new `- |` entry at the end of `rules.tasks`. Keep the other content as it is.
 
   Verify: `node -e "const y=require('./plugin/lib/vendor/js-yaml.js');const d=y.load(require('fs').readFileSync('openspec/config.yaml','utf8'));console.log(d.rules.tasks.length, d.rules.tasks[4].startsWith('If \`openspec/lessons.md\` exists'))"` prints `5 true`, and `openspec validate lessons-learned` passes.
 
