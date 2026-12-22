@@ -13,7 +13,7 @@ const epicStart = require('./epic-start.js');
 
 const MISSING = 'missing';
 const NOT_RECORDED = 'not recorded';
-const EMPTY = () => ({ input: 0, output: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0 });
+const EMPTY = () => ({input: 0, output: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0});
 
 function escapeRe(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -52,7 +52,7 @@ const percent = (n, d) => (d > 0 ? Math.round((n / d) * 100) : null);
 // names), sessions (findRuns records), known }.
 function compute(data) {
   const change = data.change;
-    const stories = data.stories || [];
+  const stories = data.stories || [];
   const sessions = data.sessions || [];
   const trailers = new Set(data.commits || []);
   const worktrees = new Set(data.worktrees || []);
@@ -69,7 +69,7 @@ function compute(data) {
     let state = 'to do';
     if (doneByBoxes || trailers.has(id)) state = 'done';
     else if (worktrees.has(id)) state = 'running';
-    const r = { id, key, title, fix, state };
+    const r = {id, key, title, fix, state};
     if (noSessions) {
       Object.assign(r, {
         attempts: MISSING, models: MISSING, escalated: MISSING, gateBlocks: MISSING,
@@ -127,13 +127,18 @@ function compute(data) {
   const fixCount = Math.max(fixPrepared, fixCommits);
 
   // Red-epic episodes: failed full runs in a row are one episode; a pass or a new session ends it.
+  // tierRuns holds `tier.js full` runs and the full runs inside landing calls, in transcript order;
+  // `land` calls themselves are skipped, as their exit code may come from tier 2.
   let redEpisodes = 0;
   for (const s of sessions) {
     let failing = false;
     for (const run of s.tierRuns || []) {
       if (run.form !== 'full' || run.exitCode === null || run.exitCode === undefined) continue;
       if (run.exitCode === 0) failing = false;
-      else if (!failing) { failing = true; redEpisodes++; }
+      else if (!failing) {
+        failing = true;
+        redEpisodes++;
+      }
     }
   }
 
@@ -162,13 +167,13 @@ function compute(data) {
   let waiting = 0;
   // Split of the active time; null when no session has one (old data).
   let split = null;
-  const checkRuns = () => ({ runs: 0, ms: 0, longestMs: 0 });
+  const checkRuns = () => ({runs: 0, ms: 0, longestMs: 0});
   for (const s of sessions) {
     if (s.runStart && s.runEnd) {
       sessionTime += ms(s.runStart, s.runEnd) || 0;
       waiting += s.waitMs || 0;
       if (s.split) {
-        if (!split) split = { buildingMs: 0, checkingMs: 0, conductorMs: 0, component: checkRuns(), full: checkRuns() };
+        if (!split) split = {buildingMs: 0, checkingMs: 0, conductorMs: 0, component: checkRuns(), full: checkRuns()};
         for (const k of ['buildingMs', 'checkingMs', 'conductorMs']) split[k] += s.split[k] || 0;
         for (const k of ['component', 'full']) {
           const from = s.split[k] || checkRuns();
@@ -212,9 +217,9 @@ function compute(data) {
       tokens: noSessions
         ? MISSING
         : {
-          conductor: { usage: conductorUsage },
-          workers: { usage: workerUsage },
-          all: { usage: allUsage },
+          conductor: {usage: conductorUsage},
+          workers: {usage: workerUsage},
+          all: {usage: allUsage},
         },
     },
     missing,
@@ -230,10 +235,18 @@ function defaultDeps() {
     platform: process.platform,
     exists: (p) => fs.existsSync(p),
     listDir: (p) => {
-      try { return fs.readdirSync(p); } catch { return []; }
+      try {
+        return fs.readdirSync(p);
+      } catch {
+        return [];
+      }
     },
     isDir: (p) => {
-      try { return fs.statSync(p).isDirectory(); } catch { return false; }
+      try {
+        return fs.statSync(p).isDirectory();
+      } catch {
+        return false;
+      }
     },
     readEpicStories: epicStart.readEpicStories,
     projectDir: transcripts.projectDir,
@@ -243,7 +256,7 @@ function defaultDeps() {
 
 // Gathers what compute needs. Reads only; changes no file.
 function collect(main, change, overrides = {}) {
-  const deps = { ...defaultDeps(), ...overrides };
+  const deps = {...defaultDeps(), ...overrides};
 
   const read = deps.readEpicStories(main, change);
   const stories = read && read.ok ? read.parsed.stories : [];
@@ -252,11 +265,13 @@ function collect(main, change, overrides = {}) {
   try {
     const out = deps.git(['log', '--exclude=refs/heads/bobbin-story/*', '--all', '--format=%(trailers:key=Story,valueonly)'], main);
     commits = out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  } catch { commits = []; }
+  } catch {
+    commits = [];
+  }
 
   const worktrees = deps.listDir(path.join(main, '.bobbin', 'worktrees'));
 
-  const found = deps.projectDir(main, { env: deps.env, platform: deps.platform });
+  const found = deps.projectDir(main, {env: deps.env, platform: deps.platform});
   const sessions = found.dir ? deps.findRuns(found.dir, change) : [];
 
   const folder = `openspec/changes/${change}`;
@@ -264,7 +279,9 @@ function collect(main, change, overrides = {}) {
   if (!known) {
     try {
       known = deps.git(['ls-tree', '-d', epicStart.epicBranch(change), folder], main).trim() !== '';
-    } catch { known = false; }
+    } catch {
+      known = false;
+    }
   }
 
   const changesDir = path.join(main, 'openspec', 'changes');
@@ -285,4 +302,4 @@ function collect(main, change, overrides = {}) {
   };
 }
 
-module.exports = { compute, collect, addUsage };
+module.exports = {compute, collect, addUsage};
