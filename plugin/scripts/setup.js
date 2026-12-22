@@ -3,7 +3,7 @@
 //   node setup.js check [--servers <a,b>]   read-only
 //   node setup.js prepare                   writes .bobbin/.gitignore only
 // Exit 0 for a result, 2 for bad arguments or no git repository.
-// Behavior: openspec/changes/setup-command/design.md (decision 2).
+// Behavior: openspec/specs/project-setup/spec.md.
 
 const SERVER_NAME = /^[A-Za-z0-9_-]+$/;
 

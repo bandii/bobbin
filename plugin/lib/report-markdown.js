@@ -1,7 +1,7 @@
 'use strict';
 // Markdown text of the run report. render(report, { date }) takes the object of report.compute and
 // returns a string. Pure: no I/O, same input gives the same output. Words (missing, not recorded,
-// n/a) are printed as words, never as 0. Rules: openspec/changes/report design.md 6 to 8, and drop-models-json decision 2 (tokens only, no cost).
+// n/a) are printed as words, never as 0. Rules: openspec/specs/run-report/spec.md. Tokens only, no cost.
 
 const MISSING = 'missing';
 // Above this smallest conductor context (tokens) the report adds a tip.

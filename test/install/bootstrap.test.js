@@ -41,12 +41,12 @@ function findSh() {
 }
 const SH = findSh();
 
-test('install.sh is valid POSIX sh', { skip: !SH && 'no sh found' }, () => {
+test('install.sh is valid POSIX sh [any-os]', { skip: !SH && 'no sh found' }, () => {
   const r = spawnSync(SH, ['-n', path.join(INSTALL, 'install.sh')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
 });
 
-test('install.ps1 parses', { skip: process.platform !== 'win32' && 'Windows only' }, () => {
+test('install.ps1 parses [windows]', { skip: process.platform !== 'win32' && 'Windows only' }, () => {
   const file = path.join(INSTALL, 'install.ps1').replace(/'/g, "''");
   const script = `$e=$null;[void][System.Management.Automation.Language.Parser]::ParseFile('${file}',[ref]$null,[ref]$e);if($e.Count){$e|%{$_.Message};exit 1}`;
   const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' });

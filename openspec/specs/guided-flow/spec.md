@@ -159,7 +159,7 @@ In a headless session `/bobbin:go` SHALL do no more than the next step and SHALL
 - **THEN** the change is proposed and checked, and the session ends asking for a review and commit
 
 ### Requirement: Cleanup step
-After the archive, `/bobbin:go` SHALL remove what the change's run left behind: the epic worktree and branch, leftover story worktrees and branches, and gate files. It SHALL do this only through the epic script. It SHALL remove without asking only when the epic branch is merged into the current branch or absent. Otherwise it SHALL list the files that differ and ask first.
+After the archive, `/bobbin:go` SHALL remove what the change's run left behind: the epic worktree and branch, leftover story worktrees and branches, and gate files. It SHALL do this only through the epic script. It SHALL remove without asking only when the epic script needs no `--force` (see "Epic cleanup" in epic-execution). Otherwise it SHALL show the reasons and the files that differ, and ask first.
 
 #### Scenario: Merged epic
 - **WHEN** `bobbin/add-upload` is merged into the current branch and the change is archived

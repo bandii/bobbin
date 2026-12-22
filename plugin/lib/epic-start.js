@@ -2,7 +2,7 @@
 // Start of a run: the shared helpers of the epic modules (paths, branches, the epic's stories,
 // finding a story, story models) plus `start` and `ready`. All I/O goes through `deps`, so tests
 // can replace any part of it; `defaultDeps()` uses the real repository. Git steps go through
-// git.git([...]). Behavior: openspec/changes/epic-execution (design.md, specs/epic-execution).
+// git.git([...]). Behavior: openspec/specs/epic-execution/spec.md.
 
 const fs = require('fs');
 const path = require('path');

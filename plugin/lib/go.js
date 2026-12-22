@@ -1,6 +1,6 @@
 'use strict';
 // Next step of a change for /bobbin:go. Read-only: it looks at git, tasks.md and the skill
-// folders and changes nothing. Behavior: openspec/changes/guided-flow/design.md (decisions 2-4).
+// folders and changes nothing. Behavior: openspec/specs/guided-flow/spec.md.
 
 const fs = require('fs');
 const os = require('os');

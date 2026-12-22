@@ -32,6 +32,10 @@ The report SHALL read the change's `tasks.md`, git history (commits with a `Stor
 - **WHEN** a worker for `add-upload.parser` stopped before it wrote its result block
 - **THEN** the report still counts it as an attempt of `add-upload.parser`, because its instructions contain `STORY: add-upload.parser`
 
+#### Scenario: Single story without a key
+- **WHEN** change `fix-login` has one story without a `Story:` line, so its story ID is `fix-login`
+- **THEN** its worker counts as an attempt of `fix-login`, and its run time counts as workers building and not as waiting
+
 #### Scenario: Other sessions ignored
 - **WHEN** the repository has sessions that never ran `/bobbin:run add-upload`, and subagents that are not Bobbin workers
 - **THEN** their tokens and time are not part of the report for `add-upload`

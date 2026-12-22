@@ -9,7 +9,7 @@
 //   node epic.js lessons <change> [--park <text> --topic <topic> | --clear]
 // Exit 0 ok, 1 a reported problem (invalid stories, conflict, path violation, needs --force, ...), 2 an error
 // or bad arguments. Takes change and story IDs, and a commit message. Internal helper for the conductor, not a user CLI.
-// Behavior: openspec/changes/epic-execution (design.md, specs/plugin-packaging).
+// Behavior: openspec/specs/epic-execution/spec.md and openspec/specs/plugin-packaging/spec.md.
 
 const VALUE_OPTIONS = new Set(['--change', '--hint', '--running', '--held', '--limit', '--message', '--park', '--topic']);
 const FLAG_OPTIONS = new Set(['--dry-run', '--force', '--clear']);

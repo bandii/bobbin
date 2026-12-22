@@ -1,6 +1,6 @@
 'use strict';
 // State of a project for /bobbin:setup. `checkSetup` reads only; `prepare` writes .bobbin/.gitignore.
-// Behavior: openspec/changes/setup-command/design.md (decisions 2-6).
+// Behavior: openspec/specs/project-setup/spec.md.
 
 const fs = require('fs');
 const os = require('os');
@@ -66,6 +66,12 @@ function realRun(argv) {
   return {ok: !r.error && r.status === 0, stdout: r.stdout || '', stderr: r.stderr || ''};
 }
 
+// Bobbin calls both OpenSpec skills (propose and archive), so one alone is not enough.
+function hasOpenspecSkills(repo, home) {
+  const s = skillsInstalled(repo, home);
+  return s.propose && s.archive;
+}
+
 function machineChecks(repo, home, opts, tested) {
   const run = opts.run || realRun;
   const nodeVersion = opts.nodeVersion || process.versions.node;
@@ -108,7 +114,7 @@ function machineChecks(repo, home, opts, tested) {
   }));
   else items.push(item('openspec', 'ready', {found: spec}));
 
-  items.push(skillsInstalled(repo, home).propose
+  items.push(hasOpenspecSkills(repo, home)
     ? item('openspec-skills', 'ready', {found: 'installed'})
     : item('openspec-skills', 'missing', {
       fix: 'openspec init --tools claude --scope global --no-animation --no-copilot-cloud'
@@ -210,7 +216,7 @@ function checkSetup(repo, opts = {}) {
     ok: true,
     machine,
     machineReady: !machine.some((m) => m.state === 'missing' || m.state === 'too-old'),
-    openspec: {initialized: Boolean(specConfig), skills: skillsInstalled(repo, home).propose},
+    openspec: {initialized: Boolean(specConfig), skills: hasOpenspecSkills(repo, home)},
     storyRule: {present: text !== null && text.includes(firstLine), snippet: STORY_SNIPPET},
     lessonsRule: {present: text !== null && text.includes(LESSONS_RULE.split('\n')[0]), snippet: LESSONS_SNIPPET},
     bobbinDir: {gitignore: fs.existsSync(path.join(repo, DIR, '.gitignore')), ignored: isIgnored(repo)},

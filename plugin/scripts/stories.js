@@ -5,7 +5,7 @@
 //   node stories.js snapshot <change> [--remove]
 // Exit 0 everything passes, 1 problems found, 2 the check cannot run or bad arguments.
 // Internal helper for the planning step and the conductor, not a user CLI.
-// Behavior: openspec/changes/change-planning (Decisions 1-4).
+// Behavior: openspec/specs/change-planning/spec.md.
 
 const fs = require('fs');
 const path = require('path');

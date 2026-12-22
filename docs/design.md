@@ -23,6 +23,7 @@ All examples use one change, `add-csv-export`, with two stories: `endpoint` (the
 | What does `/bobbin:go` do next? | [11](#11-the-guided-flow-bobbingo) | [guided-flow](../openspec/specs/guided-flow/spec.md) |
 | How does a repository remember mistakes? | [12](#12-lessons-and-reports) | [lessons-learned](../openspec/specs/lessons-learned/spec.md) |
 | Where do the numbers come from? | [12](#12-lessons-and-reports) | [run-report](../openspec/specs/run-report/spec.md) |
+| What does Bobbin read, write and send? | [13](#13-guards-and-their-limits) | [Privacy and safety](privacy-and-safety.md) |
 | What may a worker call? | [13](#13-guards-and-their-limits) | [worker-guard](../openspec/specs/worker-guard/spec.md) |
 | When may a change be archived? | [13](#13-guards-and-their-limits) | [archive-gate](../openspec/specs/archive-gate/spec.md) |
 
@@ -69,8 +70,8 @@ flowchart TB
         conductor["Conductor<br/>decides, waits, asks you"]
     end
     subgraph scripts["Bobbin scripts"]
-        epic["epic.js<br/>branches, worktrees,<br/>commits, ticks"]
-        tier["tier.js<br/>tier 2 and tier 3 tests"]
+        epic["epic.js<br/>branches, worktrees,<br/>ready stories"]
+        tier["tier.js<br/>lands a story: commit,<br/>tests, ticks, merge"]
     end
     subgraph workers["Workers (one per story)"]
         w1["worker: endpoint"]
@@ -85,6 +86,7 @@ flowchart TB
     conductor -->|starts with a brief| w1
     conductor -->|starts with a brief| w2
     epic --> git
+    tier --> git
     w1 -.->|edits files only| git
     w2 -.->|edits files only| git
     hooks -.->|check| w1
@@ -278,6 +280,10 @@ flowchart TD
 
 **Workers run in parallel. Merges do not.** One story at a time is committed, rebased, tested and merged.
 
+**Landing.** One script call, `tier.js land`, does all of this for a finished story: commit, rebase, path and tag check, tier 2, merge, tier 3. It stops at the first problem and names the stage, for example `component` when tier 2 fails. While a story lands, no other story merges and no new worker starts. When tier 3 cannot run in the same call, the conductor starts it next.
+
+**Leftovers.** In a resumed run, a leftover story that you want to keep lands after the first tier 3 run has passed.
+
 **How many workers.** `parallel.max_workers` is the ceiling (default 3). `/bobbin:run <change> sequential` or `/bobbin:run <change> 2` lowers it for one run. A story waits when it depends on an open story, when its paths overlap with a running story, or when no slot is free.
 
 ### Branches and worktrees
@@ -383,14 +389,14 @@ Specs: [verification-tiers](../openspec/specs/verification-tiers/spec.md), [veri
 stateDiagram-v2
     direction LR
     [*] --> green
-    green --> busy: a story merged
-    busy --> green: tier 3 passes
+    green --> busy: a story starts to land
+    busy --> green: tier 3 passes, or nothing merged
     busy --> locked: tier 3 fails twice
-    locked --> busy: fix story merged
+    locked --> busy: a fix story lands
     locked --> asked: attempts used up
 
     green: green - stories start and merge
-    busy: busy - tier 3 runs, nothing starts or merges
+    busy: busy - a story lands, nothing else starts or merges
     locked: locked - only a fix story may merge
     asked: asked - stays locked, you decide
 ```
@@ -480,6 +486,7 @@ Drafts wait in `.bobbin/lessons/` until you answer. They never block the archive
 - `--save` writes `bobbin-report.md` into the change folder. Save it before the archive, because the report needs `tasks.md` in its place.
 - Claude Code deletes old transcripts, after 30 days by default. The report then says what is missing.
 - It shows tokens and no cost, because prices change.
+- It shows how much context each step of the conductor re-reads. Above 50,000 tokens it suggests turning off plugins and MCP servers that the run does not need.
 
 See the [sample reports](../README.md#sample-reports).
 
@@ -544,7 +551,15 @@ Specs: [worker-guard](../openspec/specs/worker-guard/spec.md), [verify-gate](../
 
 ## 15. Working on Bobbin
 
+```text
+node --test                          run all tests (no npm install needed)
+claude --plugin-dir <clone>/plugin   load the plugin from a clone
+claude plugin validate plugin        check the plugin
+```
+
 - Changes to Bobbin run with Bobbin. Follow the rules in [`openspec/config.yaml`](../openspec/config.yaml).
 - Run a stable copy of the plugin, never the files a worker edits. Claude Code reads a plugin from a local marketplace in place, so an edit in `plugin/` changes the running plugin in the next session.
 - `plugin/tested-versions.json` names the tested OpenSpec version and the minimum Node.js version.
 - The reasons behind each past change are in its `design.md` under [`openspec/changes/archive/`](../openspec/changes/archive/).
+- **CI.** CI runs on every pull request and on `master`. It runs all tests once on Linux, and on Windows and macOS only the tests that depend on the OS. Mark such a test in its name: `[windows]`, `[posix]` (Linux and macOS) or `[any-os]`; `[windows]` and `[posix]` tests must also skip themselves on the wrong OS.
+- **Release.** To release, raise `version` in `plugin/.claude-plugin/plugin.json`, merge to `master`, wait for CI to pass, then run `claude plugin tag plugin --push`. This creates a draft release on GitHub; publish it there.

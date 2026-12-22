@@ -1,8 +1,8 @@
 'use strict';
 // Integration and merge of story worktrees: `integrate`, `merge` and `commitPlan`. All I/O goes
 // through `deps`; git steps go through git.git([...]). The shared helpers come from epic-start.js
-// and the fix scope and discard from epic-prepare.js. Behavior: openspec/changes/epic-execution
-// (design.md "Subcommands", "Shared tagged-test check", "commit-plan").
+// and the fix scope and discard from epic-prepare.js. Behavior:
+// openspec/specs/epic-execution/spec.md and openspec/specs/commit-messages/spec.md.
 
 const fs = require('fs');
 const path = require('path');

@@ -1,8 +1,8 @@
 'use strict';
 // The numbers of the run report: addUsage sums token counts, compute(data) turns
 // plain data into story rows and run totals (pure), collect(main, change, deps) gathers the data
-// from tasks.md, git, worktrees and the transcripts. Read-only. Rules: openspec/changes/report
-// (design.md decisions 6, 7 and 8; drop-models-json decision 2).
+// from tasks.md, git, worktrees and the transcripts. Read-only. Rules:
+// openspec/specs/run-report/spec.md.
 
 const fs = require('fs');
 const path = require('path');

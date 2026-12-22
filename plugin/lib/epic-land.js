@@ -1,7 +1,7 @@
 'use strict';
 // Lands one story in one call: integrate, tier 2, merge, time check, tier 3. It stops at the first
 // problem and returns the result object of `tier.js land`. All I/O goes through `overrides`; the
-// defaults use the real repository. Behavior: openspec/changes/epic-land (design.md "Result").
+// defaults use the real repository. Behavior: openspec/specs/epic-execution/spec.md ("Landing in one call").
 
 const gitLib = require('./git.js');
 const gate = require('./gate.js');

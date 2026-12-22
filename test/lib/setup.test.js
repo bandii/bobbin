@@ -23,7 +23,7 @@ const YAML = `components:
     tests: none
 `;
 
-function tempHome(t, skills = ['openspec-propose']) {
+function tempHome(t, skills = ['openspec-propose', 'openspec-archive-change']) {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'setup-home-')));
   t.after(() => fs.rmSync(home, {recursive: true, force: true}));
   for (const s of skills) {
@@ -276,4 +276,12 @@ test('@setup-command check changes no file', (t) => {
   check(t, {}, repo);
   assert.equal(git(['status', '--porcelain', '--ignored'], repo), before);
   assert.equal(fs.existsSync(path.join(repo, '.bobbin')), false);
+});
+
+test('one OpenSpec skill alone counts as missing', (t) => {
+  for (const skill of ['openspec-propose', 'openspec-archive-change']) {
+    const r = checkSetup(repoWith(t), {home: tempHome(t, [skill]), run: fakeRun(), nodeVersion: TESTED.node});
+    assert.equal(r.openspec.skills, false, skill);
+    assert.equal(r.machine.find((m) => m.id === 'openspec-skills').state, 'missing', skill);
+  }
 });

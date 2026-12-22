@@ -112,7 +112,7 @@ test('@hooks runSteps stops at the first failure', async () => {
   assert.equal(r.results.length, 2);
 });
 
-test('@hooks a timed-out step is stopped together with its child processes', async () => {
+test('@hooks a timed-out step is stopped together with its child processes [any-os]', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-steps-'));
   const pidFile = path.join(dir, 'grandchild.pid');
   try {
@@ -135,7 +135,7 @@ test('@hooks a timed-out step is stopped together with its child processes', asy
   }
 });
 
-test('@hooks a .cmd step on Windows receives its arguments intact', {skip: process.platform !== 'win32'}, async () => {
+test('@hooks a .cmd step on Windows receives its arguments intact [windows]', {skip: process.platform !== 'win32' && 'Windows only'}, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin steps '));
   try {
     const script = path.join(dir, 'echo-args.cmd');
@@ -186,7 +186,7 @@ test('@tiers a missing program is tried once', async () => {
   assert.match(r.failed.tail, /command not found/);
 });
 
-test('@tiers a step killed by SIGKILL on its first run is rerun and flaky', {skip: process.platform === 'win32'}, async () => {
+test('@tiers a step killed by SIGKILL on its first run is rerun and flaky [posix]', {skip: process.platform === 'win32' && 'Linux and macOS only'}, async () => {
   const dir = tmp();
   try {
     const r = await runSteps([nodeStep('killed', flakyCode(path.join(dir, 'm'), "process.kill(process.pid, 'SIGKILL');"))], {rerun: true});

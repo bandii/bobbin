@@ -556,3 +556,22 @@ test('@report tier.js calls with a quoted script path are counted and timed', ()
     assert.strictEqual(run.split.checkingMs, 3 * MIN);
   }
 });
+
+test('a single story without a key is linked by its brief and counts as building', () => {
+  const d = tmp();
+  conductor(d, 's1', [
+    RUN(at(0)),
+    tool('c1', 'Bash', {command: 'node epic.js discard demo --change demo'}, 'm1', at(5)),
+    result('c1', at(6)),
+  ]);
+  const sub = path.join(d, 's1', 'subagents');
+  // No result block: only the instructions name the story.
+  jsonl(path.join(sub, 'agent-1.jsonl'), [
+    user(brief('demo'), at(1)),
+    asst('w1', 'claude-sonnet-5-5', {input_tokens: 1, output_tokens: 1}, [{type: 'text', text: 'ran out'}], at(4)),
+  ]);
+  fs.writeFileSync(path.join(sub, 'agent-1.meta.json'), JSON.stringify(META('sonnet')));
+  const [run] = T.findRuns(d, 'demo');
+  assert.strictEqual(run.workers[0].story, 'demo');
+  assert.strictEqual(run.split.buildingMs, 3 * 60 * 1000);
+});

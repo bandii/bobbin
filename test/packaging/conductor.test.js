@@ -77,6 +77,16 @@ test('@epic-land resume and fix stories use land', () => {
   assert.match(step6[0], /Stage `full` is a failed fix attempt/);
 });
 
+test('step 1 does not offer planning for a config error, and step 2 lands leftovers after the full run', () => {
+  const {body} = skill();
+  const config = body.split(/\r?\n/).find((l) => l.includes('Exit 1 with `stage: config`')) || '';
+  assert.match(config, /\/bobbin:setup/);
+  assert.match(config, /and stop/);
+  assert.doesNotMatch(config, /Offer/);
+  const step2 = /^2\. \*\*Resume\.\*\*[\s\S]*?(?=^3\. )/m.exec(body);
+  assert.match(step2[0], /only after the full run below has passed/);
+});
+
 test('@epic-execution body names the worker agent and background runs', () => {
   const {body} = skill();
   assert.ok(body.includes('bobbin:bobbin-worker'));

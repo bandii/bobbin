@@ -3,7 +3,7 @@
 //   node report.js <change> [--save]
 // Exit 0 report printed (and saved with --save), 1 unknown change (the known ones are listed),
 // 2 an error or bad arguments. Reads only; --save writes openspec/changes/<change>/bobbin-report.md.
-// Behavior: openspec/changes/report (design.md decisions 1 and 9).
+// Behavior: openspec/specs/run-report/spec.md.
 
 const fs = require('fs');
 const path = require('path');

@@ -52,6 +52,10 @@ Setup SHALL initialize OpenSpec for Claude Code (`openspec init` with Claude Cod
 - **WHEN** `openspec/` exists but `/openspec-propose` and the other OpenSpec skills are not available to Claude Code, and the user agrees
 - **THEN** setup installs the skills machine-wide, the files in `openspec/` stay unchanged, and setup continues
 
+#### Scenario: One skill missing
+- **WHEN** `openspec-propose` is installed and `openspec-archive-change` is not
+- **THEN** setup reports the skills as missing and offers the same command
+
 #### Scenario: Skills declined
 - **WHEN** the skills are missing and the user declines
 - **THEN** setup names the command to run by hand and stops

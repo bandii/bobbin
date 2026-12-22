@@ -1,9 +1,9 @@
 'use strict';
 // Tier 2 (component, per story before merge) and tier 3 (full, per epic after a merge) runs.
-// `runTier2` / `runTier3` return the result object of the tier script (design: "Result and exit
-// code"). All I/O goes through `deps`, so tests can replace any part of it; `defaultDeps()` uses
+// `runTier2` / `runTier3` return the result object of the tier script (spec: "Tier
+// result"). All I/O goes through `deps`, so tests can replace any part of it; `defaultDeps()` uses
 // the real repository. Tier 3 takes the full-run lock (full-lock.js) and starts its deadline there.
-// Behavior: openspec/changes/tiers/specs/verification-tiers/spec.md.
+// Behavior: openspec/specs/verification-tiers/spec.md.
 
 const fs = require('fs');
 const path = require('path');

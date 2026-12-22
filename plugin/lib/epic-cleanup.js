@@ -3,7 +3,7 @@
 // branches, the gate count files, and the parked lessons file `.bobbin/lessons/<change>.md`
 // (reported as `removed.lessons`; it never adds to `needsForce`). Names come from epic-start.js,
 // story removal and gate file handling from epic-prepare.js. Behavior:
-// openspec/changes/go-asks-instead-of-stopping (design 5), openspec/changes/lessons-learned (design 8).
+// openspec/specs/epic-execution/spec.md ("Epic cleanup").
 
 const path = require('path');
 const start = require('./epic-start.js');

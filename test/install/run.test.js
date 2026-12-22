@@ -17,7 +17,7 @@ test('cmd line wraps the whole command for /s', () => {
   assert.equal(cmdLine('C:\\n\\npm.cmd', ['install', '-g', 'x@1']), '"C:\\n\\npm.cmd install -g x@1"');
 });
 
-test('windows shims run through cmd.exe, executables directly', () => {
+test('windows shims run through cmd.exe, executables directly [windows]', { skip: process.platform !== 'win32' && 'Windows only' }, () => {
   const files = new Set(['C:\\n\\npm.cmd', 'C:\\g\\git.exe']);
   const opts = {
     platform: 'win32',
@@ -39,7 +39,7 @@ test('posix runs the command directly', () => {
   assert.deepEqual(spawnPlan(['npm', '--version'], { platform: 'linux' }), { file: 'npm', args: ['--version'], options: {} });
 });
 
-test('npm --version runs on this machine', () => {
+test('npm --version runs on this machine [any-os]', () => {
   const r = realRun(['npm', '--version']);
   assert.ok(r.ok, r.stderr);
   assert.match(r.stdout, /^\d+\.\d+\.\d+/);

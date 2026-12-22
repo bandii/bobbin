@@ -32,6 +32,10 @@ Before any work, the conductor SHALL validate `bobbin.yaml` and the change's sto
 - **WHEN** story validation fails
 - **THEN** nothing is created, the problems are shown, and the run offers its planning step (see change-planning)
 
+#### Scenario: Invalid config
+- **WHEN** `bobbin.yaml` is missing or invalid
+- **THEN** nothing is created, the errors are shown, the run points to `bobbin.yaml` or `/bobbin:setup` and stops, and the planning step is not offered
+
 #### Scenario: Uncommitted change folder
 - **WHEN** `openspec/changes/add-upload/tasks.md` has uncommitted edits in the main checkout and no epic branch exists
 - **THEN** nothing is created, the conductor names the uncommitted files and asks the human to commit them, and the run starts only after they are committed
@@ -55,7 +59,7 @@ The conductor SHALL keep the epic branch checked out in `.bobbin/epics/<change>`
 - **THEN** the epic is in `.bobbin/epics/fix-login` on `bobbin/fix-login` and the story in `.bobbin/worktrees/fix-login` on `bobbin-story/fix-login`, without clashing
 
 ### Requirement: Dispatch rules
-The conductor SHALL dispatch only stories that are to do and whose `Depends` stories are done, and SHALL NOT run two stories at once when their allowed paths overlap. It SHALL start no new worker while a full run is in progress on the epic branch. Each worker SHALL receive the story text, its story ID, the absolute worktree path, the allowed paths, the notes (see "Notes in worker instructions"), the test-tagging instruction with the change name filled in, and notes from earlier failed attempts.
+The conductor SHALL dispatch only stories that are to do and whose `Depends` stories are done, and SHALL NOT run two stories at once when their allowed paths overlap. It SHALL start no new worker while a landing call or a full run is in progress on the epic branch. Each worker SHALL receive the story text, its story ID, the absolute worktree path, the allowed paths, the notes (see "Notes in worker instructions"), the test-tagging instruction with the change name filled in, and notes from earlier failed attempts.
 
 #### Scenario: Overlapping stories
 - **WHEN** two ready stories have overlapping `Paths`
@@ -134,11 +138,15 @@ After a failed attempt the conductor SHALL start a fresh worktree and retry with
 - **THEN** a fresh worker starts with the story's escalator model and the full failure notes
 
 ### Requirement: Resuming a run
-Running `/bobbin:run <change>` when the epic branch exists SHALL continue from it: done stories stay done, a leftover story worktree is inspected and reported before it is resumed or discarded, and the full tier SHALL run on the epic branch before anything is merged.
+Running `/bobbin:run <change>` when the epic branch exists SHALL continue from it: done stories stay done, a leftover story worktree is inspected and reported before it is resumed or discarded, and the full tier SHALL run on the epic branch before anything is merged. A leftover story that the human chose to integrate SHALL land only after that full run has passed.
 
 #### Scenario: Interrupted session
 - **WHEN** a previous session died while a story was running and the user runs the command again
 - **THEN** the conductor inspects the story's worktree, tells the user what it found, runs the full tier, and continues
+
+#### Scenario: Leftover story integrated
+- **WHEN** the human chooses to integrate the leftover worktree of `add-upload.parser`
+- **THEN** the full tier runs on the epic branch first, and the story lands after it has passed
 
 #### Scenario: Epic worktree missing
 - **WHEN** branch `bobbin/add-upload` exists but `.bobbin/epics/add-upload` was deleted

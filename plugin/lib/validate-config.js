@@ -284,7 +284,7 @@ function validateConfig(data, opts = {}) {
               if (!PLACEHOLDERS.includes(m[1])) {
                 error('unknown-placeholder', `${label}: unknown placeholder "{${m[1]}}"; only {id}, {id_safe}, {change} and {change_safe} are allowed`, at);
               } else if (tier !== 'story') {
-                warn('id-outside-story', `${label}: "{${m[1]}}" is only substituted in story steps`, at);
+                warn('id-outside-story', `${label}: "{${m[1]}}" is meant for story steps; ${tier} steps run all their tests, not those of one change`, at);
               }
             }
           }
@@ -334,7 +334,7 @@ function validateConfig(data, opts = {}) {
         error('bad-tests', `Component "${name}": tests must be a list of globs, or "none"`, `${where}.tests`);
       } else out.tests = c.tests;
       if (c.depends_on !== undefined && c.depends_on !== null) {
-        if (!isStringList(c.depends_on)) error('bad-depends-on', `Component "${name}": depends_on must be a list of names or globs`, `${where}.depends_on`);
+        if (!isStringList(c.depends_on)) error('bad-depends-on', `Component "${name}": depends_on must be a list of component names`, `${where}.depends_on`);
         else out.depends_on = c.depends_on;
       }
       for (const p of [...out.paths, ...out.tests]) {

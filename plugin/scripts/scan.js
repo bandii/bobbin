@@ -6,7 +6,7 @@
 // detect and try change no file; validate --file may create .bobbin/.gitignore (ensureBobbinDir).
 // Exit 0 done (try: the step ran, whatever its exit code), 1 validate found errors, 2 cannot run
 // or bad arguments. Internal helper for the bobbin-scan skill, not a user CLI.
-// Behavior: openspec/changes/scan (Decision 5).
+// Behavior: openspec/specs/project-scan/spec.md.
 
 const fs = require('fs');
 const path = require('path');

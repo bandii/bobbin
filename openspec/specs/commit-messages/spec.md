@@ -7,11 +7,11 @@ Defines how Bobbin chooses the text of the commits it makes on the epic branch: 
 ## Requirements
 
 ### Requirement: Conductor writes the message
-The conductor SHALL write the message of each commit that Bobbin makes: the commit of a story and the commit of an edited plan. It SHALL pass the message to the epic script. Workers SHALL NOT write commit messages.
+The conductor SHALL write the message of each commit that Bobbin makes: the commit of a story and the commit of an edited plan. It SHALL pass the message to the script that makes the commit: the landing call of the tier script for a story, and the epic script for a plan. Workers SHALL NOT write commit messages.
 
 #### Scenario: Story commit
 - **WHEN** the worker of `add-upload.parser` returns `RESULT: done`
-- **THEN** the conductor writes a message for the story and passes it to `epic.js integrate`
+- **THEN** the conductor writes a message for the story and passes it to `tier.js land`
 
 #### Scenario: Plan commit
 - **WHEN** the human approves an edit of `tasks.md` on the epic branch
@@ -70,16 +70,16 @@ When the epic script gets no message, it SHALL write a Conventional Commits mess
 - **THEN** the commit subject is `docs(add-upload): edit plan`
 
 ### Requirement: Rejected message
-When a commit fails because a `commit-msg` hook rejects the message, the conductor SHALL read the hook's output, rewrite the message and call the same script step again. This SHALL NOT count as a failed attempt. When the second message is rejected too, the conductor SHALL hold the story and ask the human, or stop in a headless run.
+When a commit fails because a `commit-msg` hook rejects the message, the conductor SHALL read the hook's output, rewrite the message and make the same script call again. This SHALL NOT count as a failed attempt. When the second message is rejected too, the conductor SHALL hold the story and ask the human, or stop in a headless run.
 
 #### Scenario: Hook rejects the first message
-- **WHEN** `integrate` stops at stage `commit` and the output says commitlint rejected the subject case
-- **THEN** the conductor writes a new message that fixes the subject case and runs `integrate` again, and the attempt count stays the same
+- **WHEN** the landing call stops at stage `commit` and the output says commitlint rejected the subject case
+- **THEN** the conductor writes a new message that fixes the subject case and makes the landing call again, and the attempt count stays the same
 
 #### Scenario: Hook rejects twice
 - **WHEN** the hook also rejects the second message
 - **THEN** the conductor holds the story, shows the hook output, and asks the human
 
 #### Scenario: Other commit failure
-- **WHEN** `integrate` stops at stage `commit` and the output does not come from a `commit-msg` hook
+- **WHEN** the landing call stops at stage `commit` and the output does not come from a `commit-msg` hook
 - **THEN** the attempt is failed, as before

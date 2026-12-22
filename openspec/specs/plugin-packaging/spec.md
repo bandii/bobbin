@@ -94,7 +94,7 @@ The plugin SHALL ship a `tested-versions.json` that names the OpenSpec version i
 - **THEN** it obtains one version string for `openspec` and a minimum version for `node`
 
 ### Requirement: Internal plugin scripts
-The plugin SHALL contain a tier script that the conductor calls for tiers 2 and 3. It and any other plugin script that is not a hook SHALL be started only by the plugin's own skills and commands, SHALL run once and exit, and SHALL keep no state between calls, except the planning step's copy of `tasks.md` and the parked lessons in `.bobbin/`. Such scripts are helpers of the conductor, not the CLI or runner the part inventory rules out.
+The plugin SHALL contain a tier script that the conductor calls to land a story and to run tier 3. It and any other plugin script that is not a hook SHALL be started only by the plugin's own skills and commands, SHALL run once and exit, and SHALL keep no state between calls, except the planning step's copy of `tasks.md` and the parked lessons in `.bobbin/`. Such scripts are helpers of the conductor, not the CLI or runner the part inventory rules out.
 
 #### Scenario: Tier script is internal
 - **WHEN** the tier script finishes a tier 3 run
@@ -112,7 +112,7 @@ The plugin SHALL contain a stories script that the planning step and the conduct
 - **THEN** its result lists `tasks.md` as uncommitted
 
 ### Requirement: Epic script
-The plugin SHALL contain an epic script that the conductor calls for the exact git and `tasks.md` steps of a run: start, ready stories, prepare, integrate, merge, discard, committing an edited plan and parking lessons. `/bobbin:go` SHALL call it for parked lessons and for the cleanup of a finished change. It SHALL take change and story IDs, a commit message for integrate and for committing a plan, and the text and topic of a lesson, never paths. It SHALL print one result and exit.
+The plugin SHALL contain an epic script that the conductor calls for the exact git and `tasks.md` steps of a run: start, ready stories, prepare, discard, committing an edited plan and parking lessons. It SHALL also offer integrate and merge as single steps; in a run, the landing call of the tier script does these two. `/bobbin:go` SHALL call it for parked lessons and for the cleanup of a finished change. It SHALL take change and story IDs, a commit message for integrate and for committing a plan, and the text and topic of a lesson, never paths. It SHALL print one result and exit.
 
 #### Scenario: Epic script on a fresh machine
 - **WHEN** the epic script is started on a machine that has Node.js but has never run `npm install` for the plugin
@@ -123,7 +123,7 @@ The plugin SHALL contain an epic script that the conductor calls for the exact g
 - **THEN** it prints a result with an error, changes nothing, and exits with the error code
 
 #### Scenario: Message passed
-- **WHEN** the conductor runs `epic.js integrate add-upload.parser --change add-upload --message "feat(add-upload): parse upload headers"`
+- **WHEN** someone runs `epic.js integrate add-upload.parser --change add-upload --message "feat(add-upload): parse upload headers"`
 - **THEN** the story commit has that subject and the `Story: add-upload.parser` trailer
 
 #### Scenario: Empty message
@@ -169,7 +169,7 @@ The plugin SHALL contain a go script that `/bobbin:go` calls to find the next st
 - **THEN** it prints a result with an error, changes nothing, and exits with the error code
 
 ### Requirement: Setup script
-The plugin SHALL contain a setup script that `/bobbin:setup` calls. Its check SHALL read the machine prerequisites, OpenSpec, the story rule, `.bobbin/`, `bobbin.yaml`, permission rules and MCP servers, print one result and exit. The check SHALL change no file. Only a separate call SHALL write, and it SHALL write only `.bobbin/.gitignore`. The script SHALL take server names only, never paths or free text.
+The plugin SHALL contain a setup script that `/bobbin:setup` calls. Its check SHALL read the machine prerequisites, OpenSpec, the story and lessons rules, `.bobbin/`, `bobbin.yaml`, permission rules and MCP servers, print one result and exit. The check SHALL change no file. Only a separate call SHALL write, and it SHALL write only `.bobbin/.gitignore`. The script SHALL take server names only, never paths or free text.
 
 #### Scenario: Check changes nothing
 - **WHEN** the setup script checks a repository without OpenSpec, `bobbin.yaml` or `.bobbin/`

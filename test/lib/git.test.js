@@ -30,7 +30,7 @@ function tempRepo() {
   return dir;
 }
 
-test('@hooks mainCheckout is the same from the main checkout and a linked worktree', (t) => {
+test('@hooks mainCheckout is the same from the main checkout and a linked worktree [any-os]', (t) => {
   const repo = tempRepo();
   t.after(() => fs.rmSync(repo, {recursive: true, force: true}));
   const wt = path.join(repo, '.bobbin', 'worktrees', 'demo');

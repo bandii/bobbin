@@ -2,7 +2,7 @@
 // Go script: prints the next step of a change (or of every active change) as ONE JSON line.
 //   node go.js [<change>]
 // Read-only. Exit 0 for a result (also `unknown` and `archived`), 2 for bad arguments or no
-// git repository. Behavior: openspec/changes/guided-flow/design.md (decisions 2-3).
+// git repository. Behavior: openspec/specs/guided-flow/spec.md.
 
 const CHANGE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 

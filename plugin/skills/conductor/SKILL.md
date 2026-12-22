@@ -88,16 +88,17 @@ When `AskUserQuestion` is not available or returns no answer, the lines stay par
 ## Steps
 
 1. **Start.** Run `epic.js start <change>`, adding `--hint <the hint>` when one was given. A bad hint is exit 2.
-   - Exit 1 with `stage: stories` (or `config`): show the errors. Offer the planning skill (`bobbin:planning`) to fix the stories. After it runs, ask the human to commit the change folder, then stop.
+   - Exit 1 with `stage: config`: show the errors, point to `bobbin.yaml` or `/bobbin:setup`, and stop. The planning skill cannot fix the config.
+   - Exit 1 with `stage: stories`: show the errors. Offer the planning skill (`bobbin:planning`) to fix the stories. After it runs, ask the human to commit the change folder, then stop.
    - Exit 1 with `stage: uncommitted`: name the files and ask the human to commit them, then stop.
    - Exit 2: report the `error` and stop.
    - Otherwise say the branch, the limit and the `note` if there is one, and show the warnings. Then read `conductorNotes` as described in "Notes from bobbin.yaml".
    - When `parkedLessons` is not empty: in an interactive session, ask about the lines as described in "Lessons" before the first worker starts. Headless, leave them parked.
 2. **Resume.** Only when `resumed` is true.
    - A story worktree whose `leftover` has no changes and no commits ahead: run `discard`. Say so.
-   - A story worktree with work: show its `leftover` (changed files, commits ahead, whether the gate budget is exhausted) and ask the human to integrate it or discard it. Integrate means landing it as in step 4, with `tier.js land`. If that call exits 3 (waiting), handle it as in "A waiting full run". If the budget is exhausted, it is a failed attempt.
+   - A story worktree with work: show its `leftover` (changed files, commits ahead, whether the gate budget is exhausted) and ask the human to integrate it or discard it. For discard, run `discard`. For integrate, keep the worktree for now: the story lands with `tier.js land` as in step 4, but only after the full run below has passed. If the budget is exhausted, it is a failed attempt.
    - Each entry of `fixes`: report it and run `discard`. The first full run finds the lock again.
-   - Then run `tier.js full <change>` (step 4) and wait. Nothing merges and no worker starts before it ends. If it waits (exit 3), handle it as in "A waiting full run" and wait again. If it fails, go to step 6.
+   - Then run `tier.js full <change>` (step 4) and wait. Nothing merges and no worker starts before it ends. If it waits (exit 3), handle it as in "A waiting full run" and wait again. If it fails, go to step 6; stories to integrate wait until the epic is unlocked. If it passes, land the stories to integrate first, one at a time, then go to step 3.
 3. **Dispatch.** Do not dispatch while a `land` call or tier 3 runs or the epic is locked, except fix stories.
    - Run `epic.js ready <change> --running <ids with a live worker> --held <held ids> --limit <limit>`. If `done` is true, go to step 9. If `stuck` is true and nothing runs, ask what to do (step 7).
    - For each id in `dispatch`: run `epic.js prepare <id> --change <change>`. Take the model for this attempt: `model.worker` for the first `retries.worker` attempts, then `model.escalator`. Read `retries` from `bobbin.yaml` in the main checkout. Say which story starts and which model you chose.

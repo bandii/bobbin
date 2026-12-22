@@ -1,5 +1,5 @@
 ---
-description: Take a change from an idea to its archive, one step per call, and ask before each step that changes the repository
+description: Take a change from an idea to its archive, step by step, and stop for your commit, review and decisions
 argument-hint: [change | file | text]
 ---
 
@@ -29,7 +29,7 @@ For a change, run `go.js <change>` and act on its `step`. After each step, run `
 | `run` | Call the skill `bobbin:conductor` with the change (with `resume: true` it continues the run). Then check again. |
 | `review` | Say the epic is ready. Suggest a pull request from `bobbin/<change>`. Then ask with `AskUserQuestion`: "I merged it, archive now" or "Stop". With "merged", check again. With "stop", end. |
 | `archive-blocked` | Show `problems`. When the only problem is the unmerged epic branch, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/epic.js" cleanup <change> --dry-run` and show `lost`. Ask: "It was squash-merged, clean up and archive" or "Stop". With the first answer, run `epic.js cleanup <change> --force` and check again. Otherwise end. |
-| `archive` | When `parkedLessons` is not empty, first ask about the lines: one `AskUserQuestion` question per line, at most four per call, options "Add" and "Drop", and "Other" is the edit. Write the added and edited lines into `openspec/lessons.md` under their `## <topic>` heading (start a new memo with `# Lessons learned (written by Bobbin, edit freely)`), then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/epic.js" lessons <change> --clear`. When `owned` is false, say that stories cannot change `openspec/lessons.md` and setup warns about it. Then go on. Offer to run `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.js" <change> --save`. Call the skill `openspec-archive-change` with the change. Run the cleanup step. Ask the human to commit the report, the archive and `openspec/lessons.md` together. End. |
+| `archive` | When `parkedLessons` is not empty, first ask about the lines: one `AskUserQuestion` question per line, at most four per call, options "Add" and "Drop", and "Other" is the edit. Write the added and edited lines into `openspec/lessons.md` under their `## <topic>` heading (start a new memo with `# Lessons learned (written by Bobbin, edit freely)`). Remove the `[<topic>]` prefix, keep `(<change>, <date>)`, and replace an existing line that says the same thing. Above 30 lesson lines, say so and name the oldest lines as candidates to remove. Then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/epic.js" lessons <change> --clear`. When `owned` is false, say that stories cannot change `openspec/lessons.md` and setup warns about it. Then go on. Offer to run `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.js" <change> --save`. Call the skill `openspec-archive-change` with the change. Run the cleanup step. Ask the human to commit the report, the archive and `openspec/lessons.md` together. End. |
 
 Call every skill with the `Skill` tool. Do not run the script again between the report and the archive.
 

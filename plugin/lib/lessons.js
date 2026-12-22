@@ -2,7 +2,7 @@
 // Parked lessons: lines the conductor drafted and the human has not answered yet. They live in
 // .bobbin/lessons/<change>.md of the main checkout, one line each:
 //   - [<topic>] <text> (<change>, <YYYY-MM-DD>)
-// Behavior: openspec/changes/lessons-learned (design.md decision 4).
+// Behavior: openspec/specs/lessons-learned/spec.md.
 
 const fs = require('fs');
 const path = require('path');

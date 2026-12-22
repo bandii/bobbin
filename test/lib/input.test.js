@@ -16,7 +16,7 @@ test('unknown fields parse and are kept', () => {
   assert.deepEqual(input.something_new, { a: 1 });
 });
 
-test('cwd is normalized', () => {
+test('cwd is normalized [any-os]', () => {
   const input = parseHookInput(JSON.stringify({ cwd: process.platform === 'win32' ? 'c:\\repo\\x' : '/repo/x/' }));
   assert.equal(input.cwd, process.platform === 'win32' ? 'C:/repo/x' : '/repo/x');
 });

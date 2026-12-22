@@ -274,7 +274,7 @@ function detectProjects(files, readFile) {
             questions.push({
                 component: p.name,
                 kind: 'untaggable',
-                message: `The test framework of ${p.file} is not one of xUnit, NUnit, MSTest, Vitest, Jest, node:test, pytest or Go; tests cannot be selected by story ID`,
+                message: `The test framework of ${p.file} is not one of xUnit, NUnit, MSTest, Vitest, Jest, node:test, pytest or Go; tests cannot be selected by their change tag`,
                 options: [],
             });
         }

@@ -185,6 +185,10 @@ function escapeRe(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+// Whether a story ID is of the change: the change name itself (a single story without a key) or
+// `<change>.<key>`.
+const ofChange = (id, change) => id === change || id.startsWith(`${change}.`);
+
 function storyLines(text) {
   const out = [];
   for (const line of String(text).split(/\r?\n/)) {
@@ -222,12 +226,11 @@ function workerRecord(entries, change, meta, file) {
   // Lines copied in before the brief (queued_command attachments) are not part of the attempt.
   if (briefEntry && typeof briefEntry.timestamp === 'string') sum.start = briefEntry.timestamp;
   const brief = messageText(briefEntry);
-  const prefix = `${change}.`;
-  let story = storyLines(brief).find((s) => s.startsWith(prefix)) || null;
+  let story = storyLines(brief).find((s) => ofChange(s, change)) || null;
   const finalText = lastAssistantText(entries);
   if (!story) {
     const fromFinal = storyLines(finalText);
-    story = fromFinal.filter((s) => s.startsWith(prefix)).pop() || fromFinal.pop() || null;
+    story = fromFinal.filter((s) => ofChange(s, change)).pop() || fromFinal.pop() || null;
   }
   let result = 'none';
   const rm = [...finalText.matchAll(/^RESULT:\s*(done|failed|blocked)\b/gm)].pop();
@@ -589,7 +592,7 @@ function findRuns(dir, change) {
       }
       rec.workers.sort((a, b) => String(a.start).localeCompare(String(b.start)));
     }
-    const mine = rec.workers.filter((w) => !w.story || w.story.startsWith(`${change}.`));
+    const mine = rec.workers.filter((w) => !w.story || ofChange(w.story, change));
     Object.assign(rec, runTiming(entries, change, mine, rec, landedChecks));
     sessions.push(rec);
   }

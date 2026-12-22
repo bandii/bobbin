@@ -1,8 +1,8 @@
 'use strict';
 // Story worktrees and the worker brief: `prepare`, `discard`, the brief builder and the gate-file
 // cleanup. All I/O goes through `deps`; git steps go through git.git([...]). The shared helpers
-// (paths, stories, models) come from epic-start.js. Behavior: openspec/changes/epic-execution
-// (design.md "Subcommands", "Worker brief", "Gate counter matching").
+// (paths, stories, models) come from epic-start.js. Behavior:
+// openspec/specs/epic-execution/spec.md and openspec/specs/epic-lock/spec.md.
 
 const fs = require('fs');
 const path = require('path');
