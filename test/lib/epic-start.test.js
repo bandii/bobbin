@@ -165,8 +165,55 @@ test('@epic-execution story across components takes the strongest models', () =>
   assert.deepEqual(E.storyModels(cfg(), ['src/a/x.js', 'src/b/**']), {worker: 'sonnet', escalator: 'opus'});
 });
 
-test('@epic-execution fix story models are the fixer for every attempt', () => {
-  assert.deepEqual(E.fixModels(cfg()), {worker: 'opus', escalator: 'opus'});
+test('@epic-execution @component-fixer fix story models are the fixer for every attempt', () => {
+  assert.deepEqual(E.fixModels(cfg(), ['src/a/**']), {component: null, worker: 'opus', escalator: 'opus'});
+});
+
+test('@component-fixer fixModels takes the strongest own fixer and ignores components without one', () => {
+  const c = cfg();
+  c.components.a.ownFixer = 'haiku';
+  c.components.b.ownFixer = 'sonnet';
+  assert.equal(E.fixModels(c, ['src/a/x.js']).component, 'haiku');
+  assert.equal(E.fixModels(c, ['src/a/x.js', 'src/b/**']).component, 'sonnet');
+  assert.equal(E.fixModels(c, ['src/a/x.js', 'src/c/**']).component, 'haiku');
+  assert.equal(E.fixModels(c, ['src/c/**']).component, null);
+  assert.deepEqual(E.fixModels(c, ['src/b/**']), {component: 'sonnet', worker: 'opus', escalator: 'opus'});
+});
+
+test('@component-fixer fixModels without paths has no component fixer', () => {
+  const c = cfg();
+  c.components.a.ownFixer = 'haiku';
+  assert.equal(E.fixModels(c).component, null);
+  assert.equal(E.fixModels(c, null).component, null);
+  assert.equal(E.fixModels(c, []).component, null);
+});
+
+function withWarnings(warnings) {
+  const real = require('../../plugin/lib/validate-config.js').checkConfig;
+  return {checkConfig: (main) => ({...real(main), warnings})};
+}
+
+test('@component-fixer start returns the same-fixer warning', () => {
+  const dir = tempRepo();
+  try {
+    const same = {code: 'same-fixer', message: 'same', where: 'components.app.models.fixer'};
+    const r = E.start(dir, 'demo', {}, withWarnings([{code: 'unowned-file', message: 'x', where: 'components'}, same]));
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.deepEqual(r.warnings.slice(0, 1), [same]);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('@component-fixer start does not return other config warnings', () => {
+  const dir = tempRepo();
+  try {
+    const r = E.start(dir, 'demo', {}, withWarnings([{code: 'unowned-file', message: 'x', where: 'components'}]));
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.warnings.some((w) => w.code === 'unowned-file'), false);
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('@epic-execution a fix ID resolves to a fix story', () => {

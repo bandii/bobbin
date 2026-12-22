@@ -21,13 +21,13 @@ Paths: plugin/lib/epic-start.js, plugin/lib/epic-prepare.js, test/lib/epic-start
 Depends: config
 Acceptance: `epic.js prepare <change>.fix-<n>` returns the component fixer of the last merged story in `model.component`, and `epic.js start` returns the `same-fixer` warnings
 
-- [ ] 2.1 In `plugin/lib/epic-start.js`, change `fixModels` to `fixModels(config, paths)` with the result of design decision 3. Use the strongest `ownFixer` of the components from `storyComponents`. Without paths, `component` is `null`.
+- [x] 2.1 In `plugin/lib/epic-start.js`, change `fixModels` to `fixModels(config, paths)` with the result of design decision 3. Use the strongest `ownFixer` of the components from `storyComponents`. Without paths, `component` is `null`.
 
   Verify in `test/lib/epic-start.test.js` with `@component-fixer fixModels takes the strongest own fixer and ignores components without one` and `@component-fixer fixModels without paths has no component fixer`. Update the existing test of `fixModels`.
-- [ ] 2.2 In `plugin/lib/epic-prepare.js`, find the last merged story of the change for a fix story (design decision 1) and pass its `paths` to `fixModels`.
+- [x] 2.2 In `plugin/lib/epic-prepare.js`, find the last merged story of the change for a fix story (design decision 1) and pass its `paths` to `fixModels`.
 
   Verify in `test/lib/epic-prepare.test.js` in a temp repo, with commits that carry `Story:` trailers on the epic branch: `@component-fixer prepare takes the fixer from the last merged story`, `@component-fixer prepare skips fix stories and other changes` and `@component-fixer prepare without a merged story has no component fixer`. Update the existing test of the fix story's `model`.
-- [ ] 2.3 In `start`, add the `same-fixer` warnings of `checkConfig` before the story warnings, and no other config warning.
+- [x] 2.3 In `start`, add the `same-fixer` warnings of `checkConfig` before the story warnings, and no other config warning.
 
   Verify in `test/lib/epic-start.test.js` with `@component-fixer start returns the same-fixer warning` and `@component-fixer start does not return other config warnings`.
 
