@@ -5,18 +5,19 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { parseStories } = require('./stories.js');
-const { checkChange } = require('./validate-stories.js');
-const { checkArchive, activeChanges } = require('./archive.js');
+const {parseStories} = require('./stories.js');
+const {checkChange} = require('./validate-stories.js');
+const {checkArchive, activeChanges} = require('./archive.js');
 const gitLib = require('./git.js');
 
-const { skillsInstalled } = require('./skills.js');
+const {skillsInstalled} = require('./skills.js');
+const {readParked} = require('./lessons.js');
 
 // Whether the tasks of a tasks.md text are all ticked: { any, unticked }.
 function taskState(markdown) {
   const parsed = parseStories('x', markdown);
   const tasks = [...parsed.outside, ...parsed.stories.flatMap((s) => s.tasks)];
-  return { any: tasks.length > 0, unticked: tasks.some((t) => !t.done) };
+  return {any: tasks.length > 0, unticked: tasks.some((t) => !t.done)};
 }
 
 // tasks.md of the epic branch, or null when the branch has none.
@@ -32,12 +33,15 @@ function archivedFolder(repo, change) {
   const dir = path.join(repo, 'openspec', 'changes', 'archive');
   if (!fs.existsSync(dir)) return null;
   const re = /^\d{4}-\d{2}-\d{2}-(.+)$/;
-  const hit = fs.readdirSync(dir, { withFileTypes: true })
+  const hit = fs.readdirSync(dir, {withFileTypes: true})
     .filter((e) => e.isDirectory())
     .map((e) => e.name)
     .sort()
     .reverse()
-    .find((n) => { const m = re.exec(n); return m && m[1] === change; });
+    .find((n) => {
+      const m = re.exec(n);
+      return m && m[1] === change;
+    });
   return hit ? `openspec/changes/archive/${hit}` : null;
 }
 
@@ -47,46 +51,48 @@ function nextStep(cwd, change, options = {}) {
   const repo = gitLib.topLevel(cwd);
   const epicName = `bobbin/${change}`;
   const exists = gitLib.branchExists(epicName, repo);
-  const epic = { exists, merged: exists ? gitLib.isMerged(epicName, repo) : false };
-  const result = { found: 'active', change, step: null, epic };
-  const withSkills = (step) => ({ ...result, step, skills: skillsInstalled(repo, home) });
+  const epic = {exists, merged: exists ? gitLib.isMerged(epicName, repo) : false};
+  const result = {found: 'active', change, step: null, epic};
+  const withSkills = (step) => ({...result, step, skills: skillsInstalled(repo, home)});
 
   const changeDir = path.join(repo, 'openspec', 'changes', change);
   if (!fs.existsSync(changeDir) || change === 'archive') {
     const archivedAs = archivedFolder(repo, change);
-    if (archivedAs) return { ...result, found: 'archived', archivedAs };
-    return { ...result, found: 'unknown' };
+    if (archivedAs) return {...result, found: 'archived', archivedAs};
+    return {...result, found: 'unknown'};
   }
+
+  result.parkedLessons = readParked(repo, change); // active changes only
 
   const tasksFile = path.join(changeDir, 'tasks.md');
   if (!fs.existsSync(tasksFile)) return withSkills('propose'); // 1
 
   const checked = checkChange(repo, change);
-  if (!checked.ok) return { ...result, step: 'stories', errors: checked.errors }; // 2
+  if (!checked.ok) return {...result, step: 'stories', errors: checked.errors}; // 2
 
   const prefix = `openspec/changes/${change}/`;
   const uncommitted = gitLib.changedFiles(repo).filter((f) => f.startsWith(prefix));
-  if (uncommitted.length) return { ...result, step: 'commit', uncommitted }; // 3
+  if (uncommitted.length) return {...result, step: 'commit', uncommitted}; // 3
 
   const checkoutOpen = taskState(fs.readFileSync(tasksFile, 'utf8')).unticked;
   if (exists && !epic.merged) {
     const md = epicTasks(repo, change);
     if (md !== null) {
       const onEpic = taskState(md);
-      if (onEpic.unticked) return { ...result, step: 'run', resume: true }; // 4
-      if (onEpic.any && checkoutOpen) return { ...result, step: 'review' }; // 5
+      if (onEpic.unticked) return {...result, step: 'run', resume: true}; // 4
+      if (onEpic.any && checkoutOpen) return {...result, step: 'review'}; // 5
     }
   }
-  if (checkoutOpen) return { ...result, step: 'run', resume: exists }; // 6
+  if (checkoutOpen) return {...result, step: 'run', resume: exists}; // 6
 
   const problems = checkArchive(repo, change);
-  if (problems.length) return { ...result, step: 'archive-blocked', problems }; // 7
+  if (problems.length) return {...result, step: 'archive-blocked', problems}; // 7
   return withSkills('archive'); // 8
 }
 
 // [{ change, step }] for every active change.
 function listChanges(cwd, options = {}) {
-  return activeChanges(cwd).map((change) => ({ change, step: nextStep(cwd, change, options).step }));
+  return activeChanges(cwd).map((change) => ({change, step: nextStep(cwd, change, options).step}));
 }
 
-module.exports = { nextStep, listChanges };
+module.exports = {nextStep, listChanges};

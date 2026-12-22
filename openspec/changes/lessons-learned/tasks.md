@@ -40,7 +40,7 @@ Depends: lessons-script
 Paths: plugin/lib/go.js, test/lib/go.test.js
 Acceptance: every `go.js <change>` result for an active change has `parkedLessons`
 
-- [ ] 4.1 In `nextStep` of `plugin/lib/go.js`, add `parkedLessons` to the result of an active change (design decision 5). Results for an archived or unknown change do not have it.
+- [x] 4.1 In `nextStep` of `plugin/lib/go.js`, add `parkedLessons` to the result of an active change (design decision 5). Results for an archived or unknown change do not have it.
 
   Verify with tests in `test/lib/go.test.js`, named `@lessons-learned.go-script ...`: a change at the `archive` step with one parked line returns it; a change at the `run` step returns `[]` without a parked file; an unknown change has no `parkedLessons`.
 
