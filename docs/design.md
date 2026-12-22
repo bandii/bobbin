@@ -208,7 +208,7 @@ skills:
 
 What to know:
 
-- **Every tracked file belongs to a component.** Every component names its `tests` or says `tests: none`.
+- **A file outside every component is allowed.** Setup warns about it (`unowned-file`), and stories cannot change it. Every component names its `tests` or says `tests: none`.
 - **Commands are argument arrays**, not shell strings. `windows` and `macos` replace `cmd` on that platform. A step stops after `timeout_minutes` (default 10).
 - **`{change}`** is the change name. `{change_safe}` uses `_` for other characters, for pytest.
 - **Models** are `haiku`, `sonnet`, `opus` or `fable`. A story over several components uses the strongest model among them.
@@ -429,6 +429,7 @@ Specs: [failure-dialogue](../openspec/specs/failure-dialogue/spec.md), [epic-exe
 stateDiagram-v2
     direction TB
     [*] --> propose: new idea
+    propose --> config: bobbin.yaml not valid
     propose --> stories: stories not valid
     propose --> commit: stories valid
     stories --> commit: fixed
@@ -438,6 +439,7 @@ stateDiagram-v2
     archive --> [*]: you commit the archive
 
     propose: propose - OpenSpec writes the change
+    config: config - you fix bobbin.yaml
     stories: stories - the planning step fixes them
     commit: commit - asks you to commit the plan
     run: run - the conductor builds, or resumes
@@ -450,6 +452,7 @@ The script takes the first line that fits:
 | If | Step |
 |---|---|
 | the change has no `tasks.md` | `propose` |
+| `bobbin.yaml` is not valid | `config` |
 | the stories are not valid | `stories` |
 | the change folder is not committed | `commit` |
 | the epic branch has open stories | `run` (resume) |

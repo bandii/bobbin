@@ -55,18 +55,24 @@ test('a non-map config is rejected', () => {
 
 // --- 2.2 components ---------------------------------------------------------------------------
 
-test('unowned tracked file fails and is named', () => {
+test('@ownership-check-scope unowned tracked file warns and is named', () => {
   const r = validateConfig(example(), opts({trackedFiles: [...TRACKED, 'tools/gen/main.go']}));
-  assert.deepEqual(codes(r.errors), ['unowned-file']);
-  assert.match(r.errors[0].message, /tools\/gen\/main\.go/);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.errors, []);
+  const w = r.warnings.filter((x) => x.code === 'unowned-file');
+  assert.equal(w.length, 1);
+  assert.match(w[0].message, /tools\/gen\/main\.go/);
+  assert.match(w[0].message, /stories cannot change them/);
 });
 
-test('unowned list is capped at 20 with a count', () => {
+test('@ownership-check-scope unowned list is capped at 20 with a count', () => {
   const extra = Array.from({length: 25}, (_, i) => `tools/f${i}.txt`);
   const r = validateConfig(example(), opts({trackedFiles: [...TRACKED, ...extra]}));
-  assert.match(r.errors[0].message, /^25 tracked file/);
-  assert.match(r.errors[0].message, /and 5 more/);
-  assert.doesNotMatch(r.errors[0].message, /f20\.txt/);
+  assert.deepEqual(r.errors, []);
+  const msg = r.warnings.find((x) => x.code === 'unowned-file').message;
+  assert.match(msg, /^25 tracked file/);
+  assert.match(msg, /and 5 more/);
+  assert.doesNotMatch(msg, /f20\.txt/);
 });
 
 test('trackedFiles null skips the ownership check', () => {
@@ -316,21 +322,24 @@ test('checkConfig: YAML syntax error reports its line', (t) => {
   assert.match(r.errors[0].message, /^bobbin\.yaml line \d+: /);
 });
 
-test('checkConfig: owned tracked files pass, a tracked file outside every component fails', (t) => {
-  const yaml = 'notes: { file: docs/notes.md }\ncomponents:\n  app:\n    paths: ["src/**"]\n    tests: none\n  repo:\n    paths: ["*", "docs/**"]\n    tests: none\n';
-  const repo = tempRepo({'bobbin.yaml': yaml, 'src/a.js': '', 'docs/notes.md': '', 'README.md': ''});
+test('@ownership-check-scope checkConfig without ownership gives no unowned warning', (t) => {
+  const yaml = 'components:\n  app:\n    paths: ["src/**"]\n    tests: none\n';
+  const repo = tempRepo({'bobbin.yaml': yaml, 'src/a.js': '', 'README.md': ''});
   t.after(() => fs.rmSync(repo, {recursive: true, force: true}));
-  // an untracked file outside every component does not count
-  fs.mkdirSync(path.join(repo, 'tmp'));
-  fs.writeFileSync(path.join(repo, 'tmp', 'scratch.txt'), '');
-  assert.deepEqual(checkConfig(repo).errors, []);
-
-  fs.mkdirSync(path.join(repo, 'tools'));
-  fs.writeFileSync(path.join(repo, 'tools', 'gen.js'), '');
-  git(repo, 'add', 'tools/gen.js');
   const r = checkConfig(repo);
-  assert.deepEqual(codes(r.errors), ['unowned-file']);
-  assert.match(r.errors[0].message, /tools\/gen\.js/);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.warnings, []);
+});
+
+test('@ownership-check-scope checkConfig with ownership warns about the unowned file', (t) => {
+  const yaml = 'components:\n  app:\n    paths: ["src/**"]\n    tests: none\n';
+  const repo = tempRepo({'bobbin.yaml': yaml, 'src/a.js': '', 'README.md': ''});
+  t.after(() => fs.rmSync(repo, {recursive: true, force: true}));
+  const r = checkConfig(repo, {ownership: true});
+  assert.equal(r.ok, true);
+  assert.deepEqual(codes(r.warnings), ['unowned-file']);
+  assert.match(r.warnings[0].message, /README\.md/);
 });
 
 // --- worker-mcp: the mcp setting ----------------------------------------------------------------

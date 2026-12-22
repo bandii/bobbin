@@ -255,6 +255,14 @@ test('@setup-command mcp: missing, unlisted and none', (t) => {
   assert.equal(check(t, {}, repo).mcp, null);
 });
 
+test('@ownership-check-scope checkSetup reports an unowned file as a config warning', (t) => {
+  const yamlText = 'components:\n  app:\n    paths: ["src/**"]\n    tests: none\n';
+  const repo = repoWith(t, {'bobbin.yaml': yamlText, 'src/a.js': 'x\n'});
+  const r = check(t, {}, repo);
+  assert.equal(r.config.ok, true);
+  assert.ok(r.config.warnings.some((w) => w.code === 'unowned-file'));
+});
+
 test('@setup-command check changes no file', (t) => {
   const repo = repoWith(t);
   const before = git(['status', '--porcelain', '--ignored'], repo);

@@ -177,6 +177,39 @@ test('@guided-flow row 8: a finished change gives archive, with skills', (t) => 
   assert.deepEqual(r.skills, {propose: false, archive: true});
 });
 
+test('@ownership-check-scope a step cmd that is a string gives config, not stories', (t) => {
+  const repo = repoWith(t, {demo: TASKS(false)});
+  fs.writeFileSync(path.join(repo, 'bobbin.yaml'), `components:
+  all:
+    paths: ["**"]
+    tests: none
+    story:
+      - name: test
+        cmd: node --test
+`);
+  git(['add', '-A'], repo);
+  git(['commit', '-q', '-m', 'bad config'], repo);
+  const r = step(repo, 'demo', tempHome(t));
+  assert.equal(r.step, 'config');
+  assert.ok(r.errors.length > 0);
+  assert.equal(r.errors[0].code, 'shell-string');
+});
+
+test('@ownership-check-scope an unowned tracked file on a merged, ticked change gives archive', (t) => {
+  const repo = repoWith(t, {demo: TASKS(true, 'Paths: src/**\n')});
+  fs.writeFileSync(path.join(repo, 'bobbin.yaml'), `components:
+  app:
+    paths: ["src/**"]
+    tests: none
+`);
+  fs.writeFileSync(path.join(repo, 'stray.txt'), 'x\n');
+  git(['add', '-A'], repo);
+  git(['commit', '-q', '-m', 'unowned file'], repo);
+  git(['branch', 'bobbin/demo'], repo);
+  const r = step(repo, 'demo', tempHome(t));
+  assert.equal(r.step, 'archive');
+});
+
 test('@guided-flow an archived folder gives found archived, a missing change gives unknown', (t) => {
   const repo = repoWith(t, {});
   fs.mkdirSync(path.join(repo, 'openspec', 'changes', 'archive', '2026-01-01-demo'), {recursive: true});

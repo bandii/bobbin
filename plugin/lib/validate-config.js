@@ -368,9 +368,9 @@ function validateConfig(data, opts = {}) {
       if (unowned.length) {
         const shown = unowned.slice(0, MAX_LISTED_FILES).map((f) => `  ${f}`).join('\n');
         const more = unowned.length > MAX_LISTED_FILES ? `\n  ... and ${unowned.length - MAX_LISTED_FILES} more` : '';
-        error(
+        warn(
           'unowned-file',
-          `${unowned.length} tracked file(s) belong to no component; add them to a component's paths:\n${shown}${more}`,
+          `${unowned.length} tracked file(s) belong to no component; stories cannot change them. Add them to a component's paths to let stories change them:\n${shown}${more}`,
           'components',
         );
       }
@@ -408,9 +408,9 @@ function checkConfig(repoRoot, opts = {}) {
     const at = loaded.line ? ` line ${loaded.line}` : '';
     return fail('config-invalid', `${CONFIG_FILE}${at}: ${loaded.message}`);
   }
-  let trackedFiles;
+  let trackedFiles = null;
   try {
-    trackedFiles = listTrackedFiles(repoRoot);
+    if (opts.ownership) trackedFiles = listTrackedFiles(repoRoot);
   } catch (err) {
     const detail = (err.stderr && String(err.stderr).trim()) || err.message;
     return fail('git-failed', `Could not list tracked files with "git ls-files": ${detail}`);

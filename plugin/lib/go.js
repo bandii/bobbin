@@ -7,6 +7,7 @@ const os = require('os');
 const path = require('path');
 const {parseStories} = require('./stories.js');
 const {checkChange} = require('./validate-stories.js');
+const {checkConfig} = require('./validate-config.js');
 const {checkArchive, activeChanges} = require('./archive.js');
 const gitLib = require('./git.js');
 
@@ -66,6 +67,9 @@ function nextStep(cwd, change, options = {}) {
 
   const tasksFile = path.join(changeDir, 'tasks.md');
   if (!fs.existsSync(tasksFile)) return withSkills('propose'); // 1
+
+  const cfg = checkConfig(repo);
+  if (!cfg.ok) return {...result, step: 'config', errors: cfg.errors}; // 2
 
   const checked = checkChange(repo, change);
   if (!checked.ok) return {...result, step: 'stories', errors: checked.errors}; // 2

@@ -49,6 +49,7 @@ When `bobbinDir.gitignore` is false, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/se
 ## 5. bobbin.yaml
 
 - Missing, or present and valid: call the skill `bobbin:bobbin-scan` with the `Skill` tool. Say in the arguments that setup started it, so it skips its own MCP hint. When the file is up to date, the skill stops.
+- Present and valid with `config.warnings` (for example `unowned-file`): show each warning. Say that stories cannot change unowned files, and that adding them to a component's `paths` lets stories change them.
 - Present and invalid (`config.ok` is false): show `config.errors`. Do not overwrite the file.
 
 ## 6. Permissions and MCP

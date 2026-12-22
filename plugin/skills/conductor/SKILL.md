@@ -70,7 +70,7 @@ Ask about parked lines with `AskUserQuestion`: one question per parked line, at 
 3. Replace an existing line that says the same thing, instead of adding a second one.
 4. Run `epic.js lessons <change> --clear`.
 5. Count the lesson lines. Above 30, say so and name the oldest lines as candidates to remove.
-6. When `owned` is false, say that a committed `openspec/lessons.md` would stop the next run, and show the path to add to a component. Do not edit `bobbin.yaml`.
+6. When `owned` is false, say that stories cannot change `openspec/lessons.md` and setup warns about it. Do not edit `bobbin.yaml`.
 7. Ask the human to commit `openspec/lessons.md`.
 
 When `AskUserQuestion` is not available or returns no answer, the lines stay parked and you say so.

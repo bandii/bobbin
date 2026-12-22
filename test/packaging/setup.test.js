@@ -61,6 +61,11 @@ test('@lessons-learned the body offers the lessons rule and says what a decline 
   assert.match(text, /OpenSpec's skills will not read the memo, while the planning step still does|OpenSpec's skills will not read the memo `openspec\/lessons\.md`, while the planning step still does/);
 });
 
+test('@ownership-check-scope setup.md shows config.warnings and says stories cannot change unowned files', () => {
+  assert.ok(text.includes('config.warnings'));
+  assert.match(text, /stories cannot change unowned files/);
+});
+
 test('@setup-command the body has no git write command line', () => {
   assert.doesNotMatch(text, /git (commit|merge|push|worktree)/);
   assert.match(text, /no `commit`, `merge`, `push` or `worktree`/);
