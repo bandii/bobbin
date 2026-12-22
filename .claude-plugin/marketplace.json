@@ -2,7 +2,7 @@
   "name": "bobbin",
   "description": "The Bobbin plugin for Claude Code",
   "owner": {
-    "name": "AJProds"
+    "name": "bandii"
   },
   "plugins": [
     {

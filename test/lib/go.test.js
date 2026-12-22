@@ -210,6 +210,32 @@ test('@ownership-check-scope an unowned tracked file on a merged, ticked change 
   assert.equal(r.step, 'archive');
 });
 
+test('@ownership-check-scope a ticked change whose story path left bobbin.yaml gives archive', (t) => {
+  const repo = repoWith(t, {demo: TASKS(true, 'Paths: src/**, docs/design.md\n')});
+  fs.writeFileSync(path.join(repo, 'bobbin.yaml'), `components:
+  app:
+    paths: ["src/**"]
+    tests: none
+`);
+  git(['add', '-A'], repo);
+  git(['commit', '-q', '-m', 'drop docs component'], repo);
+  assert.equal(step(repo, 'demo', tempHome(t)).step, 'archive');
+});
+
+test('@ownership-check-scope an unticked change with a story path outside bobbin.yaml gives stories', (t) => {
+  const repo = repoWith(t, {demo: TASKS(false, 'Paths: src/**, docs/design.md\n')});
+  fs.writeFileSync(path.join(repo, 'bobbin.yaml'), `components:
+  app:
+    paths: ["src/**"]
+    tests: none
+`);
+  git(['add', '-A'], repo);
+  git(['commit', '-q', '-m', 'drop docs component'], repo);
+  const r = step(repo, 'demo', tempHome(t));
+  assert.equal(r.step, 'stories');
+  assert.equal(r.errors[0].code, 'path-outside-components');
+});
+
 test('@guided-flow an archived folder gives found archived, a missing change gives unknown', (t) => {
   const repo = repoWith(t, {});
   fs.mkdirSync(path.join(repo, 'openspec', 'changes', 'archive', '2026-01-01-demo'), {recursive: true});

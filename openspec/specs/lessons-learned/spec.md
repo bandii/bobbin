@@ -77,8 +77,8 @@ When an interactive `/bobbin:run <change>` starts and the change has parked line
 - **THEN** the human is told the memo is over its size and is shown the oldest lines as candidates to remove
 
 ### Requirement: Memo ownership hint
-When `openspec/lessons.md` belongs to no component of `bobbin.yaml`, the epic script SHALL report it, and the conductor or `/bobbin:go` SHALL tell the human to add it to a component's `paths` before the commit. Bobbin SHALL NOT edit `bobbin.yaml`.
+When `openspec/lessons.md` belongs to no component of `bobbin.yaml`, the epic script SHALL report it. The conductor or `/bobbin:go` SHALL tell the human that stories cannot change the memo and setup warns about it, and SHALL show the path to add to a component's `paths`. Bobbin SHALL NOT edit `bobbin.yaml`.
 
 #### Scenario: Memo not owned
 - **WHEN** the only component for OpenSpec files has `paths: ["openspec/changes/**", "openspec/specs/**"]`
-- **THEN** the human is told that a committed `openspec/lessons.md` would stop the next run, and is shown the path to add
+- **THEN** the human is told that stories cannot change `openspec/lessons.md` and setup warns about it, and is shown the path to add

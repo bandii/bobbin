@@ -27,13 +27,6 @@ components:
       - { name: test, cmd: ["node", "--test", "--test-name-pattern", "@{change}( |$)", "test/install/*.test.js"] }
     component:
       - { name: test, cmd: ["node", "--test", "test/install/*.test.js"] }
-  openspec:
-    paths: ["openspec/**"]
-    tests: none                   # specs and changes: checked by openspec validate, not by tests
-  repo:
-    paths: ["*", "docs/**", "assets/**"]
-    tests: none                   # root files and docs
-
 # MCP servers every worker may use (top level only; a component cannot set its own list).
 # The name must match the server name in your Claude session.
 mcp: [webstorm, rider, jetbrains_air_ide]

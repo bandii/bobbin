@@ -71,14 +71,19 @@ function nextStep(cwd, change, options = {}) {
   const cfg = checkConfig(repo);
   if (!cfg.ok) return {...result, step: 'config', errors: cfg.errors}; // 2
 
+  // A finished change (every box ticked) runs no more stories, so a story path that
+  // left bobbin.yaml after the run must not hold back its archive.
+  const checkoutOpen = taskState(fs.readFileSync(tasksFile, 'utf8')).unticked;
   const checked = checkChange(repo, change);
-  if (!checked.ok) return {...result, step: 'stories', errors: checked.errors}; // 2
+  const errors = checkoutOpen
+    ? checked.errors
+    : checked.errors.filter((e) => e.code !== 'path-outside-components');
+  if (!checked.ok && errors.length) return {...result, step: 'stories', errors}; // 2
 
   const prefix = `openspec/changes/${change}/`;
   const uncommitted = gitLib.changedFiles(repo).filter((f) => f.startsWith(prefix));
   if (uncommitted.length) return {...result, step: 'commit', uncommitted}; // 3
 
-  const checkoutOpen = taskState(fs.readFileSync(tasksFile, 'utf8')).unticked;
   if (exists && !epic.merged) {
     const md = epicTasks(repo, change);
     if (md !== null) {

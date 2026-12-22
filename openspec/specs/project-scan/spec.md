@@ -27,7 +27,11 @@ Defines how the `bobbin-scan` skill inspects a repository and proposes or update
 
 #### Scenario: Every tracked file has an owner
 - **WHEN** the proposal is built for a repo with tracked files outside every project, such as `README.md` and `docs/guide.md`
-- **THEN** the `repo` component owns them and the proposal passes the config validator's ownership check
+- **THEN** the `repo` component owns them and the config validator gives no unowned-file warning for the proposal
+
+#### Scenario: Validated config with an unowned file
+- **WHEN** `scan.js validate` checks a config in which `README.md` belongs to no component
+- **THEN** it exits 0 and gives a warning that names `README.md`
 
 ### Requirement: Propose verification steps and story filters
 For each component `bobbin-scan` SHALL propose `story`, `component` and `full` steps for its detected test framework, using a documented filter per framework that selects the tests of one change by its change tag (for example a trait filter for .NET, a name pattern for Vitest and Jest, a marker for pytest, a subtest pattern for Go), and a matching `test_tagging` note. Before it runs a proposed step on a sample, it SHALL tell the human that it runs the repository's real test command.
