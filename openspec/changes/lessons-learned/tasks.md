@@ -30,7 +30,7 @@ Depends: lessons-script
 Paths: plugin/lib/epic-cleanup.js, test/lib/epic-cleanup.test.js
 Acceptance: `cleanup <change>` removes and reports the parked file as in design decision 8, and the file never adds to `needsForce`
 
-- [ ] 3.1 In `plugin/lib/epic-cleanup.js`, add `removed.lessons` and remove the parked file with the gate files. Update the header comment.
+- [x] 3.1 In `plugin/lib/epic-cleanup.js`, add `removed.lessons` and remove the parked file with the gate files. Update the header comment.
 
   Verify with tests in `test/lib/epic-cleanup.test.js`, named `@lessons-learned.cleanup ...`: a merged epic with a parked file removes it and lists it in `removed.lessons`; `--dry-run` lists it and keeps it; a parked file alone gives an empty `needsForce`; the parked file of another change stays.
 

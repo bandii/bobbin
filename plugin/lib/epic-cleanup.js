@@ -1,17 +1,19 @@
 'use strict';
 // Cleanup of a change's epic leftovers: the epic worktree and branch, the story worktrees and
-// branches, and the gate count files. Names come from epic-start.js, story removal and gate file
-// handling from epic-prepare.js. Behavior: openspec/changes/go-asks-instead-of-stopping (design 5).
+// branches, the gate count files, and the parked lessons file `.bobbin/lessons/<change>.md`
+// (reported as `removed.lessons`; it never adds to `needsForce`). Names come from epic-start.js,
+// story removal and gate file handling from epic-prepare.js. Behavior:
+// openspec/changes/go-asks-instead-of-stopping (design 5), openspec/changes/lessons-learned (design 8).
 
 const path = require('path');
 const start = require('./epic-start.js');
 const prepare = require('./epic-prepare.js');
 const gitLib = require('./git.js');
-const { parseStories } = require('./stories.js');
-const { DIR } = require('./bobbin-dir.js');
+const {parseStories} = require('./stories.js');
+const {DIR} = require('./bobbin-dir.js');
 
 function defaultDeps() {
-  return { ...prepare.defaultDeps(), isMerged: gitLib.isMerged };
+  return {...prepare.defaultDeps(), isMerged: gitLib.isMerged};
 }
 
 // Whether `id` is the change itself or one of its stories (`<change>.*`); `-v2` does not match.
@@ -31,8 +33,12 @@ function gateFilesOf(deps, main, change) {
   for (const name of deps.listDir(dir)) {
     if (!name.endsWith('.json')) continue;
     let data;
-    try { data = JSON.parse(deps.readFile(path.join(dir, name))); } catch { continue; }
-    if (data && typeof data.story === 'string' && belongs(change, data.story)) found.push({ name, story: data.story });
+    try {
+      data = JSON.parse(deps.readFile(path.join(dir, name)));
+    } catch {
+      continue;
+    }
+    if (data && typeof data.story === 'string' && belongs(change, data.story)) found.push({name, story: data.story});
   }
   return found;
 }
@@ -58,9 +64,9 @@ function untickedTasks(deps, main, change) {
 // opts: { dryRun, force }. Returns { ok, change, epic, lost, needsForce, removed } or
 // { ok: false, error }.
 function cleanup(main, change, opts = {}, overrides = {}) {
-  const deps = { ...defaultDeps(), ...overrides };
+  const deps = {...defaultDeps(), ...overrides};
   try {
-    const { dryRun = false, force = false } = opts;
+    const {dryRun = false, force = false} = opts;
     const branch = start.epicBranch(change);
     const epicDir = start.epicPath(main, change);
 
@@ -78,24 +84,38 @@ function cleanup(main, change, opts = {}, overrides = {}) {
     const storyIds = [...new Set([...wtIds, ...branchIds, ...gate.map((g) => g.story)])].sort();
 
     const needsForce = [];
-    if (epic === 'unmerged') needsForce.push({ code: 'epic-unmerged', message: `${branch} is not merged into the current branch` });
-    for (const id of wtIds) needsForce.push({ code: 'story-worktree', story: id, message: `The story worktree of ${id} is left` });
+    if (epic === 'unmerged') needsForce.push({
+      code: 'epic-unmerged',
+      message: `${branch} is not merged into the current branch`
+    });
+    for (const id of wtIds) needsForce.push({
+      code: 'story-worktree',
+      story: id,
+      message: `The story worktree of ${id} is left`
+    });
     const unticked = untickedTasks(deps, main, change);
-    if (unticked.length) needsForce.push({ code: 'unticked-tasks', tasks: unticked, message: `${unticked.length} task(s) of ${change} are unticked` });
+    if (unticked.length) needsForce.push({
+      code: 'unticked-tasks',
+      tasks: unticked,
+      message: `${unticked.length} task(s) of ${change} are unticked`
+    });
 
-    const removed = { worktrees: [], branches: [], gateFiles: [] };
-    if (!force && needsForce.length) return { ok: true, change, epic, lost, needsForce, removed };
+    const removed = {worktrees: [], branches: [], gateFiles: [], lessons: []};
+    if (!force && needsForce.length) return {ok: true, change, epic, lost, needsForce, removed};
 
     if (deps.exists(epicDir)) removed.worktrees.push(epicDir);
     for (const id of wtIds) removed.worktrees.push(start.storyWorktree(main, id));
     if (epic !== 'absent') removed.branches.push(branch);
     for (const id of branchIds) removed.branches.push(start.storyBranch(id));
     removed.gateFiles = gate.map((g) => g.name).sort();
+    const parked = path.join(main, DIR, 'lessons', `${change}.md`);
+    if (deps.exists(parked)) removed.lessons.push(parked);
 
     if (!dryRun) {
+      for (const p of removed.lessons) deps.removeFile(p);
       for (const id of storyIds) {
         const r = prepare.discard(main, change, id, deps);
-        if (!r.ok) return { ok: false, error: r.error };
+        if (!r.ok) return {ok: false, error: r.error};
       }
       if (deps.exists(epicDir)) {
         try {
@@ -107,10 +127,10 @@ function cleanup(main, change, opts = {}, overrides = {}) {
       deps.git(['worktree', 'prune'], main);
       if (deps.branchExists(branch, main)) deps.git(['branch', '-D', branch], main);
     }
-    return { ok: true, change, epic, lost, needsForce, removed };
+    return {ok: true, change, epic, lost, needsForce, removed};
   } catch (err) {
-    return { ok: false, error: err.message };
+    return {ok: false, error: err.message};
   }
 }
 
-module.exports = { cleanup };
+module.exports = {cleanup};

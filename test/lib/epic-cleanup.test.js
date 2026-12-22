@@ -4,9 +4,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { git } = require('../../plugin/lib/git.js');
+const {git} = require('../../plugin/lib/git.js');
 const S = require('../../plugin/lib/epic-start.js');
-const { cleanup } = require('../../plugin/lib/epic-cleanup.js');
+const {cleanup} = require('../../plugin/lib/epic-cleanup.js');
 
 const YAML = `components:
   app:
@@ -27,8 +27,8 @@ function tempEpic(mark = 'x') {
   g(['config', 'user.name', 'T']);
   g(['config', 'user.email', 't@example.com']);
   g(['config', 'commit.gpgsign', 'false']);
-  fs.mkdirSync(path.join(dir, 'openspec/changes/demo'), { recursive: true });
-  fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'openspec/changes/demo'), {recursive: true});
+  fs.mkdirSync(path.join(dir, 'src'), {recursive: true});
   fs.writeFileSync(path.join(dir, 'bobbin.yaml'), YAML);
   fs.writeFileSync(path.join(dir, 'src/x.txt'), 'x\n');
   fs.writeFileSync(path.join(dir, 'openspec/changes/demo/tasks.md'), tasks(mark));
@@ -40,12 +40,15 @@ function tempEpic(mark = 'x') {
 }
 
 const rm = (dir) => {
-  try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ }
+  try {
+    fs.rmSync(dir, {recursive: true, force: true});
+  } catch { /* best effort */
+  }
 };
 
 function gateFile(dir, name, data) {
   const d = path.join(dir, '.bobbin', 'gate');
-  fs.mkdirSync(d, { recursive: true });
+  fs.mkdirSync(d, {recursive: true});
   fs.writeFileSync(path.join(d, name), JSON.stringify(data));
 }
 
@@ -65,8 +68,8 @@ const snapshot = (dir) => [
 test('@epic-execution @go-asks-instead-of-stopping merged epic is removed with its gate files', (t) => {
   const dir = tempEpic('x');
   t.after(() => rm(dir));
-  gateFile(dir, 'a.json', { story: 'demo.one', failures: 1 });
-  gateFile(dir, 'b.json', { story: 'other.one', failures: 1 });
+  gateFile(dir, 'a.json', {story: 'demo.one', failures: 1});
+  gateFile(dir, 'b.json', {story: 'other.one', failures: 1});
   const r = cleanup(dir, 'demo', {});
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.epic, 'merged');
@@ -92,7 +95,7 @@ test('@epic-execution @go-asks-instead-of-stopping a squash-merged epic is unmer
   assert.equal(snapshot(dir), before);
 });
 
-test('@epic-execution @go-asks-instead-of-stopping unmerged epic lists the lost files and removes nothing', (t) => {
+test('@epic-execution @go-asks-instead-of-stopping @lessons-learned unmerged epic lists the lost files and removes nothing', (t) => {
   const dir = tempEpic('x');
   t.after(() => rm(dir));
   epicCommit(dir, 'src/new.txt', 'new\n');
@@ -101,7 +104,7 @@ test('@epic-execution @go-asks-instead-of-stopping unmerged epic lists the lost 
   assert.equal(r.epic, 'unmerged');
   assert.deepEqual(r.lost, ['src/new.txt']);
   assert.equal(r.needsForce.length, 1);
-  assert.deepEqual(r.removed, { worktrees: [], branches: [], gateFiles: [] });
+  assert.deepEqual(r.removed, {worktrees: [], branches: [], gateFiles: [], lessons: []});
   assert.equal(snapshot(dir), before);
 });
 
@@ -135,8 +138,8 @@ test('@epic-execution @go-asks-instead-of-stopping --force removes a dirty story
   const wt = path.join(dir, '.bobbin/worktrees/demo.one');
   git(['worktree', 'add', '-b', 'bobbin-story/demo.one', wt, 'bobbin/demo'], dir);
   fs.writeFileSync(path.join(wt, 'src/dirty.txt'), 'dirty\n');
-  gateFile(dir, 'a.json', { story: 'demo.one' });
-  const r = cleanup(dir, 'demo', { force: true });
+  gateFile(dir, 'a.json', {story: 'demo.one'});
+  const r = cleanup(dir, 'demo', {force: true});
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.ok(r.needsForce.length >= 2);
   assert.equal(r.removed.worktrees.length, 2);
@@ -152,8 +155,8 @@ test('@epic-execution @go-asks-instead-of-stopping other changes with a similar 
   t.after(() => rm(dir));
   git(['branch', 'bobbin/demo-v2', 'HEAD'], dir);
   git(['worktree', 'add', '-b', 'bobbin-story/demo-v2.one', path.join(dir, '.bobbin/worktrees/demo-v2.one'), 'HEAD'], dir);
-  gateFile(dir, 'v2.json', { story: 'demo-v2.one' });
-  const r = cleanup(dir, 'demo', { force: true });
+  gateFile(dir, 'v2.json', {story: 'demo-v2.one'});
+  const r = cleanup(dir, 'demo', {force: true});
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(git(['branch', '--list', 'bobbin/demo-v2'], dir).trim() !== '', true);
   assert.equal(git(['branch', '--list', 'bobbin-story/demo-v2.one'], dir).trim() !== '', true);
@@ -164,12 +167,58 @@ test('@epic-execution @go-asks-instead-of-stopping other changes with a similar 
 test('@epic-execution @go-asks-instead-of-stopping --dry-run changes nothing and lists the removals', (t) => {
   const dir = tempEpic('x');
   t.after(() => rm(dir));
-  gateFile(dir, 'a.json', { story: 'demo.one' });
+  gateFile(dir, 'a.json', {story: 'demo.one'});
   const before = snapshot(dir);
-  const r = cleanup(dir, 'demo', { dryRun: true });
+  const r = cleanup(dir, 'demo', {dryRun: true});
   assert.equal(r.ok, true);
   assert.deepEqual(r.removed.branches, ['bobbin/demo']);
   assert.deepEqual(r.removed.gateFiles, ['a.json']);
   assert.equal(r.removed.worktrees.length, 1);
   assert.equal(snapshot(dir), before);
+});
+
+function parkedFile(dir, change) {
+  const d = path.join(dir, '.bobbin', 'lessons');
+  fs.mkdirSync(d, {recursive: true});
+  const p = path.join(d, `${change}.md`);
+  fs.writeFileSync(p, '- [Tests] use PORT=0 (x, 2026-12-22)\n');
+  return p;
+}
+
+test('@lessons-learned cleanup removes the parked lessons file and lists it', (t) => {
+  const dir = tempEpic('x');
+  t.after(() => rm(dir));
+  const mine = parkedFile(dir, 'demo');
+  const other = parkedFile(dir, 'other');
+  const r = cleanup(dir, 'demo', {});
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(r.removed.lessons, [mine]);
+  assert.equal(fs.existsSync(mine), false);
+  assert.equal(fs.existsSync(other), true);
+});
+
+test('@lessons-learned --dry-run lists the parked lessons file and keeps it', (t) => {
+  const dir = tempEpic('x');
+  t.after(() => rm(dir));
+  const mine = parkedFile(dir, 'demo');
+  const r = cleanup(dir, 'demo', {dryRun: true});
+  assert.deepEqual(r.removed.lessons, [mine]);
+  assert.equal(fs.existsSync(mine), true);
+});
+
+test('@lessons-learned a parked file alone leaves needsForce empty', (t) => {
+  const dir = tempEpic('x');
+  t.after(() => rm(dir));
+  parkedFile(dir, 'demo');
+  const r = cleanup(dir, 'demo', {});
+  assert.deepEqual(r.needsForce, []);
+});
+
+test('@lessons-learned the parked file of another change stays', (t) => {
+  const dir = tempEpic('x');
+  t.after(() => rm(dir));
+  const other = parkedFile(dir, 'demo-v2');
+  const r = cleanup(dir, 'demo', {});
+  assert.deepEqual(r.removed.lessons, []);
+  assert.equal(fs.existsSync(other), true);
 });
