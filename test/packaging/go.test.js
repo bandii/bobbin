@@ -51,6 +51,15 @@ test('@lessons-learned the archive row asks about parked lessons before the repo
   assert.ok(row.indexOf('parkedLessons') < row.indexOf('openspec-archive-change'));
 });
 
+test('@ownership-check-scope go.md names the config step and ends the call on it', () => {
+  const row = text.split(/\r?\n/).find((l) => l.startsWith('| `config` |')) || '';
+  assert.ok(row.includes('bobbin.yaml') && row.includes('/bobbin:setup') && row.includes('errors'));
+  assert.match(text, /Steps that end the call: `config`/);
+  const archive = text.split(/\r?\n/).find((l) => l.startsWith('| `archive` |')) || '';
+  assert.ok(archive.includes('stories cannot change `openspec/lessons.md` and setup warns about it'));
+  assert.doesNotMatch(text, /would stop the next run/);
+});
+
 test('@lessons-learned the rules say parked lessons do not block the archive', () => {
   assert.match(text, /Parked lessons never stop the archive/);
   assert.match(text, /headless call leaves them parked and says so/);

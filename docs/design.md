@@ -429,6 +429,7 @@ Specs: [failure-dialogue](../openspec/specs/failure-dialogue/spec.md), [epic-exe
 stateDiagram-v2
     direction TB
     [*] --> propose: new idea
+    propose --> config: bobbin.yaml not valid
     propose --> stories: stories not valid
     propose --> commit: stories valid
     stories --> commit: fixed
@@ -438,6 +439,7 @@ stateDiagram-v2
     archive --> [*]: you commit the archive
 
     propose: propose - OpenSpec writes the change
+    config: config - you fix bobbin.yaml
     stories: stories - the planning step fixes them
     commit: commit - asks you to commit the plan
     run: run - the conductor builds, or resumes
@@ -450,6 +452,7 @@ The script takes the first line that fits:
 | If | Step |
 |---|---|
 | the change has no `tasks.md` | `propose` |
+| `bobbin.yaml` is not valid | `config` |
 | the stories are not valid | `stories` |
 | the change folder is not committed | `commit` |
 | the epic branch has open stories | `run` (resume) |

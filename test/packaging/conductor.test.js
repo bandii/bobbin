@@ -121,6 +121,12 @@ test('@lessons-learned steps 1, 7 and 9 mention lessons', () => {
   assert.ok(/Headless:[^\n]*lessons/i.test(step7[0]));
 });
 
+test('@ownership-check-scope the conductor\'s lessons hint no longer says the memo stops the next run', () => {
+  const {body} = skill();
+  assert.ok(body.includes('stories cannot change `openspec/lessons.md` and setup warns about it'));
+  assert.doesNotMatch(body, /would stop the next run/);
+});
+
 test('@full-run-queue body names exit 3, waiting and holder', () => {
   const {body} = skill();
   assert.match(body, /exit 3/);
