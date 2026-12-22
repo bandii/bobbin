@@ -301,6 +301,41 @@ test('@tiers tier 3 with no full steps passes with no steps', async () => {
   assert.deepEqual(r.steps, []);
 });
 
+test('@epic-land tier 2 result holds its run time', async () => {
+  let clock = 5000;
+  const {deps} = stubs({
+    now: () => clock,
+    runSteps: async (list) => {
+      clock += 4000;
+      return {ok: true, failed: null, results: list.map((s) => ({name: s.name, ok: true, code: 0}))};
+    },
+  });
+  const r = await runTier2({cwd: MAIN, story: 'demo.a', change: 'demo'}, deps);
+  assert.equal(r.ms, 4000);
+
+  const none = stubs({now: () => clock, diffFiles: () => ['docs/readme.md']});
+  assert.equal((await runTier2({cwd: MAIN, story: 'demo.a', change: 'demo'}, none.deps)).ms, 0);
+});
+
+test('@epic-land tier 3 time leaves out the lock wait', async () => {
+  let clock = 5000;
+  const {deps} = stubs({
+    now: () => clock,
+    takeLock: async () => {
+      clock += 60000; // the wait for the lock
+      return {ok: true, holder: HOLDER, takenAt: TAKEN_AT};
+    },
+    runSteps: async (list) => {
+      clock += 7000;
+      const results = [{name: list[0].name, ok: false, code: 1}];
+      return {ok: false, results, failed: results[0]};
+    },
+  });
+  const r = await runTier3({cwd: MAIN, change: 'demo'}, deps);
+  assert.equal(r.ok, false);
+  assert.equal(r.ms, 7000);
+});
+
 test('@tiers defaultDeps uses the real helpers', () => {
   const d = defaultDeps();
   for (const k of ['mainCheckout', 'loadConfig', 'exists', 'changedFiles', 'diffFiles', 'isMerged', 'runSteps', 'takeLock', 'releaseLock']) {
