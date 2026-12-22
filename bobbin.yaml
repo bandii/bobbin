@@ -12,7 +12,7 @@ test_tagging: |
 components:
   plugin:
     notes: "The shipped plugin, its packaging tests and the marketplace file."
-    paths: ["plugin/**", ".claude-plugin/**", "test/lib/**", "test/packaging/**", "test/fixtures/**"]
+    paths: ["plugin/**", ".claude-plugin/**", "test/lib/**", "test/packaging/**", "test/fixtures/**", "openspec/config.yaml"]
     tests: ["test/lib/**", "test/packaging/**"]
     story:
       - { name: test, cmd: ["node", "--test", "--test-name-pattern", "@{change}( |$)", "test/lib/*.test.js", "test/packaging/*.test.js"] }
