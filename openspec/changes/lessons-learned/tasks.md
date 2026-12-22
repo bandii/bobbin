@@ -69,7 +69,7 @@ Story: planning-text
 Paths: plugin/skills/planning/SKILL.md, test/packaging/planning-skill.test.js
 Acceptance: the planning step reads `openspec/lessons.md` when it exists and treats the lessons as advice that does not lift its rules
 
-- [ ] 7.1 In step 4 ("Read") of `plugin/skills/planning/SKILL.md`, add `openspec/lessons.md` when it exists: apply the lessons that touch the change, as advice. Add to "Rules" that lessons do not lift the rules, as for notes.
+- [x] 7.1 In step 4 ("Read") of `plugin/skills/planning/SKILL.md`, add `openspec/lessons.md` when it exists: apply the lessons that touch the change, as advice. Add to "Rules" that lessons do not lift the rules, as for notes.
 
   Verify with a test in `test/packaging/planning-skill.test.js`, named `@lessons-learned.planning-text ...`: the body names `openspec/lessons.md` in step 4 and says lessons do not lift the rules.
 
