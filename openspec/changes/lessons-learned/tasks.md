@@ -14,13 +14,13 @@ Story: lessons-script
 Paths: plugin/lib/lessons.js, plugin/scripts/epic.js, plugin/lib/epic-start.js, test/lib/lessons.test.js, test/lib/epic-start.test.js, test/packaging/epic.test.js
 Acceptance: `epic.js lessons <change>` parks, lists and clears lines as in design decision 4, and `epic.js start` returns `parkedLessons`
 
-- [ ] 2.1 Create `plugin/lib/lessons.js` with the parked file path `.bobbin/lessons/<change>.md`, and functions to read the parked lines, add one line, clear the file, and tell whether `openspec/lessons.md` is owned (design decision 4). Use `ensureBobbinDir` and the glob helper that `validate-config.js` uses.
+- [x] 2.1 Create `plugin/lib/lessons.js` with the parked file path `.bobbin/lessons/<change>.md`, and functions to read the parked lines, add one line, clear the file, and tell whether `openspec/lessons.md` is owned (design decision 4). Use `ensureBobbinDir` and the glob helper that `validate-config.js` uses.
 
   Verify with tests in a new `test/lib/lessons.test.js`, named `@lessons-learned.lessons-script ...`: a park adds `- [Tests] <text> (<change>, <YYYY-MM-DD>)` with a fixed date; two parks give two lines in order; reading a missing file gives `[]`; clear removes the file and is safe when it is missing; `.bobbin/.gitignore` exists after a park; `owned` is true for a component with `openspec/**`, false for `openspec/changes/**` only, and null for an invalid config; lines of another change are not read.
-- [ ] 2.2 In `plugin/scripts/epic.js`, add the subcommand `lessons <change> [--park <text> --topic <topic> | --clear]` with the exit codes of design decision 4. Add it to the usage text and the header comment.
+- [x] 2.2 In `plugin/scripts/epic.js`, add the subcommand `lessons <change> [--park <text> --topic <topic> | --clear]` with the exit codes of design decision 4. Add it to the usage text and the header comment.
 
   Verify with tests in `test/packaging/epic.test.js`, named `@lessons-learned.lessons-script ...`: a park then a plain call prints `parked` with one line; `--clear` prints `parked: []`; `--park` with `--clear`, `--park` without `--topic`, and an empty text each exit 2 with an `error`.
-- [ ] 2.3 In `start` of `plugin/lib/epic-start.js`, return `parkedLessons` (design decision 5), also for a resumed run.
+- [x] 2.3 In `start` of `plugin/lib/epic-start.js`, return `parkedLessons` (design decision 5), also for a resumed run.
 
   Verify with tests in `test/lib/epic-start.test.js`, named `@lessons-learned.lessons-script ...`: with one parked line `start` returns it; without a parked file it returns `[]`; a resumed run returns it too.
 

@@ -129,6 +129,32 @@ test('@agent-notes a resumed run returns the notes too', () => {
   }
 });
 
+test('@lessons-learned start returns the parked lines, also for a resumed run', () => {
+  const dir = tempRepo();
+  try {
+    assert.deepEqual(E.start(dir, 'demo', {}).parkedLessons, []);
+    const line = require('../../plugin/lib/lessons.js').park(dir, 'demo', 'Tests', 'x', {date: '2026-12-22'});
+    const first = E.start(dir, 'demo', {});
+    assert.deepEqual(first.parkedLessons, [line]);
+    const again = E.start(dir, 'demo', {});
+    assert.equal(again.resumed, true);
+    assert.deepEqual(again.parkedLessons, [line]);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('@lessons-learned start without a parked file returns an empty list', () => {
+  const dir = tempRepo();
+  try {
+    const r = E.start(dir, 'demo', {});
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.deepEqual(r.parkedLessons, []);
+  } finally {
+    cleanup(dir);
+  }
+});
+
 // --- helpers of 3.1 ---------------------------------------------------------------------
 
 test('@epic-execution story in one component uses that component models', () => {
