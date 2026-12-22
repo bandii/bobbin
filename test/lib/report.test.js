@@ -8,7 +8,7 @@ const path = require('path');
 const {execFileSync} = require('child_process');
 
 const {compute, collect} = require('../../plugin/lib/report.js');
-const {slug} = require('../../plugin/lib/transcripts.js');
+const {slug, findRuns} = require('../../plugin/lib/transcripts.js');
 
 const M = 1e6;
 
@@ -104,6 +104,43 @@ test('@report compute: failed full runs in a row are one red-epic episode, a lat
     sessions: [session([], {tierRuns: [full(1), full(1), full(0), full(1)]})],
   }));
   assert.equal(r.totals.redEpisodes, 2);
+});
+
+// A run whose conductor made one background call per command and then read each output.
+function redEpisodesOf(calls) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-red-'));
+  const line = (type, content) => JSON.stringify({type, timestamp: '2026-12-19T09:00:00.000Z', message: {content}});
+  const lines = [JSON.stringify({type: 'queue-operation', content: '/bobbin:run demo'})];
+  calls.forEach(({command, exitCode, output}, i) => {
+    lines.push(
+      line('assistant', [{type: 'tool_use', id: `c${i}`, name: 'Bash', input: {command, run_in_background: true}}]),
+      line('user', [{type: 'tool_result', tool_use_id: `c${i}`, content: 'Command running in background'}]),
+      line('user', `<task-notification><tool-use-id>c${i}</tool-use-id><summary>exit code ${exitCode}</summary></task-notification>`),
+      line('user', [{type: 'tool_result', tool_use_id: `r${i}`, content: output}]),
+    );
+  });
+  fs.writeFileSync(path.join(dir, 's1.jsonl'), lines.join('\n'));
+  return compute(base({sessions: findRuns(dir, 'demo')})).totals.redEpisodes;
+}
+
+const landCall = (stage, full, exitCode = stage ? 1 : 0) => ({
+  command: 'node tier.js land demo.a --change demo --message x',
+  exitCode,
+  output: JSON.stringify({landing: true, story: 'demo.a', change: 'demo', ok: !stage, stage, component: null, full}),
+});
+const fullResult = (ok) => ({tier: 'full', ok, steps: [], flaky: [], ms: 1});
+
+test('@epic-land land with stage full is one red episode', () => {
+  assert.equal(redEpisodesOf([landCall('full', fullResult(false))]), 1);
+  // Failures of landing calls and of tier.js full runs are one list, in transcript order.
+  const fullCall = (exitCode) => ({command: 'node tier.js full demo', exitCode, output: 'x'});
+  assert.equal(redEpisodesOf([landCall('full', fullResult(false)), fullCall(1)]), 1);
+  assert.equal(redEpisodesOf([fullCall(1), landCall(null, fullResult(true)), fullCall(1)]), 2);
+});
+
+test('@epic-land land that fails at tier 2 is not red', () => {
+  assert.equal(redEpisodesOf([landCall('component', null)]), 0);
+  assert.equal(redEpisodesOf([landCall('full-waiting', null, 3), landCall('full-deferred', null, 3)]), 0);
 });
 
 test('@report compute: fix stories in two sessions count as two', () => {

@@ -29,14 +29,52 @@ test('@epic-execution frontmatter has name conductor and a real description', ()
   assert.ok(!/placeholder|not implemented/i.test(front.description));
 });
 
-test('@epic-execution body names every epic.js subcommand and both tier.js forms', () => {
+test('@epic-execution @epic-land body names every epic.js subcommand and both tier.js forms', () => {
   const {body} = skill();
-  for (const sub of ['start', 'ready', 'prepare', 'integrate', 'merge', 'discard', 'commit-plan']) {
+  for (const sub of ['start', 'ready', 'prepare', 'discard', 'commit-plan']) {
     assert.ok(body.includes(`\`${sub} `), `epic.js ${sub}`);
   }
   assert.ok(body.includes('${CLAUDE_PLUGIN_ROOT}/scripts/epic.js'));
-  assert.ok(body.includes('scripts/tier.js" component'));
+  assert.ok(body.includes('scripts/tier.js" land'));
   assert.ok(body.includes('scripts/tier.js" full'));
+  assert.doesNotMatch(body, /`(integrate|merge) </);
+  assert.doesNotMatch(body, /epic\.js"? (integrate|merge)\b/);
+  assert.doesNotMatch(body, /tier\.js"? component\b/);
+});
+
+test('@epic-land the script list names tier.js land and its exit code 3', () => {
+  const {body} = skill();
+  const m = /^## Scripts\r?\n([\s\S]*?)(?=^## )/m.exec(body);
+  assert.ok(m, 'section exists');
+  assert.ok(m[1].includes('scripts/tier.js" land <story-id> --change <change> --message <text>'));
+  for (const f of ['stage', 'merged', 'integrate', 'component', 'merge', 'full']) {
+    assert.ok(m[1].includes(`\`${f}\``), f);
+  }
+  assert.match(m[1], /Exit 0 means merged[^\n]*1 a reported problem[^\n]*2 an error[^\n]*3 merged but tier 3 not run/);
+});
+
+test('@epic-land step 4 calls land and handles exit 3 with tier.js full', () => {
+  const {body} = skill();
+  const step4 = /^4\. \*\*Worker returns\.\*\*[\s\S]*?(?=^5\. )/m.exec(body);
+  assert.ok(step4);
+  assert.match(step4[0], /`tier\.js land <id> --change <change> --message <message>` in the background and wait/);
+  assert.match(step4[0], /commit-msg[^\n]*Do not count it[^\n]*call `land` again[^\n]*second rejection/);
+  assert.match(step4[0], /\(exit 3\)[^\n]*Start `tier\.js full <change>` in the background and keep the epic busy/);
+});
+
+test('@epic-land no prepare or discard while a land call runs', () => {
+  const {body} = skill();
+  assert.match(body, /While a `land` call runs, run no `epic\.js` write command \(`prepare`, `discard`, `commit-plan`, `lessons --park`\) and start no worker/);
+});
+
+test('@epic-land resume and fix stories use land', () => {
+  const {body} = skill();
+  const step2 = /^2\. \*\*Resume\.\*\*[\s\S]*?(?=^3\. )/m.exec(body);
+  const step6 = /^6\. \*\*Lock and fix stories\.\*\*[\s\S]*?(?=^7\. )/m.exec(body);
+  assert.ok(step2 && step2[0].includes('`tier.js land`'));
+  assert.ok(step6 && step6[0].includes('`tier.js land`'));
+  assert.match(step6[0], /green landing unlocks the epic/);
+  assert.match(step6[0], /Stage `full` is a failed fix attempt/);
 });
 
 test('@epic-execution body names the worker agent and background runs', () => {
@@ -52,13 +90,13 @@ test('@epic-execution body contains no git write command', () => {
   assert.ok(!/git\s+(commit|rebase|merge|worktree)/.test(body));
 });
 
-test('@commit-messages body passes --message, names the fallback, AGENTS.md and commit-msg', () => {
+test('@commit-messages @epic-land body passes --message, names the fallback, AGENTS.md and commit-msg', () => {
   const {body} = skill();
   assert.ok(body.includes('--message'));
   assert.ok(body.includes('Conventional Commits'));
   assert.ok(body.includes('AGENTS.md'));
   assert.ok(body.includes('commit-msg'));
-  assert.ok(/integrate <id> --change <change> --message/.test(body));
+  assert.ok(/land <id> --change <change> --message/.test(body));
   assert.ok(/commit-plan <change> --message/.test(body));
 });
 

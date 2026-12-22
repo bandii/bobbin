@@ -15,15 +15,25 @@ Call them by absolute path. Each prints one JSON line.
   - `start <change> [--hint sequential|<n>]`: checks `bobbin.yaml` and the stories, creates the epic branch and worktree if missing. Returns `resumed`, `limit`, `note`, `warnings`, `stories` (each with `id`, `title`, `state` of done, running or todo, `models` with `worker` and `escalator`, and `leftover`), `fixes` (leftover fix worktrees), `conductorNotes` (a list of texts from `bobbin.yaml`, empty without notes) and `parkedLessons` (lessons parked by an earlier run, empty when there are none).
   - `ready <change> --running <ids> --held <ids> --limit <n>`: ids are comma separated. Returns `dispatch` (ids to start now), `waiting` (each with a reason), `done` and `stuck`.
   - `prepare <story-id> --change <change>`: creates the story worktree from the epic tip. Returns `worktree`, `paths`, `model`, `fix` and `brief`. Exit 1 with `stage: worktree-exists` means discard first.
-  - `integrate <story-id> --change <change> --message <text>`: commits, rebases on the epic and checks paths and tagged tests. On failure it returns `ok: false` and a `stage` of `budget`, `empty`, `commit`, `conflict`, `paths` or `untagged`, with details.
-  - `merge <story-id> --change <change>`: ticks the story, fast-forwards the epic, removes the worktree. Returns `tip` and `ticked`.
   - `discard <story-id> --change <change>`: removes the worktree and branch. Safe when there is nothing to remove.
   - `commit-plan <change> --message <text>`: validates the epic's `tasks.md` and commits the change folder in the epic worktree.
   - `lessons <change> [--park <text> --topic <topic> | --clear]`: without options it returns `parked` (the parked lines) and `owned` (whether `openspec/lessons.md` belongs to a component of `bobbin.yaml`, `null` when the config is invalid). `--park` adds one line, `--clear` removes the parked file. Both return the same result. `--park` and `--clear` never go together.
-- `node "${CLAUDE_PLUGIN_ROOT}/scripts/tier.js" component <story-id> --change <change>`: tier 2 on an integrated story.
+- `node "${CLAUDE_PLUGIN_ROOT}/scripts/tier.js" land <story-id> --change <change> --message <text> [--deadline-minutes <n>] [--wait-minutes <n>]`: lands one story in one call. It commits and rebases the story on the epic and checks paths and tagged tests, runs tier 2, ticks the story, fast-forwards the epic and removes the worktree, then runs tier 3. It stops at the first problem. Keep the default minutes.
 - `node "${CLAUDE_PLUGIN_ROOT}/scripts/tier.js" full <change>`: tier 3 on the epic branch.
 
-Both `tier.js` forms print `ok`, `error`, `failed` (`component`, `name`, `tail`), `cutOff`, `steps`, `waiting` and `holder`. Exit 0 is a pass, 1 a failed or cut-off step, 2 a run error. `full` also has exit 3: `waiting` is true and `holder` names the change of another epic in this clone that holds the full-run lock. Run them from the repo root, as a Bash call with `run_in_background: true` and `timeout: 7200000`, then wait for the result. Never run them in the foreground.
+`full` prints a tier result: `ok`, `error`, `failed` (`component`, `name`, `tail`), `cutOff`, `steps`, `waiting` and `holder`. Exit 0 is a pass, 1 a failed or cut-off step, 2 a run error, and 3 means `waiting` is true and `holder` names the change of another epic in this clone that holds the full-run lock.
+
+`land` prints `ok`, `stage`, `error`, `merged` (true when the epic moved) and these step results, each `null` when the step did not run:
+- `integrate`: on failure it has a `stage` of `budget`, `empty`, `commit`, `conflict`, `paths` or `untagged`, with details.
+- `component`: the tier 2 result.
+- `merge`: has `tip` and `ticked`.
+- `full`: the tier 3 result.
+
+The top `stage` is `null` on a pass. Otherwise it is one of the `integrate` stages, `component`, `merge`, `full`, `full-waiting` or `full-deferred`. Exit 0 means merged and tier 3 passed, 1 a reported problem (`stage` names it), 2 an error with nothing changed (see `error`; report it and ask), 3 merged but tier 3 not run (`full-waiting` or `full-deferred`).
+
+Run both `tier.js` forms from the repo root, as a Bash call with `run_in_background: true` and `timeout: 7200000`, then wait for the result. Never run them in the foreground.
+
+**Busy while landing.** While a `land` call runs, run no `epic.js` write command (`prepare`, `discard`, `commit-plan`, `lessons --park`) and start no worker. The call writes to git in the background. Workers already running keep going. A worker that returns waits its turn, and a failed attempt waits for its `discard`, until the call has returned.
 
 **A waiting full run (exit 3).** This is not a failure. Say once which change is the `holder`, then start `tier.js full <change>` again in the background at once. Keep the epic busy: no merge and no new worker, as for any full run. Count no attempt, lock nothing, start no fix story and ask nothing. Repeat when it exits 3 again. This applies wherever a step below starts a full run.
 
@@ -38,7 +48,7 @@ You write the message of every commit the scripts make.
 
 ## State you keep
 
-Keep these in the conversation: attempts per story, failure notes per story, held stories (failed, skipped or being asked about), stories running, the worker limit, whether the epic is locked, whether tier 3 is running, and the fix counter. A new session starts them again.
+Keep these in the conversation: attempts per story, failure notes per story, held stories (failed, skipped or being asked about), stories running, the worker limit, whether the epic is locked, whether a `land` call or tier 3 is running, and the fix counter. A new session starts them again.
 
 ## Notes from bobbin.yaml
 
@@ -85,21 +95,28 @@ When `AskUserQuestion` is not available or returns no answer, the lines stay par
    - When `parkedLessons` is not empty: in an interactive session, ask about the lines as described in "Lessons" before the first worker starts. Headless, leave them parked.
 2. **Resume.** Only when `resumed` is true.
    - A story worktree whose `leftover` has no changes and no commits ahead: run `discard`. Say so.
-   - A story worktree with work: show its `leftover` (changed files, commits ahead, whether the gate budget is exhausted) and ask the human to integrate it or discard it. Integrate means step 4 with that story. If the budget is exhausted, it is a failed attempt.
+   - A story worktree with work: show its `leftover` (changed files, commits ahead, whether the gate budget is exhausted) and ask the human to integrate it or discard it. Integrate means landing it as in step 4, with `tier.js land`. If that call exits 3 (waiting), handle it as in "A waiting full run". If the budget is exhausted, it is a failed attempt.
    - Each entry of `fixes`: report it and run `discard`. The first full run finds the lock again.
    - Then run `tier.js full <change>` (step 4) and wait. Nothing merges and no worker starts before it ends. If it waits (exit 3), handle it as in "A waiting full run" and wait again. If it fails, go to step 6.
-3. **Dispatch.** Do not dispatch while tier 3 runs or the epic is locked, except fix stories.
+3. **Dispatch.** Do not dispatch while a `land` call or tier 3 runs or the epic is locked, except fix stories.
    - Run `epic.js ready <change> --running <ids with a live worker> --held <held ids> --limit <limit>`. If `done` is true, go to step 9. If `stuck` is true and nothing runs, ask what to do (step 7).
    - For each id in `dispatch`: run `epic.js prepare <id> --change <change>`. Take the model for this attempt: `model.worker` for the first `retries.worker` attempts, then `model.escalator`. Read `retries` from `bobbin.yaml` in the main checkout. Say which story starts and which model you chose.
    - Start the worker with the `Agent` tool: `subagent_type: "bobbin:bobbin-worker"`, `model` set to that alias, `run_in_background: true`, and as the prompt the `brief`, followed by the failure notes of earlier attempts of this story, if any. Never wait for a worker in the foreground.
 4. **Worker returns.** Parse its final message for the three lines `STORY: <id>`, `RESULT: done | blocked | failed` and `REASON: ...`. A missing or invalid block is a failed attempt.
    - `failed`: failed attempt (step 5).
    - `blocked`: hold the story, show the reason and ask (step 7). Do not retry before the human answers.
-   - `done`: integrate one story at a time, and not while tier 3 runs or the epic is locked. Other finished stories wait their turn, in the order they returned.
-     1. Run `epic.js integrate <id> --change <change> --message <message>`. A stage `commit` whose output shows the message was rejected by a `commit-msg` hook is not a failed attempt: do not count it, rewrite the message to satisfy the hook and call `integrate` again. After a second rejection, hold the story and ask (step 7). Stage `budget` means the gate budget was used up: the attempt is failed, whatever `RESULT` said. Stages `conflict`, `empty`, `commit` and `untagged` are failed attempts too, with the details as the note. Stage `paths` is not retried: hold the story, list the files outside the allowed paths and ask (step 7).
-     2. On ok, run `tier.js component <id> --change <change>` in the background and wait. A failure is a failed attempt, with `failed.tail` as the note.
-     3. On a pass, run `epic.js merge <id> --change <change>`. Exit 1 means something is off: hold the story and ask.
-     4. Then run `tier.js full <change>` in the background. The epic is busy until it reports: no worker starts and no story is integrated. Workers already running keep going. On exit 3 (waiting), handle it as in "A waiting full run". On a pass, go to step 3. On a failure, go to step 6.
+   - `done`: land one story at a time, and not while tier 3 runs or the epic is locked. Other finished stories wait their turn, in the order they returned.
+     Run `tier.js land <id> --change <change> --message <message>` in the background and wait. The epic is busy until it reports (see "Busy while landing"). Then handle `stage`:
+     - None (exit 0): the story is merged and tier 3 passed. Go to step 3.
+     - `commit` whose output shows the message was rejected by a `commit-msg` hook: not a failed attempt. Do not count it, rewrite the message to satisfy the hook and call `land` again. After a second rejection, hold the story and ask (step 7).
+     - `budget`: the gate budget was used up. The attempt is failed, whatever `RESULT` said.
+     - `conflict`, `empty`, any other `commit`, and `untagged`: failed attempts, with the details in `integrate` as the note.
+     - `paths`: not retried. Hold the story, list the files outside the allowed paths and ask (step 7).
+     - `component`: a failed attempt, with `component.failed.tail` (or `component.error`) as the note.
+     - `merge`: something is off. Hold the story and ask.
+     - `full`: the story is merged and tier 3 failed. Go to step 6.
+     - `full-waiting` or `full-deferred` (exit 3): the story is merged and tier 3 did not run. Start `tier.js full <change>` in the background and keep the epic busy: no worker starts and no story lands. If it waits (exit 3 again), handle it as in "A waiting full run". On a pass, go to step 3. On a failure, go to step 6.
+     - `error` is set (exit 2): nothing changed. Report it and ask (step 7).
 5. **Failed attempt and retries.** Run `epic.js discard <id> --change <change>`. Add the reason and the failing output to the story's notes and count the attempt.
    - Fewer than `retries.worker` attempts used: prepare again and start a worker with the story's worker model.
    - Then up to `retries.escalator` more attempts with the escalator model. Say you are escalating.
@@ -108,7 +125,7 @@ When `AskUserQuestion` is not available or returns no answer, the lines stay par
 6. **Lock and fix stories.** A failed tier 3 run locks the epic. Starting the next fix attempt is the only thing that runs on it.
    - Name the fix story `<change>.fix-<n>`. `n` starts at 1 in this session and grows by one for each new fix story.
    - Call `epic.js prepare <change>.fix-<n> --change <change>` directly. Do not use `ready`: a fix story ignores path overlap and the worker limit. Only one fix story runs at a time. Use its `model` (the fixer model) for every attempt. Start a worker as in step 3, with the brief, the failing full-run output and the notes of earlier fix attempts.
-   - When it returns, handle it as in step 4 (integrate, tier 2, merge), then run `tier.js full <change>` again. If it waits (exit 3), handle it as in "A waiting full run": it is not a red run and not a failed fix attempt. Green: unlock the epic and go to step 3. Red: a failed fix attempt, so `discard`, then a new attempt with the new output.
+   - When it returns `done`, run `tier.js land` for it as in step 4. A green landing unlocks the epic: go to step 3. Stage `full` is a failed fix attempt, so `discard`, then a new attempt with the new output. On exit 3, start `tier.js full <change>` in the background. If it waits (exit 3 again), handle it as in "A waiting full run": it is not a red run and not a failed fix attempt. When it passes, unlock the epic. When it fails, that is a failed fix attempt. Every other stage is handled as in step 4.
    - A fix story gets `retries.worker` plus `retries.escalator` attempts in total, all with the fixer model.
    - Attempts used up, or the diff touches `bobbin.yaml` or the change folder: keep the epic locked and ask (step 7). Say the failing step and its output.
 7. **Ask the human.** Use the `AskUserQuestion` tool. Other stories keep running while a question is open. Each question says what happened, the story, the stage, the attempts used, and each option with its effect.

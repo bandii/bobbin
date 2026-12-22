@@ -256,7 +256,14 @@ function toolResultText(b) {
 }
 
 // The form of a tier.js call. The conductor quotes the script path, so a quote may follow the name.
-const TIER_CALL = /\btier\.js["']?\s+(?:\S+\s+)*?(full|component)\b/;
+const TIER_CALL = /\btier\.js["']?\s+(?:\S+\s+)*?(full|component|land)\b/;
+
+// The tier and full-suite results inside one landing JSON (`tier.js land`).
+function landingChecks(landing) {
+  return ['component', 'full']
+    .map((form) => ({form, result: landing[form]}))
+    .filter((c) => c.result && typeof c.result === 'object');
+}
 
 function conductorRecord(entries, change) {
   const questionIds = new Set();
@@ -266,6 +273,8 @@ function conductorRecord(entries, change) {
   const results = new Map(); // tool_use_id -> { text, isError }
   const notes = new Map(); // tool_use_id -> { status, exitCode }
   const tierResults = [];
+  const landedChecks = []; // { form, ms } per check inside a landing call
+  const landings = new Set(); // landing JSON lines seen: reading an output twice counts once
   let anon = 0;
 
   for (const e of entries) {
@@ -284,7 +293,10 @@ function conductorRecord(entries, change) {
             const fm = TIER_CALL.exec(cmd);
             if (fm && !runById.has(id)) {
               const run = {id, form: fm[1], story: null, exitCode: null};
-              if (fm[1] === 'component') {
+              if (fm[1] === 'land') {
+                const after = /^\s+["']?([^\s"']+)/.exec(cmd.slice(fm.index + fm[0].length));
+                if (after) run.story = after[1];
+              } else if (fm[1] === 'component') {
                 const sm = new RegExp(`\\b(${escapeRe(change)}\\.[A-Za-z0-9_-]+)`).exec(cmd);
                 if (sm) run.story = sm[1];
                 else {
@@ -308,7 +320,21 @@ function conductorRecord(entries, change) {
             if (!t.startsWith('{')) continue;
             try {
               const o = JSON.parse(t);
-              if (o && typeof o === 'object' && 'tier' in o && 'steps' in o) {
+              if (o && o.landing === true) {
+                if ((o.change && o.change !== change) || landings.has(t)) continue;
+                landings.add(t);
+                for (const {form, result} of landingChecks(o)) {
+                  tierResults.push({
+                    tier: form,
+                    story: o.story || null,
+                    flaky: Array.isArray(result.flaky) ? result.flaky : []
+                  });
+                  landedChecks.push({form, ms: Number.isFinite(result.ms) ? result.ms : 0});
+                  // A full-run outcome of its own, placed where the result is read: the exit
+                  // code of the land call may come from tier 2.
+                  if (form === 'full') runs.push({form, story: null, exitCode: result.ok ? 0 : 1});
+                }
+              } elseif (o && typeof o === 'object' && 'tier' in o && 'steps' in o) {
                 tierResults.push({
                   tier: o.tier,
                   story: o.story || null,
@@ -356,6 +382,7 @@ function conductorRecord(entries, change) {
     fixPrepares: fixes,
     tierRuns: runs.map(({form, story, exitCode}) => ({form, story, exitCode})),
     tierResults,
+  landedChecks,
   };
 }
 
@@ -404,7 +431,7 @@ function isHumanPrompt(e) {
 }
 
 // Run interval, busy intervals and waits for the human of one conductor session.
-function runTiming(entries, change, workers, sum) {
+function runTiming(entries, change, workers, sum, landedChecks = []) {
   const idx = matchIndex(entries, change);
   let runStart = null;
   for (let i = Math.max(idx, 0); i < entries.length && runStart === null; i++) runStart = stampMs(entries[i]);
@@ -413,7 +440,7 @@ function runTiming(entries, change, workers, sum) {
 
   const calls = new Map(); // tool_use id -> { run, bg, ask, at, tier }
   const hard = []; // workers and background calls: always run time
-  const checks = []; // { form, at, end } per tier.js call of the change
+  const checks = []; // { form, at, end } per tier.js call of the change, `land` calls included
   const turns = []; // conductor turns set off by a notification or hand-back
   const questions = [];
   const gaps = [];
@@ -492,8 +519,10 @@ function runTiming(entries, change, workers, sum) {
     .filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b))), waits);
   const done = checks.filter((c) => c.end !== null);
   const checking = subtract(subtract(union(done.map((c) => clip([c.at, c.end]))), building), waits);
+  // A check inside a `land` call is timed by its own result, not by the call.
   const runs = (form) => {
-    const list = done.filter((c) => c.form === form).map((c) => c.end - c.at);
+    const list = done.filter((c) => c.form === form).map((c) => c.end - c.at)
+      .concat(landedChecks.filter((c) => c.form === form).map((c) => c.ms));
     return {runs: list.length, ms: list.reduce((n, x) => n + x, 0), longestMs: list.length ? Math.max(...list) : 0};
   };
   const buildingMs = length(building);
@@ -536,9 +565,10 @@ function findRuns(dir, change) {
     if (!matchesChange(entries, change)) continue;
     const id = f.slice(0, -'.jsonl'.length);
     const sub = path.join(dir, id, 'subagents');
+    const {landedChecks, ...conducted} = conductorRecord(entries, change);
     const rec = {
       id,
-      file, ...summarize(entries), ...conductorRecord(entries, change),
+      file, ...summarize(entries), ...conducted,
       workers: [],
       subagentsMissing: false
     };
@@ -560,7 +590,7 @@ function findRuns(dir, change) {
       rec.workers.sort((a, b) => String(a.start).localeCompare(String(b.start)));
     }
     const mine = rec.workers.filter((w) => !w.story || w.story.startsWith(`${change}.`));
-    Object.assign(rec, runTiming(entries, change, mine, rec));
+    Object.assign(rec, runTiming(entries, change, mine, rec, landedChecks));
     sessions.push(rec);
   }
   sessions.sort((a, b) => String(a.start).localeCompare(String(b.start)));

@@ -220,6 +220,93 @@ test('@tiers a deadline cuts a long step off with exit 1 and its child process i
   assert.equal(alive, false, `the step's process ${pid} is still running`);
 });
 
+// A change with one story: an epic worktree, and a story worktree with uncommitted work and a
+// tagged test. All steps run `node --test`.
+function setupLanding() {
+  const repo = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-land-')));
+  git(['init', '-q', '-b', 'main'], repo);
+  git(['config', 'user.email', 't@example.com'], repo);
+  git(['config', 'user.name', 't'], repo);
+  git(['config', 'commit.gpgsign', 'false'], repo);
+  const steps = [{name: 'unit', cmd: [process.execPath, '--test']}];
+  write(path.join(repo, 'bobbin.yaml'), JSON.stringify({
+    components: {
+      lib: {paths: ['src/**', 'test/**'], tests: ['test/**'], component: steps},
+      meta: {paths: ['bobbin.yaml', 'openspec/**'], tests: 'none'},
+    },
+    full: steps,
+  }, null, 2));
+  write(path.join(repo, 'openspec', 'changes', 'demo', 'tasks.md'), [
+    '## 1. One', 'Story: a', 'Paths: src/**, test/**', 'Acceptance: ok', '', '- [ ] 1.1 first', '',
+  ].join('\n'));
+  git(['add', '-A'], repo);
+  git(['commit', '-q', '-m', 'init'], repo);
+  write(path.join(repo, '.bobbin', '.gitignore'), '*\n');
+  const epic = path.join(repo, '.bobbin', 'epics', 'demo');
+  git(['worktree', 'add', '-q', '-b', 'bobbin/demo', epic], repo);
+  const wt = path.join(repo, '.bobbin', 'worktrees', STORY);
+  git(['worktree', 'add', '-q', '-b', `bobbin-story/${STORY}`, wt, 'bobbin/demo'], repo);
+  write(path.join(wt, 'src', 'a.js'), 'exports.a = 1;\n');
+  write(path.join(wt, 'test', 'a.test.js'),
+    "require('node:test')('@demo a', () => require('node:assert').equal(require('../src/a.js').a, 1));\n");
+  return {repo, epic, wt};
+}
+
+// `node --test` inside a test run skips its files unless the parent's marker is removed.
+function runLand(repo, args) {
+  const env = {...process.env};
+  delete env.NODE_TEST_CONTEXT;
+  const r = spawnSync(process.execPath, [SCRIPT, 'land', STORY, '--change', 'demo', ...args],
+    {cwd: repo, encoding: 'utf8', env});
+  const lines = r.stdout.split('\n').filter(Boolean);
+  assert.equal(lines.length, 1, `expected one JSON line, got: ${r.stdout}${r.stderr}`);
+  return {status: r.status, out: JSON.parse(lines[0])};
+}
+
+const untouched = (repo, wt) => [
+  git(['rev-parse', 'bobbin/demo', `bobbin-story/${STORY}`], repo),
+  git(['status', '--porcelain', '--untracked-files=all'], wt),
+].join('---\n');
+
+test('@epic-land land without --message exits 2 and changes nothing', (t) => {
+  const {repo, wt} = setupLanding();
+  t.after(() => cleanup(repo));
+  const before = untouched(repo, wt);
+  const {status, out} = runLand(repo, []);
+  assert.equal(status, 2);
+  assert.equal(out.ok, false);
+  assert.match(out.error, /--message/);
+  assert.equal(untouched(repo, wt), before);
+});
+
+test('@epic-land land with a blank message exits 2', (t) => {
+  const {repo, wt} = setupLanding();
+  t.after(() => cleanup(repo));
+  const before = untouched(repo, wt);
+  const {status, out} = runLand(repo, ['--message', '  ']);
+  assert.equal(status, 2);
+  assert.equal(out.ok, false);
+  assert.match(out.error, /blank/);
+  assert.equal(untouched(repo, wt), before);
+});
+
+test('@epic-land land in a temp repo merges the story and exits 0', (t) => {
+  const {repo, epic, wt} = setupLanding();
+  t.after(() => cleanup(repo));
+  const {status, out} = runLand(repo, ['--message', 'feat(demo): land a']);
+  assert.equal(status, 0, JSON.stringify(out));
+  assert.equal(out.landing, true);
+  assert.equal(out.ok, true);
+  assert.equal(out.stage, null);
+  assert.equal(out.merged, true);
+  assert.deepEqual(out.component.steps.map((s) => [s.component, s.name, s.ok]), [['lib', 'unit', true]]);
+  assert.deepEqual(out.full.steps.map((s) => [s.component, s.name, s.ok]), [[null, 'unit', true]]);
+  assert.ok(out.component.ms > 0 && out.full.ms > 0);
+  assert.match(git(['log', '-1', '--format=%B'], epic), /^feat\(demo\): land a[\s\S]*Story: demo\.a/);
+  assert.equal(fs.existsSync(path.join(epic, 'src', 'a.js')), true);
+  assert.equal(fs.existsSync(wt), false);
+});
+
 test('@tiers an unknown subcommand and bad arguments exit 2 with an error', (t) => {
   const {repo, ctl} = setup();
   t.after(() => cleanup(repo, ctl));

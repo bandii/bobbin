@@ -33,6 +33,7 @@ function defaultDeps() {
     takeLock: fullLock.take,
     releaseLock: fullLock.release,
     platform: process.platform,
+    now: Date.now,
   };
 }
 
@@ -57,10 +58,12 @@ function errorResult(result, message) {
   return {...result, ok: false, error: message};
 }
 
-// Runs a list of { component, step } entries and fills in the result.
+// Runs a list of { component, step } entries and fills in the result. `ms` is the time the steps ran.
 async function execute(result, list, deps, opts) {
-  if (list.length === 0) return {...result, ok: true};
+  if (list.length === 0) return {...result, ok: true, ms: 0};
+  const from = deps.now();
   const run = await deps.runSteps(list.map((e) => e.step), {rerun: true, ...opts, platform: deps.platform});
+  const ms = deps.now() - from;
   const out = run.results.map((r, i) => ({
     component: list[i].component,
     name: r.name,
@@ -70,7 +73,7 @@ async function execute(result, list, deps, opts) {
     flaky: Boolean(r.flaky),
   }));
   const flaky = out.filter((s) => s.flaky).map((s) => ({component: s.component, name: s.name}));
-  if (run.ok) return {...result, ok: true, steps: out, flaky};
+  if (run.ok) return {...result, ok: true, steps: out, flaky, ms};
   const f = run.failed;
   const at = run.results.length - 1;
   return {
@@ -86,6 +89,7 @@ async function execute(result, list, deps, opts) {
       tail: f.tail || ''
     },
     flaky,
+    ms,
   };
 }
 

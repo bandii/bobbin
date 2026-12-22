@@ -143,6 +143,8 @@ function compute(data) {
   const fixCount = Math.max(fixPrepared, fixCommits);
 
   // Red-epic episodes: failed full runs in a row are one episode; a pass or a new session ends it.
+  // tierRuns holds `tier.js full` runs and the full runs inside landing calls, in transcript order;
+  // `land` calls themselves are skipped, as their exit code may come from tier 2.
   let redEpisodes = 0;
   for (const s of sessions) {
     let failing = false;

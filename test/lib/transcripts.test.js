@@ -276,6 +276,53 @@ test('@report findRuns collects questions, fix prepares, tier runs and tier resu
   assert.deepStrictEqual(run.tierResults, [{tier: 'component', story: 'demo.mul', flaky: ['unit']}]);
 });
 
+const landing = (over = {}) => JSON.stringify({
+  landing: true, story: 'demo.a', change: 'demo', ok: true, stage: null, merged: true, ms: 84210,
+  component: {tier: 'component', story: 'demo.a', steps: [], flaky: ['test'], ms: 2000},
+  full: {tier: 'full', story: null, ok: true, steps: [], flaky: [], ms: 80000},
+  ...over,
+});
+const LAND = 'node "D:/some repo/plugin/scripts/tier.js" land demo.a --change demo --message "feat: full component run"';
+
+test('@epic-land findRuns records a land call with its story', () => {
+  const d = tmp();
+  conductor(d, 's1', [
+    {type: 'queue-operation', timestamp: '2026-01-01T00:00:00Z', content: '/bobbin:run demo'},
+    tool('l1', 'Bash', {command: LAND, run_in_background: true}, 'm1', '2026-01-01T00:00:01Z'),
+    tool('l2', 'Bash', {command: 'node tier.js land "demo.b" --change demo --message x'}, 'm2', '2026-01-01T00:00:02Z'),
+  ]);
+  const [run] = T.findRuns(d, 'demo');
+  assert.deepStrictEqual(run.tierRuns, [
+    {form: 'land', story: 'demo.a', exitCode: null},
+    {form: 'land', story: 'demo.b', exitCode: null},
+  ]);
+});
+
+test('@epic-land a land result adds its tier results and their times', () => {
+  const d = tmp();
+  conductor(d, 's1', [
+    RUN(at(0)),
+    tool('l1', 'Bash', {command: LAND, run_in_background: true}, 'm1', at(1)),
+    result('l1', at(1, 1), 'running in background'),
+    endTurn(at(1, 2)),
+    note('l1', at(2, 30)),
+    tool('r1', 'Read', {file_path: 'out'}, 'm2', at(2, 31)),
+    result('r1', at(2, 32), `${landing()}\n`),
+    // the same output read twice, and a landing of another change
+    result('r2', at(2, 33), landing()),
+    result('r3', at(2, 34), landing({change: 'other', story: 'other.a'})),
+  ]);
+  const [run] = T.findRuns(d, 'demo');
+  assert.deepStrictEqual(run.tierResults, [
+    {tier: 'component', story: 'demo.a', flaky: ['test']},
+    {tier: 'full', story: 'demo.a', flaky: []},
+  ]);
+  assert.deepStrictEqual(run.split.component, {runs: 1, ms: 2000, longestMs: 2000});
+  assert.deepStrictEqual(run.split.full, {runs: 1, ms: 80000, longestMs: 80000});
+  assert.strictEqual(run.split.checkingMs, 90 * 1000);
+  assert.ok(!('landedChecks' in run));
+});
+
 // --- time (@report.time) ----------------------------------------------------------------------
 
 const T0 = Date.parse('2026-01-01T10:00:00Z');
