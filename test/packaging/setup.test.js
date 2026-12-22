@@ -36,6 +36,12 @@ test('@agent-notes the permissions section asks for a Skill rule per skill in th
   assert.match(section, /Setup does not find these names itself/);
 });
 
+test('@lessons-learned the body offers the lessons rule and says what a decline means', () => {
+  assert.ok(text.includes('lessonsRule'));
+  assert.ok(text.includes('openspec/lessons.md'));
+  assert.match(text, /OpenSpec's skills will not read the memo, while the planning step still does|OpenSpec's skills will not read the memo `openspec\/lessons\.md`, while the planning step still does/);
+});
+
 test('@setup-command the body has no git write command line', () => {
   assert.doesNotMatch(text, /git (commit|merge|push|worktree)/);
   assert.match(text, /no `commit`, `merge`, `push` or `worktree`/);

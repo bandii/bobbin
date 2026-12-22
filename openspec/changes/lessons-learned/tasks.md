@@ -79,10 +79,10 @@ Depends: own-config
 Paths: plugin/lib/setup.js, plugin/commands/setup.md, test/lib/setup.test.js, test/packaging/setup.test.js
 Acceptance: `setup.js check` reports `lessonsRule` as in design decision 10, and the setup command adds it after the story rules with text edits
 
-- [ ] 8.1 In `plugin/lib/setup.js`, add `LESSONS_RULE`, `LESSONS_SNIPPET` and `lessonsRule: { present, snippet }` to the result of `checkSetup` (design decision 10). Export the two constants.
+- [x] 8.1 In `plugin/lib/setup.js`, add `LESSONS_RULE`, `LESSONS_SNIPPET` and `lessonsRule: { present, snippet }` to the result of `checkSetup` (design decision 10). Export the two constants.
 
   Verify with tests in `test/lib/setup.test.js`, named `@lessons-learned.setup-rule ...`: `LESSONS_RULE` equals the last `rules.tasks` entry of this repository's `openspec/config.yaml`; a config without the rule gives `present: false` and the snippet; a config with it gives `present: true`; the snippet appended under `rules.tasks` after the story snippet loads as YAML with the four rules in order.
-- [ ] 8.2 In `plugin/commands/setup.md`, add `lessonsRule` to the result fields. After the story rule part, say: when `lessonsRule.present` is false, show the snippet, ask, and add it with the same three text-edit cases, after the story rule entries. On a decline, say that OpenSpec's skills will not read the memo, while the planning step still does.
+- [x] 8.2 In `plugin/commands/setup.md`, add `lessonsRule` to the result fields. After the story rule part, say: when `lessonsRule.present` is false, show the snippet, ask, and add it with the same three text-edit cases, after the story rule entries. On a decline, say that OpenSpec's skills will not read the memo, while the planning step still does.
 
   Verify with a test in `test/packaging/setup.test.js`, named `@lessons-learned.setup-rule ...`: the body names `lessonsRule` and `openspec/lessons.md`, and says what a decline means.
 

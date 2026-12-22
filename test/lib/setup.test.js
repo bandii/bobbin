@@ -4,9 +4,16 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { git } = require('../../plugin/lib/git.js');
+const {git} = require('../../plugin/lib/git.js');
 const yaml = require('../../plugin/lib/vendor/js-yaml.js');
-const { checkSetup, prepare, STORY_RULES, STORY_SNIPPET } = require('../../plugin/lib/setup.js');
+const {
+  checkSetup,
+  prepare,
+  STORY_RULES,
+  STORY_SNIPPET,
+  LESSONS_RULE,
+  LESSONS_SNIPPET
+} = require('../../plugin/lib/setup.js');
 
 const TESTED = JSON.parse(fs.readFileSync(path.join(__dirname, '../../plugin/tested-versions.json'), 'utf8'));
 
@@ -18,24 +25,24 @@ const YAML = `components:
 
 function tempHome(t, skills = ['openspec-propose']) {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'setup-home-')));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(home, {recursive: true, force: true}));
   for (const s of skills) {
-    fs.mkdirSync(path.join(home, '.claude', 'skills', s), { recursive: true });
+    fs.mkdirSync(path.join(home, '.claude', 'skills', s), {recursive: true});
     fs.writeFileSync(path.join(home, '.claude', 'skills', s, 'SKILL.md'), '# s\n');
   }
   return home;
 }
 
-function repoWith(t, files = { 'bobbin.yaml': YAML }) {
+function repoWith(t, files = {'bobbin.yaml': YAML}) {
   const repo = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'setup-repo-')));
-  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(repo, {recursive: true, force: true}));
   git(['init', '-q', '-b', 'main'], repo);
   git(['config', 'user.email', 't@example.com'], repo);
   git(['config', 'user.name', 't'], repo);
   git(['config', 'commit.gpgsign', 'false'], repo);
   fs.writeFileSync(path.join(repo, 'README.md'), '# r\n');
   for (const [name, text] of Object.entries(files)) {
-    fs.mkdirSync(path.dirname(path.join(repo, name)), { recursive: true });
+    fs.mkdirSync(path.dirname(path.join(repo, name)), {recursive: true});
     fs.writeFileSync(path.join(repo, name), text);
   }
   git(['add', '-A'], repo);
@@ -45,12 +52,16 @@ function repoWith(t, files = { 'bobbin.yaml': YAML }) {
 
 // A fake run: versions by program name; a missing program fails.
 function fakeRun(versions = {}) {
-  const all = { git: 'git version 2.47.0', openspec: TESTED.openspec, ...versions };
-  return (argv) => (all[argv[0]] ? { ok: true, stdout: `${all[argv[0]]}\n`, stderr: '' } : { ok: false, stdout: '', stderr: '' });
+  const all = {git: 'git version 2.47.0', openspec: TESTED.openspec, ...versions};
+  return (argv) => (all[argv[0]] ? {ok: true, stdout: `${all[argv[0]]}\n`, stderr: ''} : {
+    ok: false,
+    stdout: '',
+    stderr: ''
+  });
 }
 
 function check(t, extra = {}, repo = repoWith(t)) {
-  return checkSetup(repo, { home: tempHome(t), run: fakeRun(), platform: 'linux', nodeVersion: TESTED.node, ...extra });
+  return checkSetup(repo, {home: tempHome(t), run: fakeRun(), platform: 'linux', nodeVersion: TESTED.node, ...extra});
 }
 
 const item = (r, id) => r.machine.find((m) => m.id === id);
@@ -65,18 +76,18 @@ test('@setup-command machine: all ready', (t) => {
 });
 
 test('@setup-command machine: openspec missing has the installer fix per platform', (t) => {
-  const run = fakeRun({ openspec: '' });
-  const lin = check(t, { run, platform: 'linux' });
+  const run = fakeRun({openspec: ''});
+  const lin = check(t, {run, platform: 'linux'});
   assert.equal(item(lin, 'openspec').state, 'missing');
   assert.match(item(lin, 'openspec').fix, /install\/install\.sh/);
   assert.match(item(lin, 'openspec').fix, new RegExp(`npm install -g @fission-ai/openspec@${TESTED.openspec.replace(/\./g, '\\.')}`));
-  const win = check(t, { run, platform: 'win32' });
+  const win = check(t, {run, platform: 'win32'});
   assert.match(item(win, 'openspec').fix, /install\/install\.ps1/);
   assert.equal(lin.machineReady, false);
 });
 
 test('@setup-command machine: Node.js below the tested version is too-old', (t) => {
-  const r = check(t, { nodeVersion: '10.0.0' });
+  const r = check(t, {nodeVersion: '10.0.0'});
   assert.equal(item(r, 'node').state, 'too-old');
   assert.ok(item(r, 'node').fix);
   assert.equal(r.machineReady, false);
@@ -84,32 +95,32 @@ test('@setup-command machine: Node.js below the tested version is too-old', (t) 
 
 test('@setup-command machine: older openspec is other-version, newer is newer, both still ready', (t) => {
   const fix = `npm install -g @fission-ai/openspec@${TESTED.openspec}`;
-  const older = check(t, { run: fakeRun({ openspec: '0.1.0' }) });
+  const older = check(t, {run: fakeRun({openspec: '0.1.0'})});
   assert.equal(item(older, 'openspec').state, 'other-version');
   assert.equal(item(older, 'openspec').found, '0.1.0');
   assert.match(item(older, 'openspec').fix, new RegExp(fix.replace(/\./g, '\\.')));
   assert.equal(older.machineReady, true);
-  const newer = check(t, { run: fakeRun({ openspec: '99.0.0' }) });
+  const newer = check(t, {run: fakeRun({openspec: '99.0.0'})});
   assert.equal(item(newer, 'openspec').state, 'newer');
   assert.match(item(newer, 'openspec').fix, new RegExp(fix.replace(/\./g, '\\.')));
   assert.equal(newer.machineReady, true);
 });
 
 test('@setup-command machine: git missing blocks', (t) => {
-  const r = check(t, { run: fakeRun({ git: '' }) });
+  const r = check(t, {run: fakeRun({git: ''})});
   assert.equal(item(r, 'git').state, 'missing');
   assert.equal(r.machineReady, false);
 });
 
 test('@setup-command openspec initialized and skills', (t) => {
   const repo = repoWith(t);
-  const none = checkSetup(repo, { home: tempHome(t, []), run: fakeRun(), nodeVersion: TESTED.node });
-  assert.deepEqual(none.openspec, { initialized: false, skills: false });
+  const none = checkSetup(repo, {home: tempHome(t, []), run: fakeRun(), nodeVersion: TESTED.node});
+  assert.deepEqual(none.openspec, {initialized: false, skills: false});
   assert.equal(item(none, 'openspec-skills').state, 'missing');
   fs.mkdirSync(path.join(repo, 'openspec'));
   fs.writeFileSync(path.join(repo, 'openspec', 'config.yaml'), 'schema: spec-driven\n');
-  const r = checkSetup(repo, { home: tempHome(t), run: fakeRun(), nodeVersion: TESTED.node });
-  assert.deepEqual(r.openspec, { initialized: true, skills: true });
+  const r = checkSetup(repo, {home: tempHome(t), run: fakeRun(), nodeVersion: TESTED.node});
+  assert.deepEqual(r.openspec, {initialized: true, skills: true});
 });
 
 test('@setup-command storyRule present after the snippet is added', (t) => {
@@ -130,16 +141,38 @@ test('@setup-command STORY_RULES equal the first three tasks rules of this repos
   assert.deepEqual(STORY_RULES, data.rules.tasks.slice(0, 3));
 });
 
+test('@lessons-learned LESSONS_RULE equals the last tasks rule of this repository', () => {
+  const data = yaml.load(fs.readFileSync(path.join(__dirname, '../../openspec/config.yaml'), 'utf8'));
+  assert.equal(LESSONS_RULE, data.rules.tasks[data.rules.tasks.length - 1]);
+});
+
+test('@lessons-learned lessonsRule is absent without the rule and present with it', (t) => {
+  const repo = repoWith(t);
+  fs.mkdirSync(path.join(repo, 'openspec'));
+  const file = path.join(repo, 'openspec', 'config.yaml');
+  fs.writeFileSync(file, `schema: spec-driven\nrules:\n  tasks:\n${STORY_SNIPPET}`);
+  const r0 = check(t, {}, repo);
+  assert.deepEqual(r0.lessonsRule, {present: false, snippet: LESSONS_SNIPPET});
+  fs.writeFileSync(file, `schema: spec-driven\nrules:\n  tasks:\n${STORY_SNIPPET}${LESSONS_SNIPPET}`);
+  assert.equal(check(t, {}, repo).lessonsRule.present, true);
+});
+
+test('@lessons-learned the lessons snippet after the story snippet loads as four rules in order', () => {
+  const data = yaml.load(`schema: spec-driven\nrules:\n  tasks:\n${STORY_SNIPPET}${LESSONS_SNIPPET}`);
+  assert.deepEqual(data.rules.tasks, [...STORY_RULES, LESSONS_RULE]);
+  assert.equal(data.rules.tasks.length, 4);
+});
+
 test('@setup-command bobbinDir before and after prepare, second prepare changes nothing', (t) => {
   const repo = repoWith(t);
-  assert.deepEqual(check(t, {}, repo).bobbinDir, { gitignore: false, ignored: false });
+  assert.deepEqual(check(t, {}, repo).bobbinDir, {gitignore: false, ignored: false});
   const gitignoreBefore = fs.existsSync(path.join(repo, '.gitignore'));
   const first = prepare(repo);
-  assert.deepEqual(first, { ok: true, created: true, ignored: true });
-  assert.deepEqual(check(t, {}, repo).bobbinDir, { gitignore: true, ignored: true });
+  assert.deepEqual(first, {ok: true, created: true, ignored: true});
+  assert.deepEqual(check(t, {}, repo).bobbinDir, {gitignore: true, ignored: true});
   const status = git(['status', '--porcelain'], repo);
   const second = prepare(repo);
-  assert.deepEqual(second, { ok: true, created: false, ignored: true });
+  assert.deepEqual(second, {ok: true, created: false, ignored: true});
   assert.equal(git(['status', '--porcelain'], repo), status);
   assert.equal(fs.readFileSync(path.join(repo, '.bobbin', '.gitignore'), 'utf8'), '*\n');
   assert.equal(fs.existsSync(path.join(repo, '.gitignore')), gitignoreBefore);
@@ -148,7 +181,7 @@ test('@setup-command bobbinDir before and after prepare, second prepare changes 
 test('@setup-command a user rule that ignores .bobbin/ counts', (t) => {
   const repo = repoWith(t);
   fs.writeFileSync(path.join(repo, '.gitignore'), '.bobbin/\n');
-  assert.deepEqual(check(t, {}, repo).bobbinDir, { gitignore: false, ignored: true });
+  assert.deepEqual(check(t, {}, repo).bobbinDir, {gitignore: false, ignored: true});
 });
 
 const PERM_YAML = `components:
@@ -165,7 +198,7 @@ mcp: [context7, github/get_file_contents]
 `;
 
 test('@setup-command permissions: fixed rules, programs and MCP once each, in order', (t) => {
-  const repo = repoWith(t, { 'bobbin.yaml': PERM_YAML });
+  const repo = repoWith(t, {'bobbin.yaml': PERM_YAML});
   const r = check(t, {}, repo);
   assert.equal(r.config.ok, true, JSON.stringify(r.config.errors));
   assert.deepEqual(r.permissions.map((p) => p.rule), [
@@ -176,9 +209,9 @@ test('@setup-command permissions: fixed rules, programs and MCP once each, in or
 });
 
 test('@setup-command permissions: a rule in settings.local.json is present', (t) => {
-  const repo = repoWith(t, { 'bobbin.yaml': PERM_YAML });
+  const repo = repoWith(t, {'bobbin.yaml': PERM_YAML});
   fs.mkdirSync(path.join(repo, '.claude'));
-  fs.writeFileSync(path.join(repo, '.claude', 'settings.local.json'), JSON.stringify({ permissions: { allow: ['Bash(npm:*)'] } }));
+  fs.writeFileSync(path.join(repo, '.claude', 'settings.local.json'), JSON.stringify({permissions: {allow: ['Bash(npm:*)']}}));
   const r = check(t, {}, repo);
   assert.deepEqual(r.permissions.filter((p) => p.present).map((p) => p.rule), ['Bash(npm:*)']);
 });
@@ -192,22 +225,22 @@ test('@setup-command permissions: a missing bobbin.yaml gives only the fixed rul
 });
 
 test('@worker-skills skill rules: one per name, deduplicated, none without skills', (t) => {
-  const repo = repoWith(t, { 'bobbin.yaml': `${PERM_YAML}skills:\n  worker: [db-migration, "my-plugin:api-style"]\n  planning: ["my-plugin:api-style", doc-review]\n` });
+  const repo = repoWith(t, {'bobbin.yaml': `${PERM_YAML}skills:\n  worker: [db-migration, "my-plugin:api-style"]\n  planning: ["my-plugin:api-style", doc-review]\n`});
   const r = check(t, {}, repo);
   assert.equal(r.config.ok, true, JSON.stringify(r.config.errors));
   const rules = r.permissions.map((p) => p.rule);
   for (const name of ['db-migration', 'my-plugin:api-style', 'doc-review']) {
     assert.equal(rules.filter((x) => x === `Skill(${name})`).length, 1, name);
   }
-  const plain = check(t, {}, repoWith(t, { 'bobbin.yaml': PERM_YAML }));
+  const plain = check(t, {}, repoWith(t, {'bobbin.yaml': PERM_YAML}));
   assert.ok(!plain.permissions.some((p) => p.rule.startsWith('Skill(')));
 });
 
 test('@setup-command mcp: missing, unlisted and none', (t) => {
-  const repo = repoWith(t, { 'bobbin.yaml': `${YAML}mcp: [context7, playwright]\n` });
-  const r = check(t, { servers: ['context7', 'jetbrains'] }, repo);
-  assert.deepEqual(r.mcp, { missing: ['playwright'], unlisted: ['jetbrains'], none: false });
-  const none = check(t, { servers: [] }, repo);
+  const repo = repoWith(t, {'bobbin.yaml': `${YAML}mcp: [context7, playwright]\n`});
+  const r = check(t, {servers: ['context7', 'jetbrains']}, repo);
+  assert.deepEqual(r.mcp, {missing: ['playwright'], unlisted: ['jetbrains'], none: false});
+  const none = check(t, {servers: []}, repo);
   assert.equal(none.mcp.none, true);
   assert.deepEqual(none.mcp.missing, ['context7', 'playwright']);
   assert.equal(check(t, {}, repo).mcp, null);
