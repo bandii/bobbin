@@ -7,13 +7,13 @@ Acceptance: story steps accept `{change}` and `{change_safe}`, and the gate and 
 
 The verify gate that runs this change is the installed one, which still wants the story ID (design decision 6). Name the new tests of this story `@epic-test-tags.guard ...`. Story `retag` converts them later.
 
-- [ ] 1.1 In `plugin/lib/steps.js`, add `changeOf(id)` (the ID up to the first `.`) and fill `{change}` and `{change_safe}` in `substitute` (design decision 2). In `plugin/lib/validate-config.js`, allow the two new placeholders and name all four in the unknown-placeholder message.
+- [x] 1.1 In `plugin/lib/steps.js`, add `changeOf(id)` (the ID up to the first `.`) and fill `{change}` and `{change_safe}` in `substitute` (design decision 2). In `plugin/lib/validate-config.js`, allow the two new placeholders and name all four in the unknown-placeholder message.
 
   Verify with tests in `test/lib/steps.test.js` and `test/lib/validate-config.test.js`: `add-upload.parser` gives `add-upload` and `add_upload`; `fix-login` gives `fix-login`; `{id}` and `{id_safe}` still work; `{story}` fails with `unknown-placeholder` and the message names `{change}`.
-- [ ] 1.2 In `plugin/lib/git.js`, add a helper that returns the added lines of one file: against `HEAD` including uncommitted and untracked files (an untracked file counts as all added), or between two refs (design decision 4).
+- [x] 1.2 In `plugin/lib/git.js`, add a helper that returns the added lines of one file: against `HEAD` including uncommitted and untracked files (an untracked file counts as all added), or between two refs (design decision 4).
 
   Verify with tests in `test/lib/git.test.js` on a temporary repo: an edited tracked file gives only the new lines; an untracked file gives all its lines; a committed edit between two refs gives only its added lines; a deleted file gives none.
-- [ ] 1.3 In `plugin/lib/gate.js`, change `hasTaggedTest` to take the change and an added-lines function, and match the tag with the boundary of design decision 3. Update the gate message to the form of design decision 4. In `plugin/lib/epic-merge.js`, use the same helper with the epic tip as base.
+- [x] 1.3 In `plugin/lib/gate.js`, change `hasTaggedTest` to take the change and an added-lines function, and match the tag with the boundary of design decision 3. Update the gate message to the form of design decision 4. In `plugin/lib/epic-merge.js`, use the same helper with the epic tip as base.
 
   Verify with tests in `test/lib/gate.test.js` and `test/lib/epic-merge.test.js`, one per scenario of the `verify-gate` delta: tag in an added line passes; `mark.add_upload` passes; tag only in old lines blocks; `@add-upload-v2` blocks; `@add-upload.parser` blocks; fix story and `tests: none` are exempt; mixed components block. Update the existing gate and merge tests and `test/packaging/verify-gate.test.js` whose test data uses the story-ID form (`@demo.parser`, `@epic.story-one`) to the change form. Run `node --test test/lib/*.test.js test/packaging/*.test.js`; all pass.
 

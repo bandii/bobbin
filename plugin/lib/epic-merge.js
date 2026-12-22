@@ -11,22 +11,22 @@ const gate = require('./gate.js');
 const steps = require('./steps.js');
 const start = require('./epic-start.js');
 const prepare = require('./epic-prepare.js');
-const { parseStories } = require('./stories.js');
-const { validateStories } = require('./validate-stories.js');
-const { matchGlob } = require('./glob.js');
+const {parseStories} = require('./stories.js');
+const {validateStories} = require('./validate-stories.js');
+const {matchGlob} = require('./glob.js');
 
 function defaultDeps() {
   return {
     ...prepare.defaultDeps(),
     diffFiles: gitLib.diffFiles,
     isMerged: gitLib.isMerged,
-    readTestFile: gate.defaultDeps().readFile,
+    addedLines: gitLib.addedLines,
     writeFile: (p, text) => fs.writeFileSync(p, text),
   };
 }
 
 const lines = (out) => out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-const fail = (stage, extra) => ({ ok: false, stage, ...extra });
+const fail = (stage, extra) => ({ok: false, stage, ...extra});
 
 // Loads config and the story. Returns { config, story } or throws.
 function context(deps, main, change, id) {
@@ -34,13 +34,13 @@ function context(deps, main, change, id) {
   if (!cfg.ok) throw new Error(cfg.message);
   const read = start.readEpicStories(main, change, deps);
   if (!read.ok) throw new Error(read.error);
-  return { config: cfg.config, story: start.findStory(read.parsed.stories, id, change) };
+  return {config: cfg.config, story: start.findStory(read.parsed.stories, id, change)};
 }
 
 // The allowed paths and the excluded ones of a story.
 function scope(config, story, change) {
   if (story.fix) return prepare.fixScope(config, change);
-  return { paths: story.paths || [], exclude: [] };
+  return {paths: story.paths || [], exclude: []};
 }
 
 function hasTrailer(message, id) {
@@ -59,23 +59,23 @@ function stripStoryLines(message) {
 // `overrides.message` is the commit message; without it the subject is `feat(<change>): <title>`
 // (`fix(...)` for a fix story). The commit always ends with exactly one `Story: <id>` trailer.
 function integrate(main, change, id, overrides = {}) {
-  const { message, ...rest } = overrides;
-  const deps = { ...defaultDeps(), ...rest };
+  const {message, ...rest} = overrides;
+  const deps = {...defaultDeps(), ...rest};
   try {
-    const { config, story } = context(deps, main, change, id);
+    const {config, story} = context(deps, main, change, id);
     const wt = start.storyWorktree(main, id);
-    if (!deps.exists(wt)) return { ok: false, error: `No worktree for story ${id} at ${wt}` };
+    if (!deps.exists(wt)) return {ok: false, error: `No worktree for story ${id} at ${wt}`};
     const epicRef = start.epicBranch(change);
     const g = (args) => deps.git(args, wt);
 
     if (deps.gateCounters(main).some((c) => c.story === id && c.exhausted)) {
-      return fail('budget', { id, message: `The failed-verification budget of ${id} is used up` });
+      return fail('budget', {id, message: `The failed-verification budget of ${id} is used up`});
     }
 
     const changed = deps.changedFiles(wt);
     let ahead = parseInt(g(['rev-list', '--count', `${epicRef}..HEAD`]).trim(), 10) || 0;
     if (changed.length === 0 && ahead === 0) {
-      return fail('empty', { id, message: `Story ${id} has no changes and no commit ahead of ${epicRef}` });
+      return fail('empty', {id, message: `Story ${id} has no changes and no commit ahead of ${epicRef}`});
     }
 
     // Commit: one commit with the trailer. Work already committed (after a resume) is kept as is.
@@ -89,7 +89,7 @@ function integrate(main, change, id, overrides = {}) {
         if (base) g(['reset', '--soft', base]);
         g(['commit', '-q', '-m', subject, '--trailer', `Story: ${id}`]);
       } catch (err) {
-        return fail('commit', { id, message: err.message });
+        return fail('commit', {id, message: err.message});
       }
       ahead = 1;
     }
@@ -99,32 +99,46 @@ function integrate(main, change, id, overrides = {}) {
       g(['rebase', epicRef]);
     } catch (err) {
       let conflicts = [];
-      try { conflicts = lines(g(['diff', '--name-only', '--diff-filter=U'])); } catch { /* none */ }
-      try { g(['rebase', '--abort']); } catch { /* nothing to abort */ }
-      return fail('conflict', { id, files: conflicts, message: err.message });
+      try {
+        conflicts = lines(g(['diff', '--name-only', '--diff-filter=U']));
+      } catch { /* none */
+      }
+      try {
+        g(['rebase', '--abort']);
+      } catch { /* nothing to abort */
+      }
+      return fail('conflict', {id, files: conflicts, message: err.message});
     }
 
     // Paths: every file of the diff against the epic must be allowed and not excluded.
     const files = deps.diffFiles(wt, epicRef);
-    const { paths, exclude } = scope(config, story, change);
+    const {paths, exclude} = scope(config, story, change);
     const outside = files.filter((f) => !paths.some((p) => matchGlob(p, f)) || exclude.some((p) => matchGlob(p, f)));
-    if (outside.length) return fail('paths', { id, files: outside, paths, exclude });
+    if (outside.length) return fail('paths', {id, files: outside, paths, exclude});
 
     // Tagged test: not for a fix story; the globs are those of the components owning a changed file.
     if (!story.fix) {
       const globs = steps.selectComponents(config, files).flatMap((n) => config.components[n].tests || []);
-      if (!gate.hasTaggedTest({ files, globs, id, readFile: (f) => deps.readTestFile(wt, f) })) {
+      if (!gate.hasTaggedTest({files, globs, change, addedLines: (f) => deps.addedLines(wt, f, epicRef)})) {
         return fail('untagged', {
           id,
           globs,
-          message: `no tagged tests for ${id}: none of the changed files matching ${globs.join(', ')} contains "${id}" or "${steps.idSafe(id)}"`,
+          message: gate.untaggedMessage(change, id, globs),
         });
       }
     }
 
-    return { ok: true, change, id, worktree: wt, base: g(['rev-parse', epicRef]).trim(), head: g(['rev-parse', 'HEAD']).trim(), files };
+    return {
+      ok: true,
+      change,
+      id,
+      worktree: wt,
+      base: g(['rev-parse', epicRef]).trim(),
+      head: g(['rev-parse', 'HEAD']).trim(),
+      files
+    };
   } catch (err) {
-    return { ok: false, error: err.message };
+    return {ok: false, error: err.message};
   }
 }
 
@@ -142,21 +156,33 @@ function tickLines(text, lineNumbers) {
 
 // Ticks the story's boxes in its commit, fast-forwards the epic and removes the worktree.
 function merge(main, change, id, overrides = {}) {
-  const deps = { ...defaultDeps(), ...overrides };
+  const deps = {...defaultDeps(), ...overrides};
   try {
-    const { story } = context(deps, main, change, id);
+    const {story} = context(deps, main, change, id);
     const wt = start.storyWorktree(main, id);
     const epic = start.epicPath(main, change);
-    if (!deps.exists(wt)) return { ok: false, error: `No worktree for story ${id} at ${wt}` };
-    if (!deps.exists(epic)) return { ok: false, error: `No epic worktree at ${epic}; run start first` };
+    if (!deps.exists(wt)) return {ok: false, error: `No worktree for story ${id} at ${wt}`};
+    if (!deps.exists(epic)) return {ok: false, error: `No epic worktree at ${epic}; run start first`};
     const epicRef = start.epicBranch(change);
     const g = (args) => deps.git(args, wt);
 
     const ahead = parseInt(g(['rev-list', '--count', `${epicRef}..HEAD`]).trim(), 10) || 0;
-    if (ahead !== 1) return fail('not-ready', { id, commitsAhead: ahead, message: `Story ${id} must be exactly one commit ahead of ${epicRef}, found ${ahead}` });
-    if (!deps.isMerged(epicRef, wt, 'HEAD')) return fail('not-ready', { id, commitsAhead: ahead, message: `Story ${id} is not rebased on ${epicRef}` });
+    if (ahead !== 1) return fail('not-ready', {
+      id,
+      commitsAhead: ahead,
+      message: `Story ${id} must be exactly one commit ahead of ${epicRef}, found ${ahead}`
+    });
+    if (!deps.isMerged(epicRef, wt, 'HEAD')) return fail('not-ready', {
+      id,
+      commitsAhead: ahead,
+      message: `Story ${id} is not rebased on ${epicRef}`
+    });
     const dirty = deps.changedFiles(wt);
-    if (dirty.length) return fail('not-ready', { id, files: dirty, message: `The worktree of ${id} has uncommitted changes` });
+    if (dirty.length) return fail('not-ready', {
+      id,
+      files: dirty,
+      message: `The worktree of ${id} has uncommitted changes`
+    });
 
     let ticked = [];
     if (!story.fix) {
@@ -175,9 +201,17 @@ function merge(main, change, id, overrides = {}) {
     deps.git(['merge', '--ff-only', start.storyBranch(id)], epic);
     const tip = deps.git(['rev-parse', 'HEAD'], epic).trim();
     const removed = prepare.discard(main, change, id, deps);
-    return { ok: true, change, id, tip, ticked, removedWorktree: removed.removedWorktree, removedBranch: removed.removedBranch };
+    return {
+      ok: true,
+      change,
+      id,
+      tip,
+      ticked,
+      removedWorktree: removed.removedWorktree,
+      removedBranch: removed.removedBranch
+    };
   } catch (err) {
-    return { ok: false, error: err.message };
+    return {ok: false, error: err.message};
   }
 }
 
@@ -186,31 +220,34 @@ function merge(main, change, id, overrides = {}) {
 // Validates and commits edits under the change folder of the epic worktree.
 // `overrides.message` is the commit message; without it the subject is `docs(<change>): edit plan`.
 function commitPlan(main, change, overrides = {}) {
-  const { message, ...rest } = overrides;
-  const deps = { ...defaultDeps(), ...rest };
+  const {message, ...rest} = overrides;
+  const deps = {...defaultDeps(), ...rest};
   try {
     const cfg = deps.loadGateConfig(main);
-    if (!cfg.ok) return { ok: false, error: cfg.message };
+    if (!cfg.ok) return {ok: false, error: cfg.message};
     const epic = start.epicPath(main, change);
-    if (!deps.exists(epic)) return { ok: false, error: `No epic worktree at ${epic}; run start first` };
+    if (!deps.exists(epic)) return {ok: false, error: `No epic worktree at ${epic}; run start first`};
 
     const prefix = `openspec/changes/${change}/`;
     const dirty = deps.changedFiles(epic);
     const outside = dirty.filter((f) => !f.startsWith(prefix));
-    if (outside.length) return fail('outside', { files: outside, message: `Files outside ${prefix} are changed in the epic worktree` });
+    if (outside.length) return fail('outside', {
+      files: outside,
+      message: `Files outside ${prefix} are changed in the epic worktree`
+    });
 
     const read = start.readEpicStories(main, change, deps);
-    if (!read.ok) return { ok: false, error: read.error };
-    const checked = validateStories(read.parsed, { components: cfg.config.components });
-    if (!checked.ok) return fail('stories', { errors: checked.errors, warnings: checked.warnings });
+    if (!read.ok) return {ok: false, error: read.error};
+    const checked = validateStories(read.parsed, {components: cfg.config.components});
+    if (!checked.ok) return fail('stories', {errors: checked.errors, warnings: checked.warnings});
 
-    if (dirty.length === 0) return { ok: true, change, committed: false, files: [] };
+    if (dirty.length === 0) return {ok: true, change, committed: false, files: []};
     deps.git(['add', '--', prefix], epic);
     deps.git(['commit', '-q', '-m', message || `docs(${change}): edit plan`], epic);
-    return { ok: true, change, committed: true, files: dirty, commit: deps.git(['rev-parse', 'HEAD'], epic).trim() };
+    return {ok: true, change, committed: true, files: dirty, commit: deps.git(['rev-parse', 'HEAD'], epic).trim()};
   } catch (err) {
-    return { ok: false, error: err.message };
+    return {ok: false, error: err.message};
   }
 }
 
-module.exports = { defaultDeps, tickLines, integrate, merge, commitPlan };
+module.exports = {defaultDeps, tickLines, integrate, merge, commitPlan};

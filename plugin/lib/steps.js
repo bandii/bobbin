@@ -1,11 +1,11 @@
 'use strict';
-// Runs verification steps from bobbin.yaml: picks the platform command, fills in {id} and
-// {id_safe}, starts the argument array without a shell, and stops the whole process tree at the
+// Runs verification steps from bobbin.yaml: picks the platform command, fills in {id}, {id_safe},
+// {change} and {change_safe}, starts the argument array without a shell, and stops the whole process tree at the
 // step's timeout. Used by verify-gate (tier 1) and by the conductor (tiers 2 and 3).
 
-const { spawn, spawnSync } = require('child_process');
-const { matchGlob } = require('./glob.js');
-const { DEFAULT_TIMEOUT_MINUTES } = require('./validate-config.js');
+const {spawn, spawnSync} = require('child_process');
+const {matchGlob} = require('./glob.js');
+const {DEFAULT_TIMEOUT_MINUTES} = require('./validate-config.js');
 
 const TAIL_LINES = 60;
 const TAIL_BYTES = 4096;
@@ -28,10 +28,17 @@ function idSafe(id) {
   return String(id).replace(/[^A-Za-z0-9]/g, '_');
 }
 
+// The change name of a story ID: everything before the first `.` (the whole ID without one).
+function changeOf(id) {
+  const s = String(id);
+  const dot = s.indexOf('.');
+  return dot < 0 ? s : s.slice(0, dot);
+}
+
 function substitute(args, id) {
   if (id === undefined || id === null) return args.slice();
-  const safe = idSafe(id);
-  return args.map((a) => a.replace(/\{id_safe\}/g, safe).replace(/\{id\}/g, id));
+  const values = {id: String(id), id_safe: idSafe(id), change: changeOf(id), change_safe: idSafe(changeOf(id))};
+  return args.map((a) => a.replace(/\{(id_safe|id|change_safe|change)\}/g, (m, k) => values[k]));
 }
 
 function tailOf(text) {
@@ -58,21 +65,24 @@ function cmdLine(args) {
 function launchSpec(cmd, platform = process.platform) {
   if (platform === 'win32' && /\.(cmd|bat)$/i.test(cmd[0])) {
     const comspec = process.env.ComSpec || 'cmd.exe';
-    return { file: comspec, args: ['/d', '/s', '/c', `"${cmdLine(cmd)}"`], options: { windowsVerbatimArguments: true } };
+    return {file: comspec, args: ['/d', '/s', '/c', `"${cmdLine(cmd)}"`], options: {windowsVerbatimArguments: true}};
   }
-  return { file: cmd[0], args: cmd.slice(1), options: {} };
+  return {file: cmd[0], args: cmd.slice(1), options: {}};
 }
 
 function killTree(child, platform = process.platform) {
   if (!child.pid) return;
   try {
     if (platform === 'win32') {
-      spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+      spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], {stdio: 'ignore', windowsHide: true});
     } else {
       process.kill(-child.pid, 'SIGKILL');
     }
   } catch {
-    try { child.kill('SIGKILL'); } catch { /* already gone */ }
+    try {
+      child.kill('SIGKILL');
+    } catch { /* already gone */
+    }
   }
 }
 
@@ -90,7 +100,7 @@ function runStep(step, opts = {}) {
       cmd = substitute(resolveCmd(step, platform), opts.id);
       spec = launchSpec(cmd, platform);
     } catch (err) {
-      resolve({ name, ok: false, code: null, signal: null, started: false, timedOut: false, tail: err.message, cmd });
+      resolve({name, ok: false, code: null, signal: null, started: false, timedOut: false, tail: err.message, cmd});
       return;
     }
 
@@ -106,7 +116,7 @@ function runStep(step, opts = {}) {
       if (done) return;
       done = true;
       clearTimeout(timer);
-      resolve({ name, cmd, timedOut, signal: null, started, ...result });
+      resolve({name, cmd, timedOut, signal: null, started, ...result});
     };
 
     let child;
@@ -121,7 +131,7 @@ function runStep(step, opts = {}) {
         ...spec.options,
       });
     } catch (err) {
-      finish({ ok: false, code: null, tail: startError(err, cmd) });
+      finish({ok: false, code: null, tail: startError(err, cmd)});
       return;
     }
     const timer = setTimeout(() => {
@@ -129,14 +139,16 @@ function runStep(step, opts = {}) {
       killTree(child, platform);
     }, minutes * 60 * 1000);
 
-    child.on('spawn', () => { started = true; });
+    child.on('spawn', () => {
+      started = true;
+    });
     child.stdout.on('data', keep);
     child.stderr.on('data', keep);
-    child.on('error', (err) => finish({ ok: false, code: null, tail: startError(err, cmd) }));
+    child.on('error', (err) => finish({ok: false, code: null, tail: startError(err, cmd)}));
     child.on('close', (code, signal) => {
       const tail = tailOf(output);
-      if (timedOut) finish({ ok: false, code, signal, tail: `${tail}\n(timed out after ${minutes} minute(s))`.trim() });
-      else finish({ ok: code === 0, code, signal, tail });
+      if (timedOut) finish({ok: false, code, signal, tail: `${tail}\n(timed out after ${minutes} minute(s))`.trim()});
+      else finish({ok: code === 0, code, signal, tail});
     });
   });
 }
@@ -150,7 +162,7 @@ function startError(err, cmd) {
 // (the deadline, not the step's own timeout, stopped it or kept it from starting).
 async function attempt(step, opts) {
   const own = typeof step.timeout_minutes === 'number' ? step.timeout_minutes : DEFAULT_TIMEOUT_MINUTES;
-  if (typeof opts.deadline !== 'number') return { ...(await runStep(step, opts)), cutOff: false };
+  if (typeof opts.deadline !== 'number') return {...(await runStep(step, opts)), cutOff: false};
   const remaining = (opts.deadline - Date.now()) / 60000;
   if (remaining <= 0) {
     return {
@@ -159,8 +171,8 @@ async function attempt(step, opts) {
     };
   }
   const shortened = remaining < own;
-  const r = await runStep(shortened ? { ...step, timeout_minutes: remaining } : step, opts);
-  return { ...r, cutOff: shortened && r.timedOut };
+  const r = await runStep(shortened ? {...step, timeout_minutes: remaining} : step, opts);
+  return {...r, cutOff: shortened && r.timedOut};
 }
 
 // Runs steps in order and stops at the first failure. Resolves to { ok, results, failed }.
@@ -180,14 +192,25 @@ async function runSteps(steps, opts = {}) {
         flaky = second.ok;
         r = second;
       } else {
-        r = { ...r, cutOff: true }; // no time left for the second attempt
+        r = {...r, cutOff: true}; // no time left for the second attempt
       }
     }
-    r = { ...r, attempts, flaky };
+    r = {...r, attempts, flaky};
     results.push(r);
-    if (!r.ok) return { ok: false, results, failed: r };
+    if (!r.ok) return {ok: false, results, failed: r};
   }
-  return { ok: true, results, failed: null };
+  return {ok: true, results, failed: null};
 }
 
-module.exports = { selectComponents, resolveCmd, idSafe, substitute, tailOf, cmdLine, launchSpec, runStep, runSteps };
+module.exports = {
+  selectComponents,
+  resolveCmd,
+  idSafe,
+  changeOf,
+  substitute,
+  tailOf,
+  cmdLine,
+  launchSpec,
+  runStep,
+  runSteps
+};

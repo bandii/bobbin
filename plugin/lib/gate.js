@@ -5,22 +5,21 @@
 
 const fs = require('fs');
 const path = require('path');
-const { isWorker } = require('./input.js');
-const { loadConfig } = require('./config.js');
-const { validateConfig, DEFAULTS } = require('./validate-config.js');
-const { ensureBobbinDir, DIR } = require('./bobbin-dir.js');
-const { matchGlob } = require('./glob.js');
+const {isWorker} = require('./input.js');
+const {loadConfig} = require('./config.js');
+const {validateConfig, DEFAULTS} = require('./validate-config.js');
+const {ensureBobbinDir, DIR} = require('./bobbin-dir.js');
+const {matchGlob} = require('./glob.js');
 const gitLib = require('./git.js');
 const steps = require('./steps.js');
 
 const RESULTS = ['done', 'blocked', 'failed'];
 const FIX_STORY = /\.fix-\d+$/;
-const MAX_TEST_FILE_BYTES = 1024 * 1024;
 const FORMAT = 'End your final message with the result block, each on its own line:\nSTORY: <story-id>\nRESULT: done | blocked | failed\nREASON: <short reason>';
 
 // Reads the last STORY:, RESULT: and REASON: lines of a message.
 function parseResult(message) {
-  const out = { story: null, result: null, reason: null };
+  const out = {story: null, result: null, reason: null};
   for (const raw of String(message || '').split(/\r?\n/)) {
     const m = /^\s*[*_`>]*\s*(STORY|RESULT|REASON)\s*[*_`]*\s*:\s*(.*?)\s*[*_`]*\s*$/i.exec(raw);
     if (!m) continue;
@@ -44,9 +43,14 @@ function counterFile(main, agentId) {
 function readCounter(main, agentId) {
   try {
     const data = JSON.parse(fs.readFileSync(counterFile(main, agentId), 'utf8'));
-    return { failures: Number(data.failures) || 0, exhausted: Boolean(data.exhausted), story: data.story || null, last: data.last || null };
+    return {
+      failures: Number(data.failures) || 0,
+      exhausted: Boolean(data.exhausted),
+      story: data.story || null,
+      last: data.last || null
+    };
   } catch {
-    return { failures: 0, exhausted: false, story: null, last: null };
+    return {failures: 0, exhausted: false, story: null, last: null};
   }
 }
 
@@ -56,7 +60,7 @@ function writeCounter(main, agentId, counter) {
 }
 
 function clearCounter(main, agentId) {
-  fs.rmSync(counterFile(main, agentId), { force: true });
+  fs.rmSync(counterFile(main, agentId), {force: true});
 }
 
 // --- configuration --------------------------------------------------------------------------
@@ -64,34 +68,19 @@ function clearCounter(main, agentId) {
 // Loads and validates the main checkout's bobbin.yaml without the ownership check.
 function loadGateConfig(main) {
   const loaded = loadConfig(main);
-  if (loaded.status === 'missing') return { ok: false, message: `bobbin.yaml not found in ${main}; run /bobbin:setup` };
+  if (loaded.status === 'missing') return {ok: false, message: `bobbin.yaml not found in ${main}; run /bobbin:setup`};
   if (loaded.status === 'invalid') {
-    return { ok: false, message: `bobbin.yaml${loaded.line ? ` line ${loaded.line}` : ''}: ${loaded.message}` };
+    return {ok: false, message: `bobbin.yaml${loaded.line ? ` line ${loaded.line}` : ''}: ${loaded.message}`};
   }
   const r = validateConfig(loaded.data, {
     trackedFiles: null,
     fileExists: (rel) => fs.existsSync(path.join(main, rel)),
   });
-  if (!r.ok) return { ok: false, message: `bobbin.yaml is invalid:\n${r.errors.slice(0, 5).map((e) => `- ${e.message}`).join('\n')}` };
-  return { ok: true, config: r.config };
-}
-
-function readTestFile(worktree, rel) {
-  try {
-    const file = path.join(worktree, rel);
-    const st = fs.statSync(file);
-    if (!st.isFile()) return '';
-    const fd = fs.openSync(file, 'r');
-    try {
-      const buf = Buffer.alloc(Math.min(st.size, MAX_TEST_FILE_BYTES));
-      fs.readSync(fd, buf, 0, buf.length, 0);
-      return buf.toString('utf8');
-    } finally {
-      fs.closeSync(fd);
-    }
-  } catch {
-    return ''; // deleted or unreadable files cannot carry a tag
-  }
+  if (!r.ok) return {
+    ok: false,
+    message: `bobbin.yaml is invalid:\n${r.errors.slice(0, 5).map((e) => `- ${e.message}`).join('\n')}`
+  };
+  return {ok: true, config: r.config};
 }
 
 function defaultDeps() {
@@ -103,40 +92,52 @@ function defaultDeps() {
     loadConfig: loadGateConfig,
     exists: (p) => fs.existsSync(p),
     changedFiles: gitLib.changedFiles,
-    readFile: readTestFile,
+    addedLines: gitLib.addedLines,
     runSteps: steps.runSteps,
     platform: process.platform,
   };
 }
 
-// True when `globs` is empty, or some changed file matching a glob has text (from
-// `readFile(file)`) containing the story ID or its idSafe form.
-function hasTaggedTest({ files, globs, id, readFile }) {
+const escapeRegExp = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// The change tag: the change name or its safe form directly after `@`, a quote or `mark.`, and not
+// followed by a letter, digit, `_`, `-` or `.`.
+function tagPattern(change) {
+  const names = [...new Set([change, steps.idSafe(change)])].map(escapeRegExp).join('|');
+  return new RegExp(`(?:@|["'\`]|mark\\.)(?:${names})(?![A-Za-z0-9_.-])`);
+}
+
+// True when `globs` is empty, or some changed file matching a glob has an added line (from
+// `addedLines(file)`) that carries the change tag.
+function hasTaggedTest({files, globs, change, addedLines}) {
   if (!globs || globs.length === 0) return true;
-  const safe = steps.idSafe(id);
+  const tag = tagPattern(change);
   return files.some((f) => {
     if (!globs.some((g) => matchGlob(g, f))) return false;
-    const text = readFile(f);
-    return text.includes(id) || text.includes(safe);
+    return addedLines(f).some((line) => tag.test(line));
   });
+}
+
+function untaggedMessage(change, id, globs) {
+  return `no tagged tests for ${change} (story ${id}): no line added to ${globs.join(', ')} carries "${change}" or "${steps.idSafe(change)}"`;
 }
 
 // --- the decision ---------------------------------------------------------------------------
 
 async function decide(input, overrides = {}) {
-  if (!isWorker(input)) return { allow: true };
-  const deps = { ...defaultDeps(), ...overrides };
+  if (!isWorker(input)) return {allow: true};
+  const deps = {...defaultDeps(), ...overrides};
   const agentId = input.agent_id;
 
   let main;
   try {
     main = deps.mainCheckout(input.cwd || process.cwd());
   } catch (err) {
-    return { block: true, reason: `verify-gate could not find the repository from ${input.cwd}: ${err.message}` };
+    return {block: true, reason: `verify-gate could not find the repository from ${input.cwd}: ${err.message}`};
   }
 
   const counter = deps.readCounter(main, agentId);
-  if (counter.exhausted) return { allow: true };
+  if (counter.exhausted) return {allow: true};
 
   const parsed = parseResult(input.last_assistant_message);
   const cfg = deps.loadConfig(main);
@@ -145,19 +146,19 @@ async function decide(input, overrides = {}) {
   const fail = (reason) => {
     const failures = counter.failures + 1;
     const exhausted = failures >= budget;
-    deps.writeCounter(main, agentId, { failures, exhausted, story: parsed.story, last: reason });
+    deps.writeCounter(main, agentId, {failures, exhausted, story: parsed.story, last: reason});
     if (exhausted) {
       return {
         block: true,
         reason: `verify-gate: the failed-verification budget (${budget}) is used up. Stop working and finish with RESULT: failed, naming the last failing check in REASON.\nLast failing check:\n${reason}`,
       };
     }
-    return { block: true, reason: `verify-gate (failed check ${failures} of ${budget}):\n${reason}` };
+    return {block: true, reason: `verify-gate (failed check ${failures} of ${budget}):\n${reason}`};
   };
 
   if (!parsed.story) return fail(`Your final message has no STORY: line.\n${FORMAT}`);
   if (!RESULTS.includes(parsed.result)) return fail(`Your final message has no valid RESULT: line.\n${FORMAT}`);
-  if (parsed.result !== 'done') return { allow: true };
+  if (parsed.result !== 'done') return {allow: true};
 
   const id = parsed.story;
   if (!cfg.ok) return fail(cfg.message);
@@ -186,10 +187,10 @@ async function decide(input, overrides = {}) {
 
   if (stepList.length === 0 && (isFix || testGlobs.length === 0)) {
     deps.clearCounter(main, agentId);
-    return { allow: true };
+    return {allow: true};
   }
 
-  const run = await deps.runSteps(stepList, { cwd: worktree, id, platform: deps.platform });
+  const run = await deps.runSteps(stepList, {cwd: worktree, id, platform: deps.platform});
   if (!run.ok) {
     const f = run.failed;
     const what = f.timedOut ? 'timed out' : f.code === null ? 'could not run' : `failed (exit ${f.code})`;
@@ -199,15 +200,27 @@ async function decide(input, overrides = {}) {
   // Zero-test guard. Owning components with `tests: none` contribute no globs; when none of
   // them has globs there is nothing to tag, and the story steps alone decide.
   if (!isFix && testGlobs.length) {
-    const safe = steps.idSafe(id);
-    const tagged = hasTaggedTest({ files, globs: testGlobs, id, readFile: (f) => deps.readFile(worktree, f) });
+    const change = steps.changeOf(id);
+    const tagged = hasTaggedTest({files, globs: testGlobs, change, addedLines: (f) => deps.addedLines(worktree, f)});
     if (!tagged) {
-      return fail(`no tagged tests for ${id}: none of the changed files matching ${testGlobs.join(', ')} contains "${id}" or "${safe}". Tag the tests you add or change as the test-tagging instruction says.`);
+      return fail(`${untaggedMessage(change, id, testGlobs)}. Tag the tests you add or change as the test-tagging instruction says.`);
     }
   }
 
   deps.clearCounter(main, agentId);
-  return { allow: true };
+  return {allow: true};
 }
 
-module.exports = { parseResult, counterFile, readCounter, writeCounter, clearCounter, loadGateConfig, decide, hasTaggedTest, defaultDeps, FIX_STORY };
+module.exports = {
+  parseResult,
+  counterFile,
+  readCounter,
+  writeCounter,
+  clearCounter,
+  loadGateConfig,
+  decide,
+  hasTaggedTest,
+  untaggedMessage,
+  defaultDeps,
+  FIX_STORY
+};

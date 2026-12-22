@@ -5,8 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync } = require('child_process');
-const { git } = require('../../plugin/lib/git.js');
+const {spawnSync} = require('child_process');
+const {git} = require('../../plugin/lib/git.js');
 
 const SCRIPT = path.join(__dirname, '..', '..', 'plugin', 'scripts', 'epic.js');
 
@@ -14,12 +14,12 @@ const YAML = JSON.stringify({ // JSON is YAML
   components: {
     lib: {
       paths: ['src/**', 'test/**'], tests: ['test/**'],
-      story: [{ name: 'unit', cmd: [process.execPath, '-e', 'process.exit(0)'] }],
-      component: [{ name: 'comp', cmd: [process.execPath, '-e', 'process.exit(0)'] }],
+      story: [{name: 'unit', cmd: [process.execPath, '-e', 'process.exit(0)']}],
+      component: [{name: 'comp', cmd: [process.execPath, '-e', 'process.exit(0)']}],
     },
-    meta: { paths: ['bobbin.yaml', 'openspec/**'], tests: 'none' },
+    meta: {paths: ['bobbin.yaml', 'openspec/**'], tests: 'none'},
   },
-  parallel: { max_workers: 2 },
+  parallel: {max_workers: 2},
 }, null, 2);
 
 const TASKS = [
@@ -33,8 +33,8 @@ function setup(tasks = TASKS) {
   git(['config', 'user.email', 't@example.com'], repo);
   git(['config', 'user.name', 't'], repo);
   git(['config', 'commit.gpgsign', 'false'], repo);
-  fs.mkdirSync(path.join(repo, 'openspec', 'changes', 'demo'), { recursive: true });
-  fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+  fs.mkdirSync(path.join(repo, 'openspec', 'changes', 'demo'), {recursive: true});
+  fs.mkdirSync(path.join(repo, 'src'), {recursive: true});
   fs.writeFileSync(path.join(repo, 'bobbin.yaml'), YAML);
   fs.writeFileSync(path.join(repo, 'src', 'x.txt'), 'x\n');
   fs.writeFileSync(path.join(repo, 'openspec', 'changes', 'demo', 'tasks.md'), tasks);
@@ -43,13 +43,13 @@ function setup(tasks = TASKS) {
   return repo;
 }
 
-const cleanup = (dir) => fs.rmSync(dir, { recursive: true, force: true });
+const cleanup = (dir) => fs.rmSync(dir, {recursive: true, force: true});
 
 function run(repo, args) {
-  const r = spawnSync(process.execPath, [SCRIPT, ...args], { cwd: repo, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [SCRIPT, ...args], {cwd: repo, encoding: 'utf8'});
   const lines = r.stdout.split('\n').filter(Boolean);
   assert.equal(lines.length, 1, `expected one JSON line, got: ${r.stdout}${r.stderr}`);
-  return { status: r.status, out: JSON.parse(lines[0]) };
+  return {status: r.status, out: JSON.parse(lines[0])};
 }
 
 function snapshot(repo) {
@@ -57,13 +57,13 @@ function snapshot(repo) {
 }
 
 function work(wt, id) {
-  fs.mkdirSync(path.join(wt, 'src', id), { recursive: true });
-  fs.mkdirSync(path.join(wt, 'test', id), { recursive: true });
+  fs.mkdirSync(path.join(wt, 'src', id), {recursive: true});
+  fs.mkdirSync(path.join(wt, 'test', id), {recursive: true});
   fs.writeFileSync(path.join(wt, 'src', id, 'a.js'), 'exports.a = 1;\n');
-  fs.writeFileSync(path.join(wt, 'test', id, 'a.test.js'), `// demo.${id}\nrequire('node:test')('demo.${id} a', () => {});\n`);
+  fs.writeFileSync(path.join(wt, 'test', id, 'a.test.js'), "require('node:test')('@demo a', () => {});\n");
 }
 
-test('@epic-execution.script a whole cycle ends with one Story commit per story on the epic branch', (t) => {
+test('@epic-test-tags.guard @epic-execution.script a whole cycle ends with one Story commit per story on the epic branch', (t) => {
   const repo = setup();
   t.after(() => cleanup(repo));
 
@@ -76,7 +76,7 @@ test('@epic-execution.script a whole cycle ends with one Story commit per story 
   r = run(repo, ['ready', 'demo']);
   assert.equal(r.status, 0);
   assert.deepEqual(r.out.dispatch, ['demo.one']);
-  assert.deepEqual(r.out.waiting, [{ id: 'demo.two', reason: 'depends' }]);
+  assert.deepEqual(r.out.waiting, [{id: 'demo.two', reason: 'depends'}]);
 
   for (const key of ['one', 'two']) {
     const id = `demo.${key}`;
@@ -108,7 +108,7 @@ test('@epic-execution.script ready takes --running, --held and --limit', (t) => 
   assert.equal(run(repo, ['start', 'demo']).status, 0);
   let r = run(repo, ['ready', 'demo', '--limit', '1']);
   assert.deepEqual(r.out.dispatch, ['demo.one']);
-  assert.deepEqual(r.out.waiting, [{ id: 'demo.two', reason: 'limit' }]);
+  assert.deepEqual(r.out.waiting, [{id: 'demo.two', reason: 'limit'}]);
   r = run(repo, ['ready', 'demo', '--held', 'demo.one']);
   assert.deepEqual(r.out.dispatch, ['demo.two']);
   r = run(repo, ['ready', 'demo', '--running', 'demo.one,demo.two']);
@@ -173,7 +173,7 @@ test('@epic-execution.script an unknown subcommand and an unknown story exit 2 a
     ['merge', 'demo.nope', '--change', 'demo'],
     ['prepare', 'other.one', '--change', 'demo'],
   ]) {
-    const { status, out } = run(repo, args);
+    const {status, out} = run(repo, args);
     assert.equal(status, 2, args.join(' '));
     assert.equal(out.ok, false);
     assert.equal(typeof out.error, 'string');
@@ -218,7 +218,7 @@ test('@epic-execution.cleanup @go-asks-instead-of-stopping.cleanup cleanup exits
 test('@epic-execution.script outside a repository exits 2 with an error', (t) => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-epic-none-')));
   t.after(() => cleanup(dir));
-  const { status, out } = run(dir, ['start', 'demo']);
+  const {status, out} = run(dir, ['start', 'demo']);
   assert.equal(status, 2);
   assert.equal(out.ok, false);
 });
