@@ -30,7 +30,7 @@ Story: conductor-text
 Paths: plugin/skills/conductor/SKILL.md, test/packaging/conductor.test.js
 Acceptance: the conductor skill treats exit 3 of `tier.js full` as waiting at every place that starts a full run, as in design decision 7
 
-- [ ] 3.1 In `plugin/skills/conductor/SKILL.md`, add `waiting` and `holder` to the fields `tier.js` prints, and exit 3 for `full`: another epic of this clone holds the full-run lock. Say what to do once, in the scripts section: say which change holds the lock, start `tier.js full <change>` again in the background at once, keep the epic busy, and count no attempt, lock nothing, start no fix story and ask nothing. Point to it from step 2 (resume), step 4 (after a merge) and step 6 (after a fix story).
+- [x] 3.1 In `plugin/skills/conductor/SKILL.md`, add `waiting` and `holder` to the fields `tier.js` prints, and exit 3 for `full`: another epic of this clone holds the full-run lock. Say what to do once, in the scripts section: say which change holds the lock, start `tier.js full <change>` again in the background at once, keep the epic busy, and count no attempt, lock nothing, start no fix story and ask nothing. Point to it from step 2 (resume), step 4 (after a merge) and step 6 (after a fix story).
 
   Verify with tests in `test/packaging/conductor.test.js`, named `@full-run-queue.conductor-text ...`: the body names exit 3, `waiting` and `holder`; the text says to start the full run again and that a waiting run is not a failed attempt; steps 2, 4 and 6 mention the waiting case.
 

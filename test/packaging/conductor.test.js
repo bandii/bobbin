@@ -121,6 +121,32 @@ test('@lessons-learned steps 1, 7 and 9 mention lessons', () => {
   assert.ok(/Headless:[^\n]*lessons/i.test(step7[0]));
 });
 
+test('@full-run-queue @full-run-queue.conductor-text body names exit 3, waiting and holder', () => {
+  const {body} = skill();
+  assert.match(body, /exit 3/);
+  assert.ok(body.includes('`waiting`'));
+  assert.ok(body.includes('`holder`'));
+});
+
+test('@full-run-queue @full-run-queue.conductor-text a waiting run starts again and is no failed attempt', () => {
+  const {body} = skill();
+  const m = /\*\*A waiting full run[\s\S]*?(?=\n\n|$)/.exec(body);
+  assert.ok(m, 'waiting paragraph');
+  assert.match(m[0], /start `tier\.js full <change>` again in the background/);
+  assert.match(m[0], /Count no attempt/);
+  assert.match(m[0], /lock nothing/);
+  assert.match(m[0], /start no fix story/);
+  assert.match(m[0], /ask nothing/);
+});
+
+test('@full-run-queue @full-run-queue.conductor-text steps 2, 4 and 6 mention the waiting case', () => {
+  const {body} = skill();
+  const step2 = /^2\. \*\*Resume\.\*\*[\s\S]*?(?=^3\. )/m.exec(body);
+  const step4 = /^4\. \*\*Worker returns\.\*\*[\s\S]*?(?=^5\. )/m.exec(body);
+  const step6 = /^6\. \*\*Lock and fix stories\.\*\*[\s\S]*?(?=^7\. )/m.exec(body);
+  for (const s of [step2, step4, step6]) assert.ok(s && /waits|waiting/.test(s[0]) && /exit 3/.test(s[0]));
+});
+
 test('@epic-execution run.md keeps its argument hint, names the skill and is no placeholder', () => {
   const {front, body} = split(fs.readFileSync(RUN, 'utf8'));
   assert.equal(front['argument-hint'], '<change> [sequential | <max workers>]');
