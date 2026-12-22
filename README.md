@@ -48,6 +48,12 @@ notes:
     file: docs/prompts/conductor.md
 ```
 
+## Lessons learned
+
+When a run had friction (failed attempts, escalations, held stories, questions), the conductor drafts short lessons about your repository. The memo is `openspec/lessons.md`. The planning step and OpenSpec's skills read it, so the same mistake does not cost another round. Setup adds the config rule that points OpenSpec to it.
+
+The human approves every line. Each lesson is first parked in `.bobbin/lessons/<change>.md`, then the conductor asks: add, drop, or edit. Headless runs (`claude -p`) cannot ask, so they leave the lines parked and list them in the summary. The next interactive run asks about them. `/bobbin:go` asks about parked lines before the report and the archive. A parked file never blocks the archive. Commit `openspec/lessons.md` yourself.
+
 ## Guards, not a security boundary
 
 Bobbin's hooks run inside your Claude Code session and check what agents do. They catch mistakes. They do not contain a hostile agent:

@@ -5,31 +5,37 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const {spawnSync} = require('child_process');
 const gitLib = require('./git.js');
-const { skillsInstalled, permissionRules: skillRules } = require('./skills.js');
-const { DIR, ensureBobbinDir } = require('./bobbin-dir.js');
-const { checkConfig } = require('./validate-config.js');
-const { permissionRules } = require('./mcp.js');
+const {skillsInstalled, permissionRules: skillRules} = require('./skills.js');
+const {DIR, ensureBobbinDir} = require('./bobbin-dir.js');
+const {checkConfig} = require('./validate-config.js');
+const {permissionRules} = require('./mcp.js');
 
 const TESTED_FILE = path.join(__dirname, '..', 'tested-versions.json');
 
 // The first three `tasks` rules of this repository's openspec/config.yaml. A test compares them.
 const STORY_RULES = [
   'Each `##` group is one story for /bobbin:run. Directly under the heading write `Story: <key>`\n'
-    + '(lowercase letters, digits, hyphens; unique in the change) and `Paths: <glob>, <glob>` (the only\n'
-    + 'files the story may touch), and when needed `Depends: <key>, <key>` and `Acceptance: <text>`.\n'
-    + 'A change with a single group may leave out `Story`; it is one story named after the change.\n',
+  + '(lowercase letters, digits, hyphens; unique in the change) and `Paths: <glob>, <glob>` (the only\n'
+  + 'files the story may touch), and when needed `Depends: <key>, <key>` and `Acceptance: <text>`.\n'
+  + 'A change with a single group may leave out `Story`; it is one story named after the change.\n',
   'Size each story for one worker attempt in a fresh context; split a group that spans several\n'
-    + 'components or independent behaviors. Declare Depends only where a story needs another\'s result.\n',
+  + 'components or independent behaviors. Declare Depends only where a story needs another\'s result.\n',
   'Every task states how it is verified, with tests a worker can run. A worker cannot start a\n'
-    + 'Claude session, so never put a headless `claude -p` run in a task.\n',
+  + 'Claude session, so never put a headless `claude -p` run in a task.\n',
 ];
 
 // YAML list items to insert under `rules.tasks` (4 spaces of indent, as in openspec/config.yaml).
 const STORY_SNIPPET = STORY_RULES
   .map((rule) => `    - |\n${rule.replace(/\n$/, '').split('\n').map((l) => `      ${l}`).join('\n')}\n`)
   .join('');
+
+// The last `tasks` rule of this repository's openspec/config.yaml. A test compares it.
+const LESSONS_RULE = 'If `openspec/lessons.md` exists, read it before you write this artifact, and apply the\n'
+  + 'lessons that touch this change. Lessons are advice; they do not lift the other rules.\n';
+
+const LESSONS_SNIPPET = `    - |\n${LESSONS_RULE.replace(/\n$/, '').split('\n').map((l) => `      ${l}`).join('\n')}\n`;
 
 function parseVersion(text) {
   const m = /(\d+)\.(\d+)(?:\.(\d+))?/.exec(String(text || ''));
@@ -55,7 +61,7 @@ function realRun(argv) {
     stdio: ['ignore', 'pipe', 'pipe'],
     timeout: 30 * 1000,
   });
-  return { ok: !r.error && r.status === 0, stdout: r.stdout || '', stderr: r.stderr || '' };
+  return {ok: !r.error && r.status === 0, stdout: r.stdout || '', stderr: r.stderr || ''};
 }
 
 function machineChecks(repo, home, opts, tested) {
@@ -69,28 +75,42 @@ function machineChecks(repo, home, opts, tested) {
     return r && r.ok ? parseVersion(r.stdout || r.stderr) : null;
   };
   const item = (id, state, extra = {}) => {
-    const out = { id, state, ...extra };
+    const out = {id, state, ...extra};
     if (state !== 'ready' && !out.fix) out.fix = installerFix;
     return out;
   };
 
   const git = versionOf(['git', '--version']);
-  const items = [git ? item('git', 'ready', { found: git }) : item('git', 'missing')];
+  const items = [git ? item('git', 'ready', {found: git}) : item('git', 'missing')];
 
   const node = parseVersion(nodeVersion);
-  if (!node) items.push(item('node', 'missing', { expected: `>= ${tested.node}` }));
-  else if (compareVersions(node, tested.node) < 0) items.push(item('node', 'too-old', { found: node, expected: `>= ${tested.node}` }));
-  else items.push(item('node', 'ready', { found: node }));
+  if (!node) items.push(item('node', 'missing', {expected: `>= ${tested.node}`}));
+  else if (compareVersions(node, tested.node) < 0) items.push(item('node', 'too-old', {
+    found: node,
+    expected: `>= ${tested.node}`
+  }));
+  else items.push(item('node', 'ready', {found: node}));
 
   const npmFix = `npm install -g @fission-ai/openspec@${tested.openspec}`;
   const spec = versionOf(['openspec', '--version']);
-  if (!spec) items.push(item('openspec', 'missing', { expected: tested.openspec, fix: `${npmFix} (or ${installerFix})` }));
-  else if (compareVersions(spec, tested.openspec) < 0) items.push(item('openspec', 'other-version', { found: spec, expected: tested.openspec, fix: npmFix }));
-  else if (compareVersions(spec, tested.openspec) > 0) items.push(item('openspec', 'newer', { found: spec, expected: tested.openspec, fix: npmFix }));
-  else items.push(item('openspec', 'ready', { found: spec }));
+  if (!spec) items.push(item('openspec', 'missing', {
+    expected: tested.openspec,
+    fix: `${npmFix} (or ${installerFix})`
+  }));
+  else if (compareVersions(spec, tested.openspec) < 0) items.push(item('openspec', 'other-version', {
+    found: spec,
+    expected: tested.openspec,
+    fix: npmFix
+  }));
+  else if (compareVersions(spec, tested.openspec) > 0) items.push(item('openspec', 'newer', {
+    found: spec,
+    expected: tested.openspec,
+    fix: npmFix
+  }));
+  else items.push(item('openspec', 'ready', {found: spec}));
 
   items.push(skillsInstalled(repo, home).propose
-    ? item('openspec-skills', 'ready', { found: 'installed' })
+    ? item('openspec-skills', 'ready', {found: 'installed'})
     : item('openspec-skills', 'missing'));
   return items;
 }
@@ -173,7 +193,7 @@ function checkSetup(repo, opts = {}) {
   const config = cfg.ok ? cfg.config : null;
 
   const present = allowedRules(repo, home);
-  const permissions = neededRules(config).map((rule) => ({ rule, present: present.has(rule) }));
+  const permissions = neededRules(config).map((rule) => ({rule, present: present.has(rule)}));
 
   let mcp = null;
   if (Array.isArray(opts.servers)) {
@@ -189,10 +209,11 @@ function checkSetup(repo, opts = {}) {
     ok: true,
     machine,
     machineReady: !machine.some((m) => m.state === 'missing' || m.state === 'too-old'),
-    openspec: { initialized: Boolean(specConfig), skills: skillsInstalled(repo, home).propose },
-    storyRule: { present: text !== null && text.includes(firstLine), snippet: STORY_SNIPPET },
-    bobbinDir: { gitignore: fs.existsSync(path.join(repo, DIR, '.gitignore')), ignored: isIgnored(repo) },
-    config: { exists, ok: cfg.ok, errors: cfg.errors, warnings: cfg.warnings },
+    openspec: {initialized: Boolean(specConfig), skills: skillsInstalled(repo, home).propose},
+    storyRule: {present: text !== null && text.includes(firstLine), snippet: STORY_SNIPPET},
+    lessonsRule: {present: text !== null && text.includes(LESSONS_RULE.split('\n')[0]), snippet: LESSONS_SNIPPET},
+    bobbinDir: {gitignore: fs.existsSync(path.join(repo, DIR, '.gitignore')), ignored: isIgnored(repo)},
+    config: {exists, ok: cfg.ok, errors: cfg.errors, warnings: cfg.warnings},
     permissions,
     mcp,
   };
@@ -202,7 +223,7 @@ function checkSetup(repo, opts = {}) {
 function prepare(repo) {
   const created = !fs.existsSync(path.join(repo, DIR, '.gitignore'));
   ensureBobbinDir(repo);
-  return { ok: true, created, ignored: isIgnored(repo) };
+  return {ok: true, created, ignored: isIgnored(repo)};
 }
 
-module.exports = { STORY_RULES, STORY_SNIPPET, checkSetup, prepare };
+module.exports = {STORY_RULES, STORY_SNIPPET, LESSONS_RULE, LESSONS_SNIPPET, checkSetup, prepare};

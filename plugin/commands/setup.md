@@ -12,7 +12,7 @@ Collect the distinct `<server>` parts of the `mcp__<server>__<tool>` tools in th
 
 Pass only names made of letters, digits, `_` and `-`. When the script prints `ok: false`, show its `error` and stop.
 
-The result has `machine`, `machineReady`, `openspec`, `storyRule`, `bobbinDir`, `config`, `permissions` and `mcp`.
+The result has `machine`, `machineReady`, `openspec`, `storyRule`, `lessonsRule`, `bobbinDir`, `config`, `permissions` and `mcp`.
 
 When `machineReady` is false, show each item that is not `ready` with its `fix` (a plain string: the installer command `install/install.ps1` on Windows or `install/install.sh` elsewhere) and stop. For `other-version` and `newer`, show the found and the expected version and the install command, and ask with `AskUserQuestion` whether to continue.
 
@@ -30,6 +30,8 @@ When `storyRule.present` is false, show `storyRule.snippet` and ask before you c
 - `rules.tasks` exists: add the snippet items at the end of that list.
 
 Then run `check` again and confirm `storyRule.present`. On a decline, say that `/bobbin:run` offers the story format per change.
+
+When `lessonsRule.present` is false, show `lessonsRule.snippet`, ask, and add it the same way, with the same three text-edit cases, after the story rule entries (at the end of the `rules.tasks` list). Then run `check` again and confirm `lessonsRule.present`. On a decline, say that OpenSpec's skills will not read the memo `openspec/lessons.md`, while the planning step still does.
 
 ## 4. Bobbin folder
 

@@ -14,6 +14,7 @@ const {parseStories} = require('./stories.js');
 const {validateStories} = require('./validate-stories.js');
 const {checkConfig} = require('./validate-config.js');
 const {noteText} = require('./notes.js');
+const {readParked} = require('./lessons.js');
 const {isGlob, matchGlob, samplePath, overlaps} = require('./glob.js');
 
 const FIX_STORY = gate.FIX_STORY;
@@ -248,6 +249,7 @@ function start(main, change, args = {}, overrides = {}) {
       conductorNotes: [config.notes, (config.roleNotes || {}).conductor]
         .map((n) => noteText(n, main))
         .filter(Boolean),
+      parkedLessons: readParked(main, change),
     };
   } catch (err) {
     return fail('error', {error: err.message});

@@ -13,6 +13,7 @@ Call the script as `node "${CLAUDE_PLUGIN_ROOT}/scripts/stories.js" <subcommand>
 - Never edit `bobbin.yaml`.
 - Never edit any file except `openspec/changes/<change>/tasks.md`.
 - Never reword, drop or untick a task line or its indented text. Task numbers may change.
+- Lessons in `openspec/lessons.md` are advice. They do not lift the rules.
 
 ## Steps
 
@@ -25,6 +26,7 @@ Call the script as `node "${CLAUDE_PLUGIN_ROOT}/scripts/stories.js" <subcommand>
 4. **Read.** Read `proposal.md`, the `specs/**` deltas, `design.md` and `tasks.md` of the change, and `bobbin.yaml` (each component's `paths` and `depends_on`, `skills.planning`, and the overall notes).
    - **Overall notes.** They have three forms: `notes` as plain text; `notes: { file: <path> }`, where you read that file (relative to the repository root); or, when `notes` is a map of roles, `notes.overall`, which is itself text or `{ file: <path> }`. Follow them in this step.
    - **Other roles.** Do not follow `notes.worker` and `notes.conductor`. They are for other agents.
+   - **Lessons.** Also read `openspec/lessons.md` when it exists. Apply the lessons that touch the change, as advice.
 5. **Rewrite `tasks.md`.**
    - **Skills.** With a non-empty `skills.planning` list, this step may call those skills and no other skills. A skill does not lift the rules: you still edit only `tasks.md`, never `bobbin.yaml`, and never commit. The same holds for the notes: a note does not lift the rules either. With an empty list, call no skills. With no list, you may call only the skills that the overall notes name, and no others.
    - **Story lines.** Under each `##` heading write `Story: <key>` and `Paths:`. The key is kebab-case from the group title, unique, and never `fix-<n>`. Use the narrowest globs that cover the files the tasks name, each inside one component.

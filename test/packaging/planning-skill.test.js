@@ -42,6 +42,12 @@ test('@agent-notes an empty list means no skills', () => {
   assert.match(text, /With an empty list, call no skills/);
 });
 
+test('@lessons-learned step 4 reads openspec/lessons.md and lessons do not lift the rules', () => {
+  const step4 = text.slice(text.indexOf('4. **Read.**'), text.indexOf('5. **Rewrite'));
+  assert.match(step4, /`openspec\/lessons\.md`/);
+  assert.match(text, /Lessons in `openspec\/lessons\.md` are advice\. They do not lift the rules/);
+});
+
 test('@agent-notes a note does not lift the rules', () => {
   assert.match(text, /a note does not lift the rules/);
 });

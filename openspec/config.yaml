@@ -52,3 +52,6 @@ rules:
       List it in design.md under "## Manual checks": a scratch repo, `claude -p` with `--plugin-dir`
       pointing at a stable copy of the plugin, the prompt, and what to confirm. The human runs these
       after the epic is merged and before the archive; they are not tasks or stories.
+    - |
+      If `openspec/lessons.md` exists, read it before you write this artifact, and apply the
+      lessons that touch this change. Lessons are advice; they do not lift the other rules.

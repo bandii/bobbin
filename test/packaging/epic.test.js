@@ -102,6 +102,37 @@ test('@epic-test-tags @epic-execution a whole cycle ends with one Story commit p
   assert.equal(git(['rev-parse', '--abbrev-ref', 'HEAD'], repo).trim(), 'main');
 });
 
+test('@lessons-learned lessons parks a line, lists it and clears it', (t) => {
+  const repo = setup();
+  t.after(() => cleanup(repo));
+  let r = run(repo, ['lessons', 'demo', '--park', 'run `node --test`', '--topic', 'Tests']);
+  assert.equal(r.status, 0);
+  assert.equal(r.out.parked.length, 1);
+  assert.match(r.out.parked[0], /^- \[Tests\] run `node --test` \(demo, \d{4}-\d{2}-\d{2}\)$/);
+  assert.equal(r.out.owned, true);
+  r = run(repo, ['lessons', 'demo']);
+  assert.equal(r.status, 0);
+  assert.equal(r.out.parked.length, 1);
+  r = run(repo, ['lessons', 'demo', '--clear']);
+  assert.equal(r.status, 0);
+  assert.deepEqual(r.out.parked, []);
+});
+
+test('@lessons-learned lessons with bad arguments exits 2 with an error', (t) => {
+  const repo = setup();
+  t.after(() => cleanup(repo));
+  for (const args of [
+    ['lessons', 'demo', '--park', 'x', '--topic', 'T', '--clear'],
+    ['lessons', 'demo', '--park', 'x'],
+    ['lessons', 'demo', '--park', '', '--topic', 'T'],
+  ]) {
+    const r = run(repo, args);
+    assert.equal(r.status, 2, args.join(' '));
+    assert.equal(typeof r.out.error, 'string');
+  }
+  assert.deepEqual(run(repo, ['lessons', 'demo']).out.parked, []);
+});
+
 test('@epic-execution ready takes --running, --held and --limit', (t) => {
   const repo = setup(TASKS.replace('Depends: one\n', ''));
   t.after(() => cleanup(repo));

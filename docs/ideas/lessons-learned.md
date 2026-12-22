@@ -1,6 +1,17 @@
 # Idea: lessons learned about the target repository
 
-**Status:** Parked idea, not designed or specified
+**Status:** Built by the change `lessons-learned`
+
+## What changed from this idea
+
+The change `lessons-learned` built a smaller version. The text below is the original idea and is kept for the history.
+
+- No review agent: the conductor drafts the lessons.
+- Park first: every line goes to a parked file before the human is asked, so a session that ends loses nothing.
+- The parked file is `.bobbin/lessons/<change>.md` in the main checkout.
+- Any run with friction gets lessons, not only a successful one. Held and skipped stories count.
+- Soft archive: parked lines never block the cleanup or the archive.
+
 **Date:** 2026-12-20
 **Related:** the end of a run (conductor step 9, [design §8](../design.md)), failure and dialogue ([design §12](../design.md)), the report script ([design §14](../design.md)), the planning step ([design §6](../design.md)), the `tasks` rule that setup adds to `openspec/config.yaml` ([design §4](../design.md)), the memsearch companion ([design §4](../design.md)).
 **Question to come back to:** Should Bobbin write a short memo of what went wrong in a run, and read it when the next change is planned, so the same mistake does not cost another round?
