@@ -200,6 +200,21 @@ function buildBrief({config, story, section, worktree, paths, exclude, platform}
 
 // --- prepare ----------------------------------------------------------------------------------
 
+// The newest story of tasks.md with a `Story:` trailer on the epic branch (fix stories and other
+// changes are not stories of tasks.md, so they are skipped). Null when there is none.
+function lastMergedStory(deps, main, change, epicRef, stories) {
+  const out = deps.git(
+    ['log', epicRef, '-E', '--grep', `^Story: ${change}`, '--format=%(trailers:key=Story,valueonly)'],
+    main,
+  );
+  for (const line of out.split(/\r?\n/)) {
+    const id = line.trim();
+    const found = id && (stories || []).find((s) => s.id === id);
+    if (found) return found;
+  }
+  return null;
+}
+
 // Creates a fresh worktree on bobbin-story/<id> from the epic tip. Reports { ok: false, stage }
 // for a problem (exit 1) and { ok: false, error } for an error with nothing changed (exit 2).
 function prepare(main, change, id, overrides = {}) {
@@ -244,7 +259,8 @@ function prepare(main, change, id, overrides = {}) {
     let section = '';
     if (story.fix) {
       ({paths, exclude} = fixScope(config, change));
-      model = start.fixModels(config);
+      const last = lastMergedStory(deps, main, change, epicRef, read.parsed.stories);
+      model = start.fixModels(config, last ? last.paths : null);
     } else {
       paths = story.paths || [];
       model = start.storyModels(config, paths);

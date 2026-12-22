@@ -246,8 +246,82 @@ test('@epic-execution fix story gets the fix scope and the fixer model', () => {
     assert.deepEqual(r.paths, ['src/**', 'openspec/**']);
     assert.ok(r.exclude.includes('bobbin.yaml'));
     assert.ok(r.exclude.includes('openspec/changes/demo/**'));
-    assert.deepEqual(r.model, {worker: 'opus', escalator: 'opus'});
+    assert.deepEqual(r.model, {component: null, worker: 'opus', escalator: 'opus'});
     assert.equal(git(['branch', '--show-current'], r.worktree).trim(), 'bobbin-story/demo.fix-1');
+  } finally {
+    cleanup(dir);
+  }
+});
+
+const FIXER_YAML = `models:
+  fixer: opus
+components:
+  one:
+    paths: ["src/one/**"]
+    tests: none
+    models:
+      fixer: sonnet
+  two:
+    paths: ["src/two/**"]
+    tests: none
+    models:
+      fixer: haiku
+  rest:
+    paths: ["src/x.txt", "src/app-notes.md", "bobbin.yaml", "openspec/**"]
+    tests: none
+`;
+
+// A merge-like commit on the epic branch that carries a Story trailer.
+function storyCommit(dir, id, file) {
+  const epic = path.join(dir, '.bobbin', 'epics', 'demo');
+  fs.mkdirSync(path.dirname(path.join(epic, file)), {recursive: true});
+  fs.writeFileSync(path.join(epic, file), `${id}\n`);
+  git(['add', '-A'], epic);
+  git(['commit', '-q', '-m', `feat(demo): ${id}\n\nStory: ${id}`], epic);
+}
+
+function fixerEpic() {
+  const dir = tempEpic();
+  fs.writeFileSync(path.join(dir, 'bobbin.yaml'), FIXER_YAML);
+  return dir;
+}
+
+test('@component-fixer prepare takes the fixer from the last merged story', () => {
+  const dir = fixerEpic();
+  try {
+    storyCommit(dir, 'demo.one', 'src/one/a.txt');
+    let r = P.prepare(dir, 'demo', 'demo.fix-1');
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.deepEqual(r.model, {component: 'sonnet', worker: 'opus', escalator: 'opus'});
+    P.discard(dir, 'demo', 'demo.fix-1');
+    storyCommit(dir, 'demo.two', 'src/two/a.txt');
+    r = P.prepare(dir, 'demo', 'demo.fix-1');
+    assert.equal(r.model.component, 'haiku');
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('@component-fixer prepare skips fix stories and other changes', () => {
+  const dir = fixerEpic();
+  try {
+    storyCommit(dir, 'demo.one', 'src/one/a.txt');
+    storyCommit(dir, 'demo.fix-1', 'src/two/a.txt');
+    storyCommit(dir, 'demo-other.two', 'src/two/b.txt');
+    const r = P.prepare(dir, 'demo', 'demo.fix-2');
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.model.component, 'sonnet');
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('@component-fixer prepare without a merged story has no component fixer', () => {
+  const dir = fixerEpic();
+  try {
+    const r = P.prepare(dir, 'demo', 'demo.fix-1');
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.deepEqual(r.model, {component: null, worker: 'opus', escalator: 'opus'});
   } finally {
     cleanup(dir);
   }

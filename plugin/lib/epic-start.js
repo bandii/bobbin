@@ -124,9 +124,14 @@ function storyModels(config, paths) {
   return {worker: pick('worker'), escalator: pick('escalator')};
 }
 
-// A fix story uses the fixer for every attempt.
-function fixModels(config) {
-  return {worker: config.models.fixer, escalator: config.models.fixer};
+// A fix story uses the top-level fixer for every attempt. `component` is the strongest fixer that
+// the components of `paths` set themselves, or null (no paths, or no component sets one).
+function fixModels(config, paths) {
+  const own = storyComponents(config, paths || [])
+    .map((n) => config.components[n].ownFixer)
+    .filter(Boolean);
+  const component = own.length ? own.reduce((a, b) => models.stronger(a, b)) : null;
+  return {component, worker: config.models.fixer, escalator: config.models.fixer};
 }
 
 const isDone = (s) => s.tasks.length > 0 && s.tasks.every((t) => t.done);
@@ -245,7 +250,7 @@ function start(main, change, args = {}, overrides = {}) {
       note: lim.note,
       stories,
       fixes,
-      warnings: checked.warnings,
+      warnings: [...(cfg.warnings || []).filter((w) => w.code === 'same-fixer'), ...checked.warnings],
       conductorNotes: [config.notes, (config.roleNotes || {}).conductor]
         .map((n) => noteText(n, main))
         .filter(Boolean),
