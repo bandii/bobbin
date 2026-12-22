@@ -208,7 +208,7 @@ skills:
 
 What to know:
 
-- **Every tracked file belongs to a component.** Every component names its `tests` or says `tests: none`.
+- **A file outside every component is allowed.** Setup warns about it (`unowned-file`), and stories cannot change it. Every component names its `tests` or says `tests: none`.
 - **Commands are argument arrays**, not shell strings. `windows` and `macos` replace `cmd` on that platform. A step stops after `timeout_minutes` (default 10).
 - **`{change}`** is the change name. `{change_safe}` uses `_` for other characters, for pytest.
 - **Models** are `haiku`, `sonnet`, `opus` or `fable`. A story over several components uses the strongest model among them.

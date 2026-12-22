@@ -5,8 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync } = require('child_process');
-const { git } = require('../../plugin/lib/git.js');
+const {spawnSync} = require('child_process');
+const {git} = require('../../plugin/lib/git.js');
 
 const SCRIPT = path.join(__dirname, '..', '..', 'plugin', 'scripts', 'stories.js');
 const TASKS = [
@@ -30,11 +30,11 @@ const TASKS = [
 ].join('\n');
 
 function write(file, text) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.mkdirSync(path.dirname(file), {recursive: true});
   fs.writeFileSync(file, text);
 }
 
-// Every tracked file has an owner: checkConfig rejects unowned tracked files.
+// Every tracked file has an owner here, so stories can change them (an unowned file is only a warning).
 function setup(tasks = TASKS) {
   const repo = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-stories-')));
   git(['init', '-q', '-b', 'main'], repo);
@@ -43,10 +43,10 @@ function setup(tasks = TASKS) {
   git(['config', 'commit.gpgsign', 'false'], repo);
   const config = {
     components: {
-      core: { paths: ['core/**'], tests: 'none' },
-      api: { paths: ['api/**'], tests: 'none', depends_on: ['core'] },
-      openspec: { paths: ['openspec/**'], tests: 'none' },
-      repo: { paths: ['*'], tests: 'none' },
+      core: {paths: ['core/**'], tests: 'none'},
+      api: {paths: ['api/**'], tests: 'none', depends_on: ['core']},
+      openspec: {paths: ['openspec/**'], tests: 'none'},
+      repo: {paths: ['*'], tests: 'none'},
     },
   };
   write(path.join(repo, 'bobbin.yaml'), JSON.stringify(config, null, 2)); // JSON is YAML
@@ -63,21 +63,21 @@ const copyFile = (repo) => path.join(repo, '.bobbin', 'planning', 'demo', 'tasks
 const status = (repo) => git(['status', '--porcelain=v1', '--untracked-files=all'], repo);
 
 function run(repo, args) {
-  const r = spawnSync(process.execPath, [SCRIPT, ...args], { cwd: repo, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [SCRIPT, ...args], {cwd: repo, encoding: 'utf8'});
   const lines = r.stdout.split('\n').filter(Boolean);
   assert.equal(lines.length, 1, `expected one JSON line, got: ${r.stdout}${r.stderr}`);
-  return { status: r.status, out: JSON.parse(lines[0]) };
+  return {status: r.status, out: JSON.parse(lines[0])};
 }
 
 function withRepo(t, tasks) {
   const repo = setup(tasks);
-  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(repo, {recursive: true, force: true}));
   return repo;
 }
 
 test('@change-planning valid stories exit 0 with kept null and nothing uncommitted', (t) => {
   const repo = withRepo(t);
-  const { status: code, out } = run(repo, ['check', 'demo']);
+  const {status: code, out} = run(repo, ['check', 'demo']);
   assert.equal(code, 0, JSON.stringify(out));
   assert.equal(out.ok, true);
   assert.equal(out.change, 'demo');
@@ -86,15 +86,15 @@ test('@change-planning valid stories exit 0 with kept null and nothing uncommitt
   assert.deepEqual(out.uncommitted, []);
   assert.equal(out.kept, null);
   assert.deepEqual(out.stories, [
-    { id: 'demo.core', key: 'core', heading: '1. Core', paths: ['core/**'], depends: [], tasks: 2, done: 1 },
-    { id: 'demo.api', key: 'api', heading: '2. Api', paths: ['api/**'], depends: ['core'], tasks: 1, done: 0 },
+    {id: 'demo.core', key: 'core', heading: '1. Core', paths: ['core/**'], depends: [], tasks: 2, done: 1},
+    {id: 'demo.api', key: 'api', heading: '2. Api', paths: ['api/**'], depends: ['core'], tasks: 1, done: 0},
   ]);
 });
 
 test('@change-planning a group without Paths exits 1, names the group and changes no file', (t) => {
   const repo = withRepo(t, TASKS.replace('Paths: api/**\n', ''));
   const before = status(repo);
-  const { status: code, out } = run(repo, ['check', 'demo']);
+  const {status: code, out} = run(repo, ['check', 'demo']);
   assert.equal(code, 1);
   assert.equal(out.ok, false);
   assert.equal(out.config, 'ok');
@@ -109,15 +109,15 @@ test('@change-planning an edited tasks.md is reported as uncommitted', (t) => {
   fs.appendFileSync(tasksFile(repo), '\nA note.\n');
   write(path.join(repo, 'openspec', 'changes', 'demo', 'notes.md'), 'n\n');
   write(path.join(repo, 'core', 'b.js'), 'b\n');
-  const { status: code, out } = run(repo, ['check', 'demo']);
+  const {status: code, out} = run(repo, ['check', 'demo']);
   assert.equal(code, 0, JSON.stringify(out));
   assert.deepEqual(out.uncommitted.sort(), ['openspec/changes/demo/notes.md', 'openspec/changes/demo/tasks.md']);
 });
 
 test('@change-planning an invalid bobbin.yaml exits 1 with config invalid', (t) => {
   const repo = withRepo(t);
-  write(path.join(repo, 'bobbin.yaml'), JSON.stringify({ components: {} }));
-  const { status: code, out } = run(repo, ['check', 'demo']);
+  write(path.join(repo, 'bobbin.yaml'), JSON.stringify({components: {}}));
+  const {status: code, out} = run(repo, ['check', 'demo']);
   assert.equal(code, 1);
   assert.equal(out.ok, false);
   assert.equal(out.config, 'invalid');
@@ -142,7 +142,7 @@ test('@change-planning an unknown change and a missing tasks.md exit 2', (t) => 
 
 test('@change-planning outside a git repository exits 2', (t) => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-stories-nogit-')));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
   const r = run(dir, ['check', 'demo']);
   assert.equal(r.status, 2);
   assert.equal(r.out.ok, false);
@@ -152,13 +152,13 @@ test('@change-planning a snapshot then a reworded task fails with the old line i
   const repo = withRepo(t);
   let r = run(repo, ['snapshot', 'demo']);
   assert.equal(r.status, 0);
-  assert.deepEqual(r.out, { ok: true, change: 'demo', existing: false, path: '.bobbin/planning/demo/tasks.md' });
+  assert.deepEqual(r.out, {ok: true, change: 'demo', existing: false, path: '.bobbin/planning/demo/tasks.md'});
   assert.equal(fs.readFileSync(copyFile(repo), 'utf8'), TASKS);
   assert.equal(status(repo), '', 'the copy is ignored by git');
 
   r = run(repo, ['check', 'demo']);
   assert.equal(r.status, 0);
-  assert.deepEqual(r.out.kept, { ok: true, missing: [], added: [] });
+  assert.deepEqual(r.out.kept, {ok: true, missing: [], added: []});
 
   fs.writeFileSync(tasksFile(repo), TASKS.replace('Add the core thing', 'Add a core thing'));
   r = run(repo, ['check', 'demo']);
@@ -166,7 +166,7 @@ test('@change-planning a snapshot then a reworded task fails with the old line i
   assert.equal(r.out.ok, false);
   assert.deepEqual(r.out.errors, []);
   assert.equal(r.out.kept.ok, false);
-  assert.deepEqual(r.out.kept.missing, [{ line: 7, text: '- [ ] 1.1 Add the core thing' }]);
+  assert.deepEqual(r.out.kept.missing, [{line: 7, text: '- [ ] 1.1 Add the core thing'}]);
 });
 
 test('@change-planning a second snapshot keeps the original copy and reports existing', (t) => {
@@ -198,7 +198,7 @@ test('@change-planning snapshot --remove deletes the copy and succeeds when ther
 test('@change-planning an unknown subcommand and bad arguments exit 2 with an error', (t) => {
   const repo = withRepo(t);
   for (const args of [['bogus'], [], ['check'], ['check', 'demo', 'extra'], ['check', 'demo', '--remove'], ['snapshot'], ['check', 'demo', '--what'], ['check', '../x']]) {
-    const { status: code, out } = run(repo, args);
+    const {status: code, out} = run(repo, args);
     assert.equal(code, 2, args.join(' '));
     assert.equal(out.ok, false);
     assert.equal(typeof out.error, 'string');

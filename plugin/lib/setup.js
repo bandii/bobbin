@@ -187,7 +187,7 @@ function checkSetup(repo, opts = {}) {
   const text = specConfig ? readIfExists(specConfig) : null;
   const firstLine = STORY_RULES[0].split('\n')[0];
 
-  const cfg = checkConfig(repo);
+  const cfg = checkConfig(repo, {ownership: true});
   const exists = !(cfg.errors.length === 1 && cfg.errors[0].code === 'config-missing');
   const config = cfg.ok ? cfg.config : null;
 
