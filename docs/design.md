@@ -555,10 +555,8 @@ Learned: on the retry stop `stop_hook_active` is `true`, so the gate needs its o
 - OpenSpec's own skills keep the `Story:`/`Paths:` lines when they rewrite `tasks.md` (for example `/openspec-update-change`).
 - What a `UserPromptSubmit` hook sees for `/openspec-archive-change`.
 - The permission rules written by setup, with real workers.
-- Linking worker transcripts to stories reliably, and the transcript retention default.
 - Merge conflicts on shared files (lock files, solution files) that path overlap does not catch; the current answer is to retry from the new tip.
-- The conductor's context size on a large change.
-- Start values for `max_workers`, retries and the failed-verification budget are placeholders until real runs.
+- Start values for `max_workers`, retries and the failed-verification budget. In this repository they were enough (see the runs of 2026-12-22 below). A heavier project still has to confirm them.
 
 **Observed in a headless test (2026-12-18, `worker-mcp`).** `bobbin-worker` without a `tools` line and with `disallowedTools: Agent, WebFetch, WebSearch, NotebookEdit, Skill` had these tools: `Bash`, `Edit`, `Glob`, `Grep`, `Read`, `Write`, `PowerShell`, `ListAgents`, `ReportFindings`, `ToolSearch`, `advisor`, deferred ones such as `SendMessage`, `TaskStop`, `Cron*`, `Monitor`, `EnterWorktree` and `RemoteTrigger`, and every MCP tool of the session. An allowed MCP tool (`claude_ai_Excalidraw/read_me`) ran; another one (`mcp__claude_ai_Claude_Docs__guide`) was blocked with the guard's message. Accepted gap (decided 2026-12-18): the inherited `PowerShell` tool is not covered by `worker-guard`, which matches `Bash` only, so a worker can run git through it. Workers need a shell to run their tests (on Windows without Git Bash it is the only one), so it stays, and the conductor's diff check is the boundary.
 
@@ -614,6 +612,13 @@ What the headless run showed:
   - The model appended `; echo "exit=$?"` to the `try` call, and that part needed approval. It then ran the plain call, which worked. `SKILL.md` already says to run each call alone.
   - `validate --stdin <<'EOF'` with flow-style YAML (`{ name: test, cmd: [...] }`) was refused by Claude Code's own shell check ("Contains brace with quote character (expansion obfuscation)"). That check applies whatever the allow rules say. The session validated a block-style rewrite instead, which also dropped the comment line, then wrote the flow-style block. So the text validated before the write was not the text written. The check after the write, on the file on disk, passed. Solved by the change `scan-merged-validate`: the skill writes the text to a scratch file and checks it with `validate --file` (§5.2).
 - Globs: the proposal uses `tools/test/**/*.test.js`, which Node 22 and newer expand themselves.
+
+**Observed in real runs (2026-12-21 and 2026-12-22, Claude Code 2.1.347 and 2.1.353, Windows).** Bobbin built its own changes in interactive sessions.
+- **Manual checks.** The human ran the manual checks of the changes archived on these two days, up to `lessons-learned`, and reported on 2026-12-22 that all were good. Details per check were not recorded.
+- **Transcripts link to stories.** The saved reports of `ce-companion`, `epic-test-tags`, `installer-keeps-newer-openspec` and `lessons-learned` show a worker, a model and an attempt count for all 16 stories. All 16 passed on the first attempt with `sonnet`. The retention default is 30 days (§14).
+- **Conductor context.** The main session peaked at about 119,000 tokens for `lessons-learned` (9 stories) and 117,000 for `epic-test-tags` (4 stories). The highest peak of a `/bobbin` run was about 207,000, for `worker-skills`. These numbers cover the whole session, not only the conductor's part.
+- **Save the report before the archive.** `/bobbin:report` on an archived change finds no stories, because `tasks.md` has moved. Only the times and totals from the transcripts remain.
+- **OpenSpec 2.4.2.** The full test suite passed with it, and `tested-versions.json` names it since 2026-12-22.
 
 **Parked ideas** (not designed yet):
 - [A queue for heavy test runs](ideas/test-queue.md): batching full runs or resource slots, so heavy suites neither block the epic too long nor collide (§9, §10, §15).
