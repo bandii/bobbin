@@ -25,6 +25,8 @@ Bobbin automates implementation without taking ownership of architectural decisi
 - **You own the decisions.** You commit the plan, merge the result and own `bobbin.yaml`.
 - **Guards, not a security boundary.** Hooks catch honest mistakes. Know the [limits](docs/design.md#13-guards-and-their-limits).
 
+**Before you install:** see what Bobbin reads, writes and runs in [Privacy and safety](docs/privacy-and-safety.md).
+
 ## Start
 
 You need Claude Code, Git and Node.js 22.20 or newer. In a terminal:
@@ -44,6 +46,12 @@ Then open Claude Code in your repository and run `/bobbin:setup`. The [quick sta
 /bobbin:run <change>       build, verify and merge the stories
 /bobbin:report <change>    attempts, models, tokens, time
 ```
+
+### Example prompts
+
+- `/bobbin:setup` checks your machine and repository, proposes `bobbin.yaml` and asks before each change.
+- `/bobbin:go "export orders as CSV"` plans the change, then takes it step by step to the archive.
+- `/bobbin:run add-csv-export` builds, tests and merges the stories of a planned change into `bobbin/add-csv-export`.
 
 ## Sample reports
 
@@ -65,6 +73,13 @@ About 95% of all tokens are cache reads. The numbers cover the run, not the writ
 - [Design](docs/design.md): how Bobbin works, with diagrams and links to the specs
 - [Specs](openspec/specs/): the exact requirements
 - [Example](docs/examples/compound-engineering.md): use skills of another plugin
+- [Privacy and safety](docs/privacy-and-safety.md): what Bobbin reads, writes, runs and blocks
+
+## Help
+
+- Something does not work: see [Troubleshooting](docs/quick-start.md#troubleshooting).
+- Questions and bugs: the [issue page](https://github.com/bandii/bobbin/issues).
+- Security problems: use the "Report a vulnerability" button on the [Security tab](https://github.com/bandii/bobbin/security), not a public issue.
 
 ## Develop
 

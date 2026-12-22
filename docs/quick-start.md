@@ -94,6 +94,34 @@ Interrupted? Run `/bobbin:go` again. It continues where it stopped.
 /openspec-archive-change add-csv-export
 ```
 
+## Troubleshooting
+
+**Node.js or OpenSpec is missing.**
+Sign: a hook or command fails because `node` is not found, or `/bobbin:setup` shows `node` or `openspec` as `missing`.
+Do: install Node.js 22.20 or newer from [nodejs.org](https://nodejs.org/en/download). Then open a new session and run `/bobbin:setup`; it offers to install OpenSpec.
+
+**The stories are not valid.**
+Sign: Bobbin lists errors such as `Group ... has no "Paths:" line`.
+Do: run `/bobbin:go <change>` and accept the planning step, or add the `Story:` and `Paths:` lines in `tasks.md` yourself. Then commit the change folder.
+
+**A worker asks for permission on each command.**
+Sign: Claude Code prompts for `git`, `node` or your test program, or denies it.
+Do: run `/bobbin:setup` and copy the missing rules into `.claude/settings.json`. Start a new session.
+
+**A story is held after failed attempts.**
+Sign: Bobbin names the story, the failed stage and the attempts, and asks what to do.
+Do: choose "Retry" with a note that helps, edit or split the story, fix the spec, skip it or stop. After a stop, `/bobbin:run <change>` resumes.
+
+**The archive is blocked.**
+Sign: `archive-gate: change "<change>" is not finished by its Bobbin run, so it cannot be archived yet`, followed by the problems.
+Do: fix what it lists, such as unticked tasks, a leftover worktree or an unmerged branch `bobbin/<change>`. `/bobbin:go <change>` leads you through it, also after a squash merge.
+
+**The report shows `missing`.**
+Sign: numbers in `/bobbin:report` read `missing`.
+Do: nothing can restore them. Claude Code deletes old session files, after 30 days by default. Save reports early with `/bobbin:report <change> --save`, and run it in the repository where the run happened.
+
+Still stuck? Open an issue on the [issue page](https://github.com/bandii/bobbin/issues).
+
 ## Next
 
 - [Settings in `bobbin.yaml`](design.md#5-bobbinyaml): models, retries, notes, MCP servers and skills
