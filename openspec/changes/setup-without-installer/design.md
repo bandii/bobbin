@@ -13,6 +13,15 @@ Checked on 2026-12-22 with OpenSpec 2.4.2 on Windows, with empty home folders:
 | Fresh repository | Creates `openspec/` and installs 7 skills machine-wide |
 | Initialized repository, edited `config.yaml`, no skills | Installs 7 skills; no file in the repository changes |
 
+Where the skills land depends on the scope:
+
+| Case | Without `--scope` (today) | With `--scope global` |
+|---|---|---|
+| `OPENSPEC_SKILLS_SCOPE=project` | In the repository, none on the machine | On the machine, none in the repository |
+| The repository already has its own skills | They stay in the repository | On the machine; OpenSpec **removes** them from the repository |
+
+OpenSpec also reads a saved `skillsScope` setting (seen in its code, not tested).
+
 The skills land in `~/.agents/skills`, with links in `~/.claude/skills`. `skillsInstalled` finds them there.
 
 ## Goals / Non-Goals
@@ -47,7 +56,9 @@ The texts are the same on every platform. The `platform` option of `machineCheck
 
 Setup uses the same `openspec init` command when `openspec/` is missing, when the skills are missing, and when both are. It runs in the repository root. The installer uses a temporary folder for this, because it has no repository. Setup does not need one (see the table in Context).
 
-`--scope global` is explicit, so a later change of OpenSpec's default does not copy skills into the repository.
+`--scope global` is the bug fix. A flag wins over the environment and the saved setting, so the skills never land in the repository.
+
+Skills that a repository already holds count as installed. Setup does not run the command for them, because it would remove files that a team may have committed on purpose. One case is left: the repository has its own skills but no `openspec/` folder. Then setup says before the question that the command removes those skills from the repository.
 
 ### 4. Order of the steps in `setup.md`
 
@@ -67,6 +78,10 @@ A headless session cannot answer, so the existing headless rule applies: setup i
 
 The line becomes: turn on auto-update in `/plugin` for the marketplace you installed Bobbin from, or run `claude plugin update bobbin@<marketplace>`.
 
+### 6. MIT license, two equal files
+
+MIT stays the license, because the manifest already names it and it lets everyone use, change and sell Bobbin. The copyright line is `Copyright (c) 2026 bandii`, the author in `plugin.json`. The file exists twice, because a marketplace install copies only `plugin/`. A test keeps both equal. A symlink was rejected: the plugin directory does not accept one.
+
 ## Risks / Trade-offs
 
 - [Setup now changes the machine] → Only two fixed commands, each shown first and run after a yes.
@@ -78,10 +93,11 @@ The line becomes: turn on auto-update in `/plugin` for the marketplace you insta
 
 Use a stable copy of the plugin that has no `install/` folder next to it. Copy only `plugin/` to a new folder outside this repository, and load it with `claude --plugin-dir <copy>`. Use a machine or a virtual machine without OpenSpec.
 
-1. In a fresh scratch repository, run `/bobbin:setup` and answer yes. Confirm that the CLI and the skills are installed, that `openspec/` exists, and that setup asked once for the `openspec init` command.
+1. In a fresh scratch repository, run `/bobbin:setup` and answer yes. Confirm that the CLI and the skills are installed, that `openspec/` exists, that the repository has no `.claude/skills` or `.agents` folder, and that setup asked once for the `openspec init` command.
 2. Remove the skills and run `/bobbin:setup` again. Confirm that it offers the command and that `git status` shows no change in `openspec/`.
 3. Run `claude -p "/bobbin:setup" --plugin-dir <copy>` without the skills. Confirm that it installs nothing and names the command.
-4. In each run, confirm that no text names `install.ps1`, `install.sh` or a clone.
+4. Set `OPENSPEC_SKILLS_SCOPE=project` and repeat step 1 in a new scratch repository without the skills. Confirm that the skills are in the home folder and not in the repository.
+5. In each run, confirm that no text names `install.ps1`, `install.sh` or a clone.
 
 ## At the archive
 

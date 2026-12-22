@@ -47,7 +47,7 @@ Setup SHALL check Git, Node.js, `openspec` and OpenSpec's skills for Claude Code
 - **THEN** every command and page that setup names works without that clone
 
 ### Requirement: Initialize OpenSpec
-Setup SHALL initialize OpenSpec for Claude Code (`openspec init` with Claude Code selected) when the repository has no OpenSpec root, and SHALL tell the user which files it created. It SHALL use OpenSpec's global skill scope, which keeps the skills machine-wide, and SHALL NOT copy OpenSpec skills into the repository unless the user asks for project scope. When only the skills are missing, it SHALL offer the same command. Bobbin SHALL NOT run without OpenSpec and its skills.
+Setup SHALL initialize OpenSpec for Claude Code (`openspec init` with Claude Code selected) when the repository has no OpenSpec root, and SHALL tell the user which files it created. It SHALL always name OpenSpec's global skill scope in the command, so the skills are installed machine-wide, and SHALL NOT add OpenSpec skills to the repository. When only the skills are missing, it SHALL offer the same command. Bobbin SHALL NOT run without OpenSpec and its skills.
 
 #### Scenario: Skills missing
 - **WHEN** `openspec/` exists but `/openspec-propose` and the other OpenSpec skills are not available to Claude Code, and the user agrees
@@ -64,6 +64,14 @@ Setup SHALL initialize OpenSpec for Claude Code (`openspec init` with Claude Cod
 #### Scenario: Fresh repo without skills
 - **WHEN** OpenSpec is not initialized, its skills are missing, and the user agrees
 - **THEN** one command does both, and setup asks only once
+
+#### Scenario: OpenSpec set to project scope
+- **WHEN** the user's OpenSpec settings or environment choose project scope and setup runs `openspec init`
+- **THEN** the skills are installed machine-wide and the repository gets no skill files
+
+#### Scenario: Repository has its own skills
+- **WHEN** the repository already holds OpenSpec skills and `openspec/` is initialized
+- **THEN** setup counts them as installed and does not move or remove them
 
 #### Scenario: Already initialized
 - **WHEN** OpenSpec is initialized and its skills are installed
