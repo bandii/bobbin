@@ -41,6 +41,8 @@ rules:
       (lowercase letters, digits, hyphens; unique in the change) and `Paths: <glob>, <glob>` (the only
       files the story may touch), and when needed `Depends: <key>, <key>` and `Acceptance: <text>`.
       A change with a single group may leave out `Story`; it is one story named after the change.
+      Write no other `##` groups. Never add a `## Workflow follow-up` section, also when the task
+      instructions allow one; put such notes in design.md.
     - |
       Size each story for one worker attempt in a fresh context; split a group that spans several
       components or independent behaviors. Declare Depends only where a story needs another's result.

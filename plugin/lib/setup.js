@@ -19,7 +19,9 @@ const STORY_RULES = [
   'Each `##` group is one story for /bobbin:run. Directly under the heading write `Story: <key>`\n'
   + '(lowercase letters, digits, hyphens; unique in the change) and `Paths: <glob>, <glob>` (the only\n'
   + 'files the story may touch), and when needed `Depends: <key>, <key>` and `Acceptance: <text>`.\n'
-  + 'A change with a single group may leave out `Story`; it is one story named after the change.\n',
+  + 'A change with a single group may leave out `Story`; it is one story named after the change.\n'
+  + 'Write no other `##` groups. Never add a `## Workflow follow-up` section, also when the task\n'
+  + 'instructions allow one; put such notes in design.md.\n',
   'Size each story for one worker attempt in a fresh context; split a group that spans several\n'
   + 'components or independent behaviors. Declare Depends only where a story needs another\'s result.\n',
   'Every task states how it is verified, with tests a worker can run. A worker cannot start a\n'

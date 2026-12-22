@@ -5,7 +5,7 @@ Story: story-rule
 Paths: plugin/lib/setup.js, openspec/config.yaml, test/lib/setup.test.js
 Acceptance: the story rule in `STORY_RULES` and in `openspec/config.yaml` forbids a `## Workflow follow-up` section and names `design.md`
 
-- [ ] 1.1 Add the text of design decision 1 to the end of the first rule, in `STORY_RULES` of `plugin/lib/setup.js` and in `rules.tasks` of `openspec/config.yaml`. Keep the first line of the rule and all comments in the YAML file.
+- [x] 1.1 Add the text of design decision 1 to the end of the first rule, in `STORY_RULES` of `plugin/lib/setup.js` and in `rules.tasks` of `openspec/config.yaml`. Keep the first line of the rule and all comments in the YAML file.
 
   Verify with a test in `test/lib/setup.test.js`, named `@no-follow-up-section ...`: the first rule contains `## Workflow follow-up` and `design.md`; the snippet loads as YAML and gives the same rules. The existing test that compares `STORY_RULES` with `openspec/config.yaml` still passes; add the tag `@no-follow-up-section` to its name.
 
