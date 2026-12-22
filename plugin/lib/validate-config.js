@@ -348,7 +348,20 @@ function validateConfig(data, opts = {}) {
       }
       const own = checkModels(c.models, `${where}.models`);
       out.models = {...config.models, ...own};
+      out.ownFixer = own.fixer || null;
       if (Object.keys(own).length) checkEscalator(out.models, `${where}.models`, `Component "${name}"`);
+      if (out.ownFixer) {
+        const topGiven = isMap(data.models) && data.models.fixer !== undefined && data.models.fixer !== null;
+        if (!topGiven) {
+          error('missing-fixer', `Component "${name}" sets models.fixer, so the top level needs "models.fixer" too; add "models: { fixer: <model> }" at the top level`, `${where}.models.fixer`);
+        } else if (out.ownFixer === data.models.fixer) {
+          warn(
+            'same-fixer',
+            `Component "${name}": fixer "${out.ownFixer}" is the same as the top-level fixer. The component's attempt is a duplicate, and the same model can repeat the same failed fix. Remove it or choose another model.`,
+            `${where}.models.fixer`,
+          );
+        }
+      }
       out.notes = checkNote(c.notes, `${where}.notes`);
       out.test_tagging = checkNote(c.test_tagging, `${where}.test_tagging`);
       out.story = checkSteps(c.story, `${where}.story`, 'story');

@@ -274,6 +274,57 @@ test('escalator not stronger than worker warns', () => {
   assert.match(r.warnings[0].message, /only retries with the same or a weaker model/);
 });
 
+const withFixer = (top, own) => {
+  const data = minimal(top === undefined ? {} : {models: {fixer: top}});
+  data.components.app.models = own === undefined ? {worker: 'haiku'} : {fixer: own};
+  return data;
+};
+
+test('@component-fixer ownFixer holds only the component\'s own value', () => {
+  const data = minimal({models: {fixer: 'sonnet'}});
+  data.components.a = {paths: ['a/**'], tests: 'none', models: {fixer: 'haiku'}};
+  data.components.b = {paths: ['b/**'], tests: 'none', models: {worker: 'haiku'}};
+  const r = validateConfig(data, opts({trackedFiles: null}));
+  assert.equal(r.config.components.a.ownFixer, 'haiku');
+  assert.equal(r.config.components.b.ownFixer, null);
+  assert.equal(r.config.components.app.ownFixer, null);
+  assert.equal(r.config.components.b.models.fixer, 'sonnet');
+});
+
+test('@component-fixer a component fixer without a top-level fixer fails', () => {
+  const r = validateConfig(withFixer(undefined, 'haiku'), opts({trackedFiles: null}));
+  assert.equal(r.ok, false);
+  assert.deepEqual(codes(r.errors), ['missing-fixer']);
+  assert.match(r.errors[0].message, /app/);
+  assert.match(r.errors[0].message, /models\.fixer/);
+});
+
+test('@component-fixer no component fixer keeps the default', () => {
+  const r = validateConfig(withFixer(undefined, undefined), opts({trackedFiles: null}));
+  assert.equal(r.ok, true);
+  assert.equal(r.config.components.app.models.fixer, 'opus');
+});
+
+test('@component-fixer a wrong top-level fixer gives only unknown-model', () => {
+  const r = validateConfig(withFixer('nope', 'haiku'), opts({trackedFiles: null}));
+  assert.deepEqual(codes(r.errors), ['unknown-model']);
+});
+
+test('@component-fixer the same fixer on both levels warns and names the component', () => {
+  const r = validateConfig(withFixer('sonnet', 'sonnet'), opts({trackedFiles: null}));
+  assert.equal(r.ok, true);
+  assert.deepEqual(codes(r.warnings), ['same-fixer']);
+  assert.equal(
+    r.warnings[0].message,
+    'Component "app": fixer "sonnet" is the same as the top-level fixer. The component\'s attempt is a duplicate, and the same model can repeat the same failed fix. Remove it or choose another model.',
+  );
+});
+
+test('@component-fixer an inherited or different fixer gives no warning', () => {
+  assert.deepEqual(validateConfig(withFixer('sonnet', undefined), opts({trackedFiles: null})).warnings, []);
+  assert.deepEqual(validateConfig(withFixer('sonnet', 'haiku'), opts({trackedFiles: null})).warnings, []);
+});
+
 // --- 2.5 notes and checkConfig ---------------------------------------------------------------
 
 test('notes pointer to a missing file fails and names the file', () => {

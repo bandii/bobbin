@@ -5,13 +5,13 @@ Story: config
 Paths: plugin/lib/validate-config.js, test/lib/validate-config.test.js
 Acceptance: a component fixer without a top-level fixer fails validation, and the same fixer on both levels gives one warning
 
-- [ ] 1.1 In `plugin/lib/validate-config.js`, add `ownFixer` to each component of the checked config: the valid alias that the component sets, or `null` (design decision 2). Keep `models` as it is.
+- [x] 1.1 In `plugin/lib/validate-config.js`, add `ownFixer` to each component of the checked config: the valid alias that the component sets, or `null` (design decision 2). Keep `models` as it is.
 
   Verify in `test/lib/validate-config.test.js` with `@component-fixer ownFixer holds only the component's own value`.
-- [ ] 1.2 Add the error `missing-fixer` (design decision 5). It names the component and `models.fixer`.
+- [x] 1.2 Add the error `missing-fixer` (design decision 5). It names the component and `models.fixer`.
 
   Verify with `@component-fixer a component fixer without a top-level fixer fails`, `@component-fixer no component fixer keeps the default` and `@component-fixer a wrong top-level fixer gives only unknown-model`.
-- [ ] 1.3 Add the warning `same-fixer` with the text of design decision 6.
+- [x] 1.3 Add the warning `same-fixer` with the text of design decision 6.
 
   Verify with `@component-fixer the same fixer on both levels warns and names the component` and `@component-fixer an inherited or different fixer gives no warning`.
 
