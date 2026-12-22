@@ -242,7 +242,10 @@ function buildItems(env, tested) {
       check() {
         const v = versionOf(env, ['openspec', '--version']);
         if (!v) return {state: 'missing', expected: tested.openspec};
-        if (v !== tested.openspec) return {state: 'other-version', found: v, expected: tested.openspec};
+        if (v !== tested.openspec) {
+          const state = compareVersions(v, tested.openspec) > 0 ? 'newer' : 'other-version';
+          return {state, found: v, expected: tested.openspec};
+        }
         return {state: 'ready', found: v};
       },
       fix: {kind: 'command', steps: [['npm', 'install', '-g', `@fission-ai/openspec@${tested.openspec}`]]},
@@ -308,6 +311,7 @@ const MARK = {
   missing: 'MISSING',
   'too-old': 'TOO OLD',
   'other-version': 'OTHER VERSION',
+  newer: 'NEWER',
   disabled: 'DISABLED',
   absent: 'optional, absent'
 };
@@ -335,6 +339,10 @@ function fixSteps(item, state) {
 }
 
 function fixText(item, state) {
+  if (state === 'newer' && item.fix.kind === 'command') {
+    const install = item.fix.steps.map(formatArgv).join('\n        then: ');
+    return `keep it, or install the tested version: ${install}`;
+  }
   if (item.fix.kind !== 'command') return item.fix.text;
   const steps = item.fix.allSteps && state !== 'disabled' ? item.fix.allSteps : fixSteps(item, state);
   return steps.map(formatArgv).join('\n        then: ');
@@ -342,7 +350,7 @@ function fixText(item, state) {
 
 // Ready and "other-version" items work; anything else required is missing or wrong.
 function isBlocking(row) {
-  return row.item.required && !['ready', 'other-version'].includes(row.result.state);
+  return row.item.required && !['ready', 'other-version', 'newer'].includes(row.result.state);
 }
 
 function printSummary(env, rows) {
@@ -418,7 +426,14 @@ async function main(argv, env = createEnv(), {companions = COMPANIONS} = {}) {
   printTable(env, rows);
 
   const claude = rows.find((r) => r.item.id === 'claude');
-  const fixable = rows.filter((r) => r.item.required && r.item.fix.kind === 'command' && r.result.state !== 'ready');
+  const fixable = rows.filter((r) => r.item.required && r.item.fix.kind === 'command' && r.result.state !== 'ready' && r.result.state !== 'newer');
+  if (!opts.check) {
+    for (const r of rows) {
+      if (r.result.state === 'newer') {
+        env.out(`${r.item.label} is newer than tested (found ${r.result.found}, tested ${r.result.expected}); left as it is.`);
+      }
+    }
+  }
   if (!opts.check && fixable.length) {
     if (claude.result.state !== 'ready') {
       env.out(`Claude Code is missing. Install it first (${CLAUDE_CODE_URL}), then run this installer again.`);

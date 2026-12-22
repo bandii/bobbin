@@ -30,7 +30,7 @@ Supported on Windows, macOS and Linux.
 | Claude Code | current | Install it first; the installer only checks it |
 | Git | any recent | Git for Windows on Windows. The installer can install it |
 | Node.js (with npm) | 22.20 or newer (LTS) | Needed by OpenSpec and by Bobbin's hooks. The installer can install it |
-| **OpenSpec CLI** | the tested version | **Required.** Bobbin wraps OpenSpec and does not work without it. The installer runs `npm install -g @fission-ai/openspec@<tested>` |
+| **OpenSpec CLI** | the tested version | **Required.** Bobbin wraps OpenSpec and does not work without it. The installer runs `npm install -g @fission-ai/openspec@<tested>`. A newer OpenSpec is kept; the installer only warns. |
 | **OpenSpec skills for Claude Code** | same | **Required.** `/openspec-propose`, `/openspec-archive-change`, ... OpenSpec installs them machine-wide, so your repo stays clean |
 | Bobbin plugin | latest | The installer adds the Bobbin marketplace and installs the plugin into Claude Code |
 
