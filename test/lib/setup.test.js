@@ -145,9 +145,16 @@ test('@setup-command storyRule present after the snippet is added', (t) => {
   assert.deepEqual(yaml.load(fs.readFileSync(file, 'utf8')).rules.tasks, STORY_RULES);
 });
 
-test('@setup-command STORY_RULES equal the first three tasks rules of this repository', (t) => {
+test('@setup-command @no-follow-up-section STORY_RULES equal the first three tasks rules of this repository', (t) => {
   const data = yaml.load(fs.readFileSync(path.join(__dirname, '../../openspec/config.yaml'), 'utf8'));
   assert.deepEqual(STORY_RULES, data.rules.tasks.slice(0, 3));
+});
+
+test('@no-follow-up-section the first story rule forbids a follow-up section and names design.md', () => {
+  assert.ok(STORY_RULES[0].includes('## Workflow follow-up'));
+  assert.ok(STORY_RULES[0].includes('design.md'));
+  const data = yaml.load(`schema: spec-driven\nrules:\n  tasks:\n${STORY_SNIPPET}`);
+  assert.deepEqual(data.rules.tasks, STORY_RULES);
 });
 
 test('@lessons-learned LESSONS_RULE equals the last tasks rule of this repository', () => {

@@ -4,29 +4,32 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync } = require('child_process');
-const { parseConfig } = require('../../plugin/lib/config.js');
-const { parseStories } = require('../../plugin/lib/stories.js');
-const { validateConfig, checkConfig } = require('../../plugin/lib/validate-config.js');
-const { validateStories, checkChange, compareTaskLines } = require('../../plugin/lib/validate-stories.js');
+const {spawnSync} = require('child_process');
+const {parseConfig} = require('../../plugin/lib/config.js');
+const {parseStories} = require('../../plugin/lib/stories.js');
+const {validateConfig, checkConfig} = require('../../plugin/lib/validate-config.js');
+const {validateStories, checkChange, compareTaskLines} = require('../../plugin/lib/validate-stories.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const FIXTURES = path.join(__dirname, '..', 'fixtures');
 const read = (...p) => fs.readFileSync(path.join(FIXTURES, ...p), 'utf8');
-const exampleComponents = validateConfig(parseConfig(read('config', 'bobbin.yaml')).data, { trackedFiles: null, fileExists: () => true }).config.components;
+const exampleComponents = validateConfig(parseConfig(read('config', 'bobbin.yaml')).data, {
+  trackedFiles: null,
+  fileExists: () => true
+}).config.components;
 const codes = (r) => r.errors.map((e) => e.code);
-const check = (md, change = 'c', components = exampleComponents) => validateStories(parseStories(change, md), { components });
+const check = (md, change = 'c', components = exampleComponents) => validateStories(parseStories(change, md), {components});
 
 // --- 3.1 structure ---------------------------------------------------------------------------
 
 test('the two-story fixture passes against the example config', () => {
-  const r = validateStories(parseStories('add-csv-export', read('stories', 'two-stories.md')), { components: exampleComponents });
+  const r = validateStories(parseStories('add-csv-export', read('stories', 'two-stories.md')), {components: exampleComponents});
   assert.deepEqual(r.errors, []);
   assert.equal(r.ok, true);
 });
 
 test('the single-story fixture fails only on its stray checkbox', () => {
-  const r = validateStories(parseStories('fix-login', read('stories', 'single-story.md')), { components: exampleComponents });
+  const r = validateStories(parseStories('fix-login', read('stories', 'single-story.md')), {components: exampleComponents});
   assert.deepEqual(codes(r), ['checkbox-outside-group']);
   assert.match(r.errors[0].message, /line 1/);
 });
@@ -68,7 +71,7 @@ test('@gate-and-tier-rules fix-<n> keys are reserved for fix stories', () => {
 });
 
 test('@gate-and-tier-rules a single-story change named fix-1 stays valid', () => {
-  const r = validateStories(parseStories('fix-1', '## 1. Fix\nPaths: src/Core/**\n- [ ] t\n'), { components: exampleComponents });
+  const r = validateStories(parseStories('fix-1', '## 1. Fix\nPaths: src/Core/**\n- [ ] t\n'), {components: exampleComponents});
   assert.deepEqual(r.errors, []);
 });
 
@@ -92,10 +95,43 @@ test('no groups at all fails', () => {
   assert.deepEqual(codes(check('# Tasks\n\nNothing yet.\n')), ['no-stories']);
 });
 
+// --- no-follow-up-section: groups that are not stories ---------------------------------------
+
+const FOLLOW_UP = '## Workflow follow-up\n\n- Archive the change\n';
+const TWO_STORIES = '## 1. A\nStory: a\nPaths: src/Core/**\n- [ ] 1.1 t\n\n## 2. B\nStory: b\nPaths: web/**\n- [ ] 2.1 t\n\n';
+
+test('@no-follow-up-section a follow-up group gives one not-a-story error naming it and design.md', () => {
+  const r = check(TWO_STORIES + FOLLOW_UP);
+  assert.deepEqual(codes(r), ['not-a-story']);
+  assert.match(r.errors[0].message, /"## Workflow follow-up" \(line 11\) is not a story/);
+  assert.match(r.errors[0].message, /design\.md/);
+});
+
+test('@no-follow-up-section one story without a key plus a follow-up group gives only not-a-story', () => {
+  const r = check(`## 1. Fix\nPaths: src/Api/**\n- [ ] 1.1 t\n\n${FOLLOW_UP}`);
+  assert.deepEqual(codes(r), ['not-a-story']);
+});
+
+test('@no-follow-up-section a group with a checkbox but no story lines still misses them', () => {
+  const r = check(`${TWO_STORIES}## 3. C\n- [ ] 3.1 t\n`);
+  assert.deepEqual(codes(r), ['missing-paths', 'missing-story']);
+});
+
+test('@no-follow-up-section notes above the first group are valid', () => {
+  assert.deepEqual(codes(check(`# Tasks\n\n- Archive the change\n\n${TWO_STORIES}`)), []);
+});
+
+test('@no-follow-up-section moving follow-up bullets above the first group keeps every line', () => {
+  const before = `# Tasks\n\n${TWO_STORIES}## Workflow follow-up\n\n- Archive the change\n- Tell the team\n`;
+  const after = `# Tasks\n\n- Archive the change\n- Tell the team\n\n${TWO_STORIES}`;
+  assert.deepEqual(compareTaskLines(before, after), {ok: true, missing: [], added: []});
+  assert.deepEqual(codes(check(after)), []);
+});
+
 // --- 3.2 paths -------------------------------------------------------------------------------
 
 test('a glob inside a broader component glob passes', () => {
-  const components = { app: { paths: ['src/**'] } };
+  const components = {app: {paths: ['src/**']}};
   assert.deepEqual(codes(check('## 1. A\nPaths: src/Upload/**, src/Upload/parser.js\n- [ ] t\n', 'c', components)), []);
 });
 
@@ -117,7 +153,7 @@ test('components null skips only the path check', () => {
 // --- 3.3 checkChange -------------------------------------------------------------------------
 
 function git(cwd, ...args) {
-  const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  const r = spawnSync('git', args, {cwd, encoding: 'utf8'});
   assert.equal(r.status, 0, r.stderr);
 }
 
@@ -125,7 +161,7 @@ function tempRepo(files) {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-stories-'));
   git(repo, 'init', '-q');
   for (const [rel, text] of Object.entries(files)) {
-    fs.mkdirSync(path.dirname(path.join(repo, rel)), { recursive: true });
+    fs.mkdirSync(path.dirname(path.join(repo, rel)), {recursive: true});
     fs.writeFileSync(path.join(repo, rel), text);
   }
   git(repo, 'add', '-A');
@@ -136,23 +172,23 @@ const CONFIG = 'components:\n  app:\n    paths: ["src/**"]\n    tests: none\n  r
 const VALID = '## 1. A\nStory: a\nPaths: src/a/**\n- [ ] 1.1 t\n\n## 2. B\nStory: b\nPaths: src/b/**\nDepends: a\n- [ ] 2.1 t\n';
 
 test('checkChange: a missing change', (t) => {
-  const repo = tempRepo({ 'bobbin.yaml': CONFIG });
-  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const repo = tempRepo({'bobbin.yaml': CONFIG});
+  t.after(() => fs.rmSync(repo, {recursive: true, force: true}));
   assert.deepEqual(codes(checkChange(repo, 'nope')), ['change-missing']);
   assert.deepEqual(codes(checkChange(repo, '../x')), ['bad-change-name']);
 });
 
 test('checkChange: a broken config is reported instead of story paths', (t) => {
-  const repo = tempRepo({ 'bobbin.yaml': 'components: [\n', 'openspec/changes/add-x/tasks.md': VALID });
-  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const repo = tempRepo({'bobbin.yaml': 'components: [\n', 'openspec/changes/add-x/tasks.md': VALID});
+  t.after(() => fs.rmSync(repo, {recursive: true, force: true}));
   const r = checkChange(repo, 'add-x');
   assert.deepEqual(codes(r), ['config-invalid']);
   assert.equal(r.stories, null);
 });
 
 test('checkChange: a valid change', (t) => {
-  const repo = tempRepo({ 'bobbin.yaml': CONFIG, 'openspec/changes/add-x/tasks.md': VALID });
-  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const repo = tempRepo({'bobbin.yaml': CONFIG, 'openspec/changes/add-x/tasks.md': VALID});
+  t.after(() => fs.rmSync(repo, {recursive: true, force: true}));
   const r = checkChange(repo, 'add-x');
   assert.deepEqual(r.errors, []);
   assert.equal(r.ok, true);
@@ -201,13 +237,13 @@ test('@change-planning split and renumbered task lines pass', () => {
     '- [x] 4.1 Done thing',
   ].join('\r\n');
   const r = compareTaskLines(BEFORE, after);
-  assert.deepEqual(r, { ok: true, missing: [], added: [] });
+  assert.deepEqual(r, {ok: true, missing: [], added: []});
 });
 
 test('@change-planning a reworded task fails and names the old line', () => {
   const r = compareTaskLines(BEFORE, BEFORE.replace('Add the parser', 'Add a parser'));
   assert.equal(r.ok, false);
-  assert.deepEqual(r.missing, [{ line: 4, text: '- [ ] 2.3 Add the parser' }]);
+  assert.deepEqual(r.missing, [{line: 4, text: '- [ ] 2.3 Add the parser'}]);
   assert.deepEqual(r.added.map((a) => a.text), ['- [ ] 2.3 Add a parser']);
 });
 
@@ -220,7 +256,7 @@ test('@change-planning a changed tick fails', () => {
 test('@change-planning dropped verify text fails and names the line', () => {
   const r = compareTaskLines(BEFORE, BEFORE.replace(/  Verify with.*\n/, ''));
   assert.equal(r.ok, false);
-  assert.deepEqual(r.missing, [{ line: 5, text: 'Verify with `node --test test/parser.test.js`.' }]);
+  assert.deepEqual(r.missing, [{line: 5, text: 'Verify with `node --test test/parser.test.js`.'}]);
 });
 
 test('@change-planning a duplicated task line dropped once fails', () => {

@@ -6,10 +6,10 @@
 
 const fs = require('fs');
 const path = require('path');
-const { parseStories } = require('./stories.js');
-const { isGlob, matchGlob, samplePath } = require('./glob.js');
-const { findCycle } = require('./graph.js');
-const { pathProblem, checkConfig } = require('./validate-config.js');
+const {parseStories} = require('./stories.js');
+const {isGlob, matchGlob, samplePath} = require('./glob.js');
+const {findCycle} = require('./graph.js');
+const {pathProblem, checkConfig} = require('./validate-config.js');
 
 const KEY = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 // Fix stories get IDs `<change>.fix-<n>` (epic-lock), so planned stories may not use that key.
@@ -32,7 +32,7 @@ function validateStories(parsed, opts = {}) {
   const components = opts.components === undefined ? null : opts.components;
   const errors = [];
   const warnings = [];
-  const error = (code, message, where) => errors.push({ code, message, where });
+  const error = (code, message, where) => errors.push({code, message, where});
   const groups = parsed.stories;
 
   if (groups.length === 0) {
@@ -43,14 +43,27 @@ function validateStories(parsed, opts = {}) {
     error('checkbox-outside-group', `The checkbox on line ${box.line} is outside any "##" group; move it into a story`, `line ${box.line}`);
   }
 
+  // A group with no Story line, no Paths line and no checkbox is a section of notes. It gets
+  // one error of its own and does not count as a story.
+  const isNotes = (g) => g.key === null && g.paths === null && g.tasks.length === 0;
+  const storyCount = groups.filter((g) => !isNotes(g)).length;
+
   const seen = new Map();
   for (const g of groups) {
     const name = groupName(g);
+    if (isNotes(g)) {
+      error(
+        'not-a-story',
+        `Group ${name} is not a story: it has no "Story:" line, no "Paths:" line and no checkboxes. Move its notes to design.md and remove the heading`,
+        name,
+      );
+      continue;
+    }
     if (!g.paths || g.paths.length === 0) {
       error('missing-paths', `Group ${name} has no "Paths:" line; list the files the story may touch`, name);
     }
     if (!g.key) {
-      if (groups.length > 1) {
+      if (storyCount > 1) {
         error('missing-story', `Group ${name} has no "Story:" line; a change with several groups needs a key for each`, name);
       }
     } else if (!KEY.test(g.key)) {
@@ -92,12 +105,18 @@ function validateStories(parsed, opts = {}) {
     }
   }
 
-  return { ok: errors.length === 0, errors, warnings };
+  return {ok: errors.length === 0, errors, warnings};
 }
 
 // Reads openspec/changes/<change>/tasks.md and bobbin.yaml and validates both.
 function checkChange(repoRoot, change, opts = {}) {
-  const fail = (code, message, where) => ({ ok: false, errors: [{ code, message, where }], warnings: [], stories: null, config: null });
+  const fail = (code, message, where) => ({
+    ok: false,
+    errors: [{code, message, where}],
+    warnings: [],
+    stories: null,
+    config: null
+  });
   if (typeof change !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(change)) {
     return fail('bad-change-name', `"${change}" is not a change name`, 'change');
   }
@@ -112,11 +131,11 @@ function checkChange(repoRoot, change, opts = {}) {
 
   const cfg = checkConfig(repoRoot, opts);
   if (!cfg.ok) {
-    return { ok: false, errors: cfg.errors, warnings: cfg.warnings, stories: null, config: null };
+    return {ok: false, errors: cfg.errors, warnings: cfg.warnings, stories: null, config: null};
   }
 
   const parsed = parseStories(change, fs.readFileSync(tasksFile, 'utf8'));
-  const result = validateStories(parsed, { components: cfg.config.components });
+  const result = validateStories(parsed, {components: cfg.config.components});
   return {
     ok: result.ok,
     errors: result.errors,
@@ -141,7 +160,7 @@ function protectedLines(markdown) {
     const key = box
       ? `[${box[1].trim().toLowerCase() === 'x' ? 'x' : ' '}] ${box[2].trim().replace(NUMBER_PREFIX, '')}`
       : text;
-    out.push({ key, line: i + 1, text });
+    out.push({key, line: i + 1, text});
   });
   return out;
 }
@@ -158,12 +177,12 @@ function compareTaskLines(beforeMd, afterMd) {
     for (const l of from) {
       const n = left.get(l.key) || 0;
       if (n > 0) left.set(l.key, n - 1);
-      else rest.push({ line: l.line, text: l.text });
+      else rest.push({line: l.line, text: l.text});
     }
     return rest;
   };
   const missing = diff(before, after);
-  return { ok: missing.length === 0, missing, added: diff(after, before) };
+  return {ok: missing.length === 0, missing, added: diff(after, before)};
 }
 
-module.exports = { validateStories, checkChange, insideComponents, compareTaskLines };
+module.exports = {validateStories, checkChange, insideComponents, compareTaskLines};

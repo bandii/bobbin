@@ -29,6 +29,7 @@ Call the script as `node "${CLAUDE_PLUGIN_ROOT}/scripts/stories.js" <subcommand>
    - **Lessons.** Also read `openspec/lessons.md` when it exists. Apply the lessons that touch the change, as advice.
 5. **Rewrite `tasks.md`.**
    - **Skills.** With a non-empty `skills.planning` list, this step may call those skills and no other skills. A skill does not lift the rules: you still edit only `tasks.md`, never `bobbin.yaml`, and never commit. The same holds for the notes: a note does not lift the rules either. With an empty list, call no skills. With no list, you may call only the skills that the overall notes name, and no others.
+   - **Not a story.** For a group that the check reports as `not-a-story`, move its lines unchanged above the first `##` group and remove its heading. Never make a story of it. Tell the human that these notes can move to `design.md`.
    - **Story lines.** Under each `##` heading write `Story: <key>` and `Paths:`. The key is kebab-case from the group title, unique, and never `fix-<n>`. Use the narrowest globs that cover the files the tasks name, each inside one component.
    - **Splits.** A group whose tasks touch several components, or several independent behaviors, becomes several groups. Move the task lines unchanged.
    - **Depends.** Add `Depends:` only where a story needs another story's code or output, not because of the order in the text. Stories with overlapping paths and no real dependency stay independent; the conductor already runs overlapping stories one at a time.
