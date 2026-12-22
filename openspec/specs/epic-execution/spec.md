@@ -22,7 +22,7 @@ Defines how `/bobbin:run` executes one OpenSpec change inside the user's Claude 
 - **THEN** at most 3 workers run and the conductor says so
 
 ### Requirement: Start of a run
-Before any work, the conductor SHALL validate `bobbin.yaml` and the change's stories, and require the change folder to be committed. If branch `bobbin/<change>` does not exist, it SHALL create it from the current commit of the main checkout.
+Before any work, the conductor SHALL validate `bobbin.yaml` and the change's stories. If branch `bobbin/<change>` does not exist, it SHALL require the change folder to be committed and SHALL create the branch from the current commit of the main checkout.
 
 #### Scenario: First run
 - **WHEN** the stories are valid and no epic branch exists
@@ -55,7 +55,7 @@ The conductor SHALL keep the epic branch checked out in `.bobbin/epics/<change>`
 - **THEN** the epic is in `.bobbin/epics/fix-login` on `bobbin/fix-login` and the story in `.bobbin/worktrees/fix-login` on `bobbin-story/fix-login`, without clashing
 
 ### Requirement: Dispatch rules
-The conductor SHALL dispatch only stories that are to do and whose `Depends` stories are done, and SHALL NOT run two stories at once when their allowed paths overlap. It SHALL start no new worker while a full run is in progress on the epic branch. Each worker SHALL receive the story text, its story ID, the absolute worktree path, the allowed paths, the project and component notes, the test-tagging instruction with the change name filled in, and notes from earlier failed attempts.
+The conductor SHALL dispatch only stories that are to do and whose `Depends` stories are done, and SHALL NOT run two stories at once when their allowed paths overlap. It SHALL start no new worker while a full run is in progress on the epic branch. Each worker SHALL receive the story text, its story ID, the absolute worktree path, the allowed paths, the notes (see "Notes in worker instructions"), the test-tagging instruction with the change name filled in, and notes from earlier failed attempts.
 
 #### Scenario: Overlapping stories
 - **WHEN** two ready stories have overlapping `Paths`

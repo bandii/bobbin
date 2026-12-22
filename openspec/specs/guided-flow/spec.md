@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines `/bobbin:go`, one command the user repeats to take a change from a source to the archive. Each call reads where the change stands from OpenSpec, `tasks.md` and git, does the next step by calling the existing OpenSpec skills and Bobbin commands, and stops at the next point that needs the human. It keeps no state of its own and bypasses no gate.
+Defines `/bobbin:go`, one command that takes a change from a source to the archive. A call reads where the change stands from OpenSpec, `tasks.md` and git, and does the next step by calling the existing OpenSpec skills and Bobbin commands. It goes on step by step and asks the human where it needs a commit, a review or a decision. The user can stop at any point and call it again later. It keeps no state of its own and bypasses no gate.
 
 ## Requirements
 
@@ -41,7 +41,7 @@ When the argument names an active change, `/bobbin:go` SHALL continue that chang
 - **THEN** it says the change is archived, lists the leftovers and offers the cleanup step
 
 ### Requirement: Sources
-The first version SHALL accept typed text and local files as the source of a new change. It SHALL NOT fetch from external trackers; those are a separate idea.
+The first version SHALL accept typed text and local files as the source of a new change. It SHALL NOT fetch from external trackers; users can read them with their own skills.
 
 #### Scenario: Typed description
 - **WHEN** the user calls `/bobbin:go "export orders as CSV"`

@@ -7,7 +7,7 @@ Keeps the epic branch trustworthy when it turns red despite per-story verificati
 ## Requirements
 
 ### Requirement: Lock on red epic
-When a full run fails after its flaky rerun, the conductor SHALL lock the epic for the rest of the session and tell the human the failing step. While locked, no regular story SHALL merge.
+When a full run fails after its flaky rerun, the conductor SHALL lock the epic until the full steps pass again and tell the human the failing step. While locked, no regular story SHALL merge.
 
 #### Scenario: Full run fails
 - **WHEN** the full steps fail on the epic branch after the rerun

@@ -32,7 +32,7 @@ Bobbin SHALL depend on Claude Code, OpenSpec, git and Node.js only. It SHALL NOT
 - **THEN** every Bobbin command can run without installing anything else
 
 ### Requirement: Git-ignored working folder
-Bobbin SHALL keep everything it writes outside the OpenSpec change files and git history in `.bobbin/` in the repository root: story worktrees under `.bobbin/worktrees/`, epic worktrees under `.bobbin/epics/`, and the verify gate's retry counters under `.bobbin/gate/`. Whatever first creates the folder SHALL also create `.bobbin/.gitignore` containing `*`, so git ignores the folder without changes to the user's `.gitignore`. Nothing in `.bobbin/` SHALL be needed to understand the state of a run; deleting it outside a run SHALL lose only scratch data.
+Bobbin SHALL keep everything it writes outside the OpenSpec change files and git history in `.bobbin/` in the repository root: story worktrees under `.bobbin/worktrees/`, epic worktrees under `.bobbin/epics/`, the verify gate's retry counters under `.bobbin/gate/`, the planning step's copy of `tasks.md` under `.bobbin/planning/`, the scan's scratch file under `.bobbin/scan/`, parked lessons under `.bobbin/lessons/`, and the full-run lock `.bobbin/full.lock`. Whatever first creates the folder SHALL also create `.bobbin/.gitignore` containing `*`, so git ignores the folder without changes to the user's `.gitignore`. Nothing in `.bobbin/` SHALL be needed to understand the state of a run; deleting it outside a run SHALL lose only scratch data and parked lessons that the human has not answered.
 
 #### Scenario: Folder ignored
 - **WHEN** Bobbin creates `.bobbin/` in a repo
@@ -94,7 +94,7 @@ The plugin SHALL ship a `tested-versions.json` that names the OpenSpec version i
 - **THEN** it obtains one version string for `openspec` and a minimum version for `node`
 
 ### Requirement: Internal plugin scripts
-The plugin SHALL contain a tier script that the conductor calls for tiers 2 and 3. It and any other plugin script that is not a hook SHALL be started only by the plugin's own skills, SHALL run once and exit, and SHALL keep no state between calls, except the planning step's copy of `tasks.md` in `.bobbin/`. Such scripts are helpers of the conductor, not the CLI or runner the part inventory rules out.
+The plugin SHALL contain a tier script that the conductor calls for tiers 2 and 3. It and any other plugin script that is not a hook SHALL be started only by the plugin's own skills and commands, SHALL run once and exit, and SHALL keep no state between calls, except the planning step's copy of `tasks.md` and the parked lessons in `.bobbin/`. Such scripts are helpers of the conductor, not the CLI or runner the part inventory rules out.
 
 #### Scenario: Tier script is internal
 - **WHEN** the tier script finishes a tier 3 run
@@ -112,7 +112,7 @@ The plugin SHALL contain a stories script that the planning step and the conduct
 - **THEN** its result lists `tasks.md` as uncommitted
 
 ### Requirement: Epic script
-The plugin SHALL contain an epic script that the conductor calls for the exact git and `tasks.md` steps of a run: start, ready stories, prepare, integrate, merge, discard and committing an edited plan. `/bobbin:go` SHALL call it for the cleanup of a finished change. It SHALL take change and story IDs, and a commit message for integrate and for committing a plan, never paths. It SHALL print one result, exit, and keep no state between calls. It is an internal plugin script, like the tier script.
+The plugin SHALL contain an epic script that the conductor calls for the exact git and `tasks.md` steps of a run: start, ready stories, prepare, integrate, merge, discard, committing an edited plan and parking lessons. `/bobbin:go` SHALL call it for parked lessons and for the cleanup of a finished change. It SHALL take change and story IDs, a commit message for integrate and for committing a plan, and the text and topic of a lesson, never paths. It SHALL print one result and exit.
 
 #### Scenario: Epic script on a fresh machine
 - **WHEN** the epic script is started on a machine that has Node.js but has never run `npm install` for the plugin
@@ -135,7 +135,7 @@ The plugin SHALL contain an epic script that the conductor calls for the exact g
 - **THEN** the script prints what it would remove and the merge state of `bobbin/add-upload`, and changes nothing
 
 ### Requirement: Scan script
-The plugin SHALL contain a scan script that `bobbin-scan` calls. It SHALL detect projects and propose components, run one proposed story step with a sample story ID, and validate config text without writing it. Each call SHALL print one result and exit. Only the sample run SHALL start other programs. The script itself SHALL write no file; files the started test command writes belong to that command.
+The plugin SHALL contain a scan script that `bobbin-scan` calls. It SHALL detect projects and propose components, run one proposed story step with a sample story ID, and validate config text without writing it. Each call SHALL print one result and exit. Only the sample run SHALL start other programs. The script itself SHALL write no file except `.bobbin/.gitignore`; files the started test command writes belong to that command.
 
 #### Scenario: Detection changes nothing
 - **WHEN** the scan script detects the projects of a repository
@@ -145,8 +145,8 @@ The plugin SHALL contain a scan script that `bobbin-scan` calls. It SHALL detect
 - **WHEN** the scan script runs a story step that matches no test with a sample story ID
 - **THEN** its result has the runner's exit code and the end of its output, and the script exits with success
 
-#### Scenario: Proposal validated from stdin
-- **WHEN** the scan script validates YAML text given on stdin that leaves a tracked file in no component
+#### Scenario: Proposal validated from a scratch file
+- **WHEN** the scan script validates a scratch file inside `.bobbin/` whose YAML leaves a tracked file in no component
 - **THEN** it prints the validator's error for that file, exits with a failure code, and `bobbin.yaml` is not created or changed
 
 ### Requirement: Go script

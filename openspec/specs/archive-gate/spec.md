@@ -74,7 +74,7 @@ When an archive prompt names no change, the gate SHALL allow it if there is no a
 The gate SHALL be documented as covering only archive prompts the user types. An archive the model starts on its own, through the skill or `openspec archive`, is not checked.
 
 #### Scenario: Documentation
-- **WHEN** a user reads the plugin README
+- **WHEN** a user reads the section on limits in `docs/design.md`, which the README links
 - **THEN** it states that only typed archive prompts are checked
 
 ### Requirement: Allow finished changes

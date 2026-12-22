@@ -60,7 +60,7 @@ For each component `bobbin-scan` SHALL propose `story`, `component` and `full` s
 - **THEN** the proposal gets `models: { worker: opus }` on `core` and nothing else changes
 
 ### Requirement: Flag untaggable tests
-`bobbin-scan` SHALL report existing tests that cannot carry a story tag and ask how to handle them.
+`bobbin-scan` SHALL report existing tests that cannot carry the change tag and ask how to handle them.
 
 #### Scenario: Framework without tag support
 - **WHEN** a component's test framework offers no tag, category or name-based selection
@@ -105,7 +105,7 @@ For each component `bobbin-scan` SHALL propose `story`, `component` and `full` s
 - **THEN** the skill fixes the blocks or asks the human before it shows them, and the file on disk stays unchanged
 
 #### Scenario: Flow-style YAML checked
-- **WHEN** the text to check has flow-style values, such as a step `{ name: test, cmd: ["npm", "test", "--", "-t", "@{id}"] }`
+- **WHEN** the text to check has flow-style values, such as a step `{ name: test, cmd: ["npm", "test", "--", "-t", "@{change}( |$)"] }`
 - **THEN** the config validator checks that exact text, with no shell refusal and no rewrite to another style
 
 #### Scenario: Dependency on an existing component

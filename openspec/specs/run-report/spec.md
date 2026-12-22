@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Gives the human numbers about a Bobbin run (progress, attempts, retries, escalations, verification failures, tokens, estimated cost and time) without Bobbin keeping its own log. The numbers come from what Claude Code already records in its session transcripts, and from git.
+Gives the human numbers about a Bobbin run (progress, attempts, retries, escalations, verification failures, tokens and time) without Bobbin keeping its own log. The numbers come from what Claude Code already records in its session transcripts, and from git.
 
 ## Requirements
 
@@ -22,7 +22,7 @@ Gives the human numbers about a Bobbin run (progress, attempts, retries, escalat
 - **THEN** the report reads the transcripts and `tasks.md` of the main checkout and shows the same numbers as from the main checkout
 
 ### Requirement: Sources
-The report SHALL read the change's `tasks.md`, git history (commits with a `Story:` trailer for the change), existing story worktrees, and the Claude Code transcripts of this repository: the conductor sessions that ran `/bobbin:run <change>` and their worker subagent transcripts. A worker transcript SHALL be linked to its story by the `STORY: <id>` line in its instructions or result. The worker instructions SHALL contain that line with the real story ID.
+The report SHALL read the change's `tasks.md`, git history (commits with a `Story:` trailer for the change), existing story worktrees, and the Claude Code transcripts of this repository: the conductor sessions that ran the change, through `/bobbin:run <change>` or `/bobbin:go`, and their worker subagent transcripts. A worker transcript SHALL be linked to its story by the `STORY: <id>` line in its instructions or result. The worker instructions SHALL contain that line with the real story ID.
 
 #### Scenario: Worker attempts found
 - **WHEN** story `add-upload.parser` took two worker attempts and one escalator attempt
@@ -89,7 +89,7 @@ When the user asks to save, the report SHALL be written as Markdown to `openspec
 - **THEN** `openspec/changes/add-upload/bobbin-report.md` contains the printed report and the date
 
 ### Requirement: Run time
-Wall-clock time SHALL count only the run: in each session, from the `/bobbin:run <change>` prompt to the end of the last script call or worker of that change. Time spent waiting for the human SHALL be the time in which the session waited for an answer or the next prompt while no worker or check of the run was running. Active time SHALL be the wall-clock time minus that wait.
+Wall-clock time SHALL count only the run: in each session, from the `/bobbin:run <change>` prompt, or from the conductor skill call when `/bobbin:go` starts the run, to the end of the last script call or worker of that change. Time spent waiting for the human SHALL be the time in which the session waited for an answer or the next prompt while no worker or check of the run was running. Active time SHALL be the wall-clock time minus that wait.
 
 #### Scenario: Work before and after the run
 - **WHEN** a session planned the change for 9 minutes before `/bobbin:run add-upload`, and went on with other work after the run finished

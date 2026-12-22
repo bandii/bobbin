@@ -36,7 +36,7 @@ The gate SHALL run its checks only for `RESULT: done`. A worker that finishes wi
 - **THEN** the gate allows the finish without running tests
 
 ### Requirement: Story-tier steps decide
-For `RESULT: done` the gate SHALL run the `story` steps of every component that owns a file the story changed, in the story worktree, with `{id}` substituted. Components that only depend on a changed component SHALL NOT be run by the gate. If any step fails or times out, the gate SHALL block the worker and return the step name and the tail of its output as the reason.
+For `RESULT: done` the gate SHALL run the `story` steps of every component that owns a file the story changed, in the story worktree, with the placeholders filled in (see project-config). Components that only depend on a changed component SHALL NOT be run by the gate. If any step fails or times out, the gate SHALL block the worker and return the step name and the tail of its output as the reason.
 
 #### Scenario: Tests fail
 - **WHEN** a story step exits non-zero
@@ -127,7 +127,7 @@ The gate SHALL read `bobbin.yaml` from the main checkout, not from the story wor
 - **THEN** the gate runs the steps from the main checkout's `bobbin.yaml`
 
 #### Scenario: New test file
-- **WHEN** the worker adds a new, untracked test file containing the story ID
+- **WHEN** the worker adds a new, untracked test file with a line that carries the change tag
 - **THEN** the file counts as changed and satisfies the zero-test guard
 
 ### Requirement: Stories without checks or changes

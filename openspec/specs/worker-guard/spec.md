@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Keeps worker subagents from changing git history, which only the conductor may do, and limits their MCP calls to the entries `bobbin.yaml` allows, without restricting the conductor or the human's own sessions (`PreToolUse` hook on `Bash` and MCP tools).
+Keeps worker subagents from changing git history, which only the conductor may do, and limits their MCP and skill calls to what `bobbin.yaml` allows, without restricting the conductor or the human's own sessions (`PreToolUse` hook on `Bash`, MCP tools and `Skill`).
 
 ## Requirements
 
@@ -56,7 +56,7 @@ The guard SHALL block every git command issued by a worker that is not on the li
 The guard SHALL be documented as a guard and not a security boundary: it matches the command text of `Bash` calls and cannot stop a worker that runs git through another program, a script, another shell tool such as `PowerShell`, or a disguised command, and it limits which MCP tools a worker calls, not what an allowed tool does. The documentation SHALL say these gaps are accepted because workers need a shell and file tools to do their work.
 
 #### Scenario: Documentation
-- **WHEN** a user reads the plugin README
+- **WHEN** a user reads the section on limits in `docs/design.md`, which the README links
 - **THEN** it lists these gaps, says why they are accepted, and says the boundary is the user's own account and the conductor's diff check
 
 ### Requirement: Nested and wrapped commands
@@ -171,5 +171,5 @@ When the skill check itself fails, for example because `bobbin.yaml` cannot be r
 The documentation SHALL say that workers may call any skill except `bobbin:` skills unless `skills.worker` is set, and that the guard does not check what a skill does. It SHALL say that a skill's own subagent is not the Bobbin worker, so the guard does not check that subagent's calls. It SHALL say this gap is accepted and that the boundary is the conductor's diff check.
 
 #### Scenario: Documentation
-- **WHEN** a user reads the plugin README
+- **WHEN** a user reads the section on limits in `docs/design.md`, which the README links
 - **THEN** it lists the skill gaps next to the git and MCP gaps, says why they are accepted, and shows how to set the limit

@@ -7,11 +7,11 @@ Defines the three verification tiers Bobbin runs, where each runs, who triggers 
 ## Requirements
 
 ### Requirement: Tier 1 story verification
-Tier 1 SHALL run the `story` steps of the components that own a file the story changed, in the story worktree, with the story ID substituted. Components that only depend on a changed component SHALL NOT be part of tier 1; tier 2 and tier 3 cover them. Tier 1 SHALL be run by the worker and enforced by the verify gate.
+Tier 1 SHALL run the `story` steps of the components that own a file the story changed, in the story worktree, with the placeholders filled in (see project-config). Components that only depend on a changed component SHALL NOT be part of tier 1; tier 2 and tier 3 cover them. Tier 1 SHALL be run by the worker and enforced by the verify gate.
 
 #### Scenario: Narrow iteration
 - **WHEN** a worker runs the story steps
-- **THEN** only tests carrying the story ID are selected, not the whole suite
+- **THEN** only tests carrying the change tag are selected, not the whole suite
 
 #### Scenario: Dependent component left to later tiers
 - **WHEN** a story changes only files of `core` and `api` depends on `core`
@@ -43,7 +43,7 @@ Tier 2 SHALL run, in the story worktree rebased on the current epic tip, the `co
 ### Requirement: Tier 3 full verification on the epic branch
 Tier 3 SHALL run the config's `full` steps, the integration, UI and end-to-end tests that cross components, in the epic worktree after every merge into the epic branch and once when a run resumes.
 
-#### Scenario: Periodic full run
+#### Scenario: Full run after a merge
 - **WHEN** a story merges into the epic branch
 - **THEN** the conductor runs the full steps in the epic worktree before it merges anything else
 

@@ -60,14 +60,14 @@ There SHALL be no separate plan command. When `/bobbin:run <change>` finds the c
 - **THEN** the run starts without a planning step
 
 ### Requirement: Review with git
-After the planning step, the run SHALL show the `tasks.md` diff and ask the human to review and commit it, and SHALL start only after the commit. `/bobbin:run` SHALL NOT start while the change folder has uncommitted changes, so every run works from a plan recorded in git.
+After the planning step, the run SHALL show the `tasks.md` diff and ask the human to review and commit it, and SHALL start only after the commit. A first run SHALL NOT start while the change folder has uncommitted changes. A resumed run reads the plan from the epic branch. So every run works from a plan recorded in git.
 
 #### Scenario: Planning edit committed
 - **WHEN** the planning step has rewritten `tasks.md` and the human commits it
-- **THEN** the run continues from that commit
+- **THEN** the next `/bobbin:run <change>` starts from that commit
 
 #### Scenario: Uncommitted plan
-- **WHEN** the user runs `/bobbin:run add-upload` and `tasks.md` has uncommitted edits
+- **WHEN** the user runs `/bobbin:run add-upload`, no epic branch exists, and `tasks.md` has uncommitted edits
 - **THEN** the run stops and asks the user to review and commit the change folder first
 
 ### Requirement: Real dependencies only
@@ -147,7 +147,7 @@ A skill called by the planning step SHALL NOT lift the planning rules: the plann
 The documentation SHALL say that the `skills.planning` list is not enforced by a hook, because the planning step runs in the main session, which the worker guard never checks.
 
 #### Scenario: Documentation
-- **WHEN** a user reads the README section on skills
+- **WHEN** a user reads the section on limits in `docs/design.md`, which the README links
 - **THEN** it says that the `worker` list is enforced and the `planning` list is not
 
 ### Requirement: Planning step reads the overall notes
