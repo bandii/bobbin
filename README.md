@@ -2,14 +2,28 @@
 
 **Status: beta (0.1.0).** It works and builds itself, but commands and settings can still change.
 
-Bobbin is a small [Claude Code](https://code.claude.com/docs/en/setup) plugin that builds [OpenSpec](https://openspec.dev/) changes for you. It splits a change into stories, gives each story to a worker in its own git worktree, and merges only what passes your tests.
+## What is Bobbin?
 
-```text
-/bobbin:setup              prepare the repository (once)
-/bobbin:go [change|text]   take a change from idea to archive
-/bobbin:run <change>       build, verify and merge the stories
-/bobbin:report <change>    attempts, models, tokens, time
-```
+**Bobbin is a lightweight, verification-driven orchestration plugin for [Claude Code](https://code.claude.com/docs/en/setup).**
+
+It turns [OpenSpec](https://openspec.dev/) changes into executable stories, dispatches workers into isolated Git worktrees, and integrates their
+results through a controlled, sequential merge process.
+
+Its three-tier verification system checks story-specific, component-level, and full-repository tests. Failed execution can be retried, escalated to stronger models, or returned to the developer for a decision.
+
+**Bobbin is deliberately kept simple and lightweight.** Git and OpenSpec remain the source of truth, eliminating the need for additional state stores, orchestration services, or infrastructure.
+
+Bobbin automates implementation without taking ownership of architectural decisions away from developers.
+
+## Principles
+
+- **The OpenSpec change is the plan.** Each group in `tasks.md` is one story.
+- **Git and checkboxes are the state.** No server, database or ticket store.
+- **One worker, one worktree, one story.** Workers edit files. They never commit or merge.
+- **Only green work merges.** Tests run in three tiers, and stories merge one at a time.
+- **Retry, escalate, then ask.** A failed story gets a new attempt, then a stronger model, then you decide.
+- **You own the decisions.** You commit the plan, merge the result and own `bobbin.yaml`.
+- **Guards, not a security boundary.** Hooks catch honest mistakes. Know the [limits](docs/design.md#13-guards-and-their-limits).
 
 ## Start
 
@@ -22,15 +36,14 @@ claude plugin install bobbin@bobbin
 
 Then open Claude Code in your repository and run `/bobbin:setup`. The [quick start](docs/quick-start.md) shows the rest.
 
-## Principles
+### Commands
 
-- **The OpenSpec change is the plan.** Each group in `tasks.md` is one story.
-- **Git and checkboxes are the state.** No server, database or ticket store.
-- **One worker, one worktree, one story.** Workers edit files. They never commit or merge.
-- **Only green work merges.** Tests run in three tiers, and stories merge one at a time.
-- **Retry, escalate, then ask.** A failed story gets a new attempt, then a stronger model, then you decide.
-- **You own the decisions.** You commit the plan, merge the result and own `bobbin.yaml`.
-- **Guards, not a security boundary.** Hooks catch honest mistakes. Know the [limits](docs/design.md#13-guards-and-their-limits).
+```text
+/bobbin:setup              prepare the repository (once)
+/bobbin:go [change|text]   take a change from idea to archive
+/bobbin:run <change>       build, verify and merge the stories
+/bobbin:report <change>    attempts, models, tokens, time
+```
 
 ## Sample reports
 
