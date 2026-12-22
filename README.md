@@ -24,6 +24,8 @@ If PowerShell blocks the script, run `powershell -ExecutionPolicy Bypass -File i
 
 The installer adds this clone as the Claude Code marketplace `bobbin` and installs the plugin `bobbin@bobbin` (by hand: `claude plugin marketplace add <path to this clone>`, then `claude plugin install bobbin@bobbin`). Claude Code reads a plugin from a local marketplace in place, so the installed plugin is the `plugin/` folder of this clone.
 
+The installer also lists two optional companions, memsearch and Compound Engineering, and does not install them. See the [Compound Engineering example](docs/examples/compound-engineering.md).
+
 Then run `/bobbin:setup` in your repository.
 
 **Status:** version 0.1.0 is the bootstrap. The plugin installs and loads. The three hooks (`verify-gate`, `worker-guard`, `archive-gate`) and the worker agent are implemented, and so is the tier script (`plugin/scripts/tier.js`), which runs the component and full test tiers for the conductor. The planning skill and its script (`plugin/scripts/stories.js`) are implemented too. `/bobbin:run` and the conductor skill are implemented, together with the epic script (`plugin/scripts/epic.js`) that does their git steps. `/bobbin:report` is implemented (`plugin/scripts/report.js`). The `bobbin-scan` skill and its script (`plugin/scripts/scan.js`) are implemented, which propose and write `bobbin.yaml`. `/bobbin:setup` is still a placeholder that says which spec will implement it, and `/bobbin:go` does not exist yet.

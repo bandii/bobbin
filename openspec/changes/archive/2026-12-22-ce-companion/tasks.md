@@ -15,9 +15,9 @@ Depends: installer
 Paths: docs/design.md, README.md
 Acceptance: both files name Compound Engineering as an optional companion and link to its example page
 
-- [ ] 2.1 In the installer paragraph of §4 in `docs/design.md`, name Compound Engineering (`compound-engineering@compound-engineering-plugin`) as the second companion. Say that Bobbin does not depend on it, and link to `docs/examples/compound-engineering.md`.
+- [x] 2.1 In the installer paragraph of §4 in `docs/design.md`, name Compound Engineering (`compound-engineering@compound-engineering-plugin`) as the second companion. Say that Bobbin does not depend on it, and link to `docs/examples/compound-engineering.md`.
 
   Verify: `grep -n "compound-engineering@compound-engineering-plugin" docs/design.md` finds the paragraph.
-- [ ] 2.2 In the Install section of `README.md`, add one or two sentences: the installer also lists two optional companions, memsearch and Compound Engineering, and does not install them. Link to the example page.
+- [x] 2.2 In the Install section of `README.md`, add one or two sentences: the installer also lists two optional companions, memsearch and Compound Engineering, and does not install them. Link to the example page.
 
   Verify: `grep -n -i "optional companions" README.md` finds the text.
