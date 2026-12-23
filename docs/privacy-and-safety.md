@@ -3,6 +3,7 @@
 ## In short
 
 - Bobbin's own code opens no network connection. It collects no data and sends none.
+- **No telemetry, and no third party.** Bobbin's own code has no analytics, no usage counter, no crash reporter and no update check. Nothing goes to the author or to any third party, in any build, with or without a setting. Your prompts and code go to Anthropic, as in every Claude Code session. The only third party that collects usage data is OpenSpec, which Bobbin drives; `/bobbin:setup` offers to switch that off and writes nothing unless you say yes. The only third party Bobbin opens a channel to is an MCP server you list yourself in `bobbin.yaml`. See [what leaves your machine](#what-leaves-your-machine).
 - It works with git and files on your machine. It never pushes.
 - It runs your test commands with your own user rights.
 - `/bobbin:report` reads the saved Claude Code sessions of your project.
@@ -29,6 +30,7 @@
 - Ticks in `tasks.md`. Planning and re-planning can also edit the files of a change.
 - After a question to you: `bobbin.yaml`, `openspec/config.yaml` and `openspec/lessons.md`.
 - `bobbin-report.md` in the change folder, with `--save`.
+- **Outside the repository, and only after your yes in setup:** the telemetry opt-out. Either a marked block in the startup file you pick, or two variables in your Windows user environment. This is the only thing Bobbin writes outside your repository and `~/.claude`. See [switch telemetry off](#switch-telemetry-off).
 
 Workers edit files in their own worktree. OpenSpec, which Bobbin uses, writes its change folders and, at setup, its skills on your machine.
 
@@ -37,17 +39,58 @@ Workers edit files in their own worktree. OpenSpec, which Bobbin uses, writes it
 - `git` and `node`. Your git hooks run as usual.
 - The commands in `bobbin.yaml`, with your own rights. The scan in setup also tries the proposed test commands, and names each one first.
 - `openspec`, and after your yes in setup `npm install -g @fission-ai/openspec` and `openspec init`.
+- On Windows, `setx`, only when you accept the telemetry opt-out in setup.
 
 Workers are Claude Code agents. They can run other shell commands as far as your permission rules allow.
 
 ## What leaves your machine
 
-Nothing goes out through Bobbin's own code. But:
+Nothing goes out through Bobbin's own code: it has no address to send to. What it does run is `git` on your own repository, `node`, `openspec`, and the commands in your `bobbin.yaml`.
 
-- **Claude Code** sends prompts and code to the model, as in every session. Workers are such sessions.
-- **`npm`** downloads OpenSpec.
-- **OpenSpec** sends anonymous usage data unless you set `OPENSPEC_TELEMETRY=0`.
-- **Your test commands** and git hooks can do anything, including network calls.
+This is checked, not only promised. Two tests in `test/packaging/publishing-info.test.js` search every shipped file in `plugin/` and `install/` and fail the build on a network module (`http`, `https`, `http2`, `net`, `tls`, `dgram`, `dns`), a `fetch` or `WebSocket` call, or a call to `curl`, `wget`, `Invoke-WebRequest` or a `git` command that reaches a remote. The bundled `js-yaml` and the skill and command files are checked too. Bobbin has no npm dependencies, so there is no third-party code that could send anything. These are text searches, so they catch an honest mistake, not someone determined to hide a call.
+
+### Anthropic
+
+Bobbin is a Claude Code plugin, so Anthropic is not a third party here: it is the service you already chose when you installed Claude Code. **Claude Code** sends your prompts and code to the model, as in every session, and the workers Bobbin starts are such sessions. Bobbin's instructions, its conductor prompts and its script output go into those sessions like any plugin's. Bobbin's own code sends nothing anywhere. Its own telemetry and error reporting are yours to configure in [its data policies](https://code.claude.com/docs/en/data-usage) and [environment variables](https://code.claude.com/docs/en/env-vars); Bobbin never writes your Claude Code settings.
+
+### Third parties
+
+This is the short list, and Bobbin keeps it short on purpose.
+
+| Who | What goes out | How to stop it |
+|---|---|---|
+| **OpenSpec** (Fission AI), which Bobbin drives | Anonymous usage data. Per [its README](https://github.com/Fission-AI/OpenSpec): command names and version, no arguments, paths or file content, and off in CI | `OPENSPEC_TELEMETRY=0` or `DO_NOT_TRACK=1`. `/bobbin:setup` offers to set both for you: see [switch telemetry off](#switch-telemetry-off) |
+| **MCP servers you list** under `mcp:` in `bobbin.yaml` | Whatever a worker passes them: code, file content, tool calls. This is the one third-party channel Bobbin opens on purpose | Remove them from the list; a worker may call no server that is not listed. The same goes for skills you allow under `skills.worker` |
+| **npm registry**, when you install OpenSpec | A download request, as with any `npm install -g` | Nothing to stop: this is only how OpenSpec arrives |
+| **GitHub**, when `claude plugin marketplace add bandii/bobbin` fetches Bobbin | A download request. Claude Code does this, not Bobbin. The installer script only points `claude plugin` at the clone you already have | Nothing to stop: this is only how Bobbin arrives |
+| **Your own test commands** and git hooks, which Bobbin runs | Whatever they do. Bobbin does not inspect them | You own these commands and `bobbin.yaml` |
+
+#### Switch telemetry off
+
+These are the variables that switch off what the tools around Bobbin collect. Bobbin does not set them behind your back, in a hook or anywhere else.
+
+| Variable | Set it to | What it does |
+|---|---|---|
+| `OPENSPEC_TELEMETRY` | `0` | OpenSpec sends no usage data. Its own documented switch |
+| `DO_NOT_TRACK` | `1` | The [cross-tool convention](https://donottrack.sh/): asks any tool that honors it to collect nothing. OpenSpec honors it; many tools use their own variable instead, so treat it as a request, not a switch |
+
+You have three ways to use them, and they are all fine:
+
+1. **Let setup do it.** `/bobbin:setup` asks once. It names both variables, shows where it would write them, and writes only after your yes: on Windows your user environment through `setx`, elsewhere a marked block in the startup file you pick (`.zshrc`, `.bashrc`, `.profile`, `config.fish`). It writes nothing else, and asking twice does not write twice. A new shell, and a new Claude Code session, see the variables.
+2. **Set them globally yourself.** The same lines, in the same place, put there by you. Setup shows them on request and writes nothing.
+3. **Set them per session.** Set them in the shell you start Claude Code from, when you want the opt-out only while you work with Bobbin:
+   - PowerShell: `$env:OPENSPEC_TELEMETRY = '0'; $env:DO_NOT_TRACK = '1'`
+   - bash or zsh: `export OPENSPEC_TELEMETRY=0 DO_NOT_TRACK=1`
+
+When both variables are already set, setup says so and asks nothing. When you skip, nothing changes and OpenSpec keeps sending its anonymous usage data; setup asks again next time.
+
+To undo what setup wrote, delete the block between `# bobbin: telemetry opt-out` and `# end bobbin` in that file. On Windows the variables are in your user environment, and this removes one:
+
+```powershell
+[Environment]::SetEnvironmentVariable('DO_NOT_TRACK', $null, 'User')
+```
+
+Beside these, a worker's own shell commands can reach the network as far as your Claude Code permission rules allow. Bobbin has no npm dependencies, so no third-party library ships inside it; each third-party tool it does use is checked for the data it collects and for its license, in [the design notes](design.md#third-party-tools). The author gets nothing, ever. The optional plugins the installer mentions (memsearch, Compound Engineering) are named as a hint only; the installer never installs them, and Bobbin works without them.
 
 ## What Bobbin blocks
 
@@ -68,7 +111,7 @@ These guards have gaps. Read [what they do not catch](design.md#13-guards-and-th
 
 ## Remove Bobbin
 
-Run `claude plugin uninstall bobbin@bobbin`, then delete the folder `.bobbin/` and run `git worktree prune`. Your branches, `bobbin.yaml`, `openspec/`, permission rules and OpenSpec stay until you remove them.
+Run `claude plugin uninstall bobbin@bobbin`, then delete the folder `.bobbin/` and run `git worktree prune`. Your branches, `bobbin.yaml`, `openspec/`, permission rules and OpenSpec stay until you remove them. The telemetry opt-out stays too: see [how to undo it](#switch-telemetry-off).
 
 ## Report a problem
 

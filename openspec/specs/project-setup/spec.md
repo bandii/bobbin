@@ -208,6 +208,29 @@ When setup shows the permission rules, it SHALL tell the human to add one `Skill
 - **WHEN** `notes.worker` names the skill `my-plugin:debug` and setup shows the permission rules
 - **THEN** setup says to add a `Skill(<name>)` rule for skills named in notes, and no settings file changes
 
+### Requirement: Telemetry opt-out offered, never forced
+Setup SHALL offer the telemetry opt-out once, and SHALL write nothing without a yes. It SHALL name both variables and what each does: `OPENSPEC_TELEMETRY=0`, which stops OpenSpec from sending anonymous usage data, and `DO_NOT_TRACK=1`, the convention other command line tools may honor. It SHALL report whether the variables are already set, and SHALL NOT ask when both are. It SHALL offer the places it can write: on Windows the user environment through `setx`, elsewhere the startup files of the shells it finds, with the login shell first. It SHALL also offer to show the lines so the human adds them, and to skip. Only the setup script SHALL write a startup file, only for the place the human picked, and it SHALL write a marked block it can find again. Writing SHALL be safe to repeat. Bobbin SHALL NOT set these variables behind the human's back, in a hook or anywhere else.
+
+#### Scenario: Variables are not set
+- **WHEN** setup runs and neither variable is set
+- **THEN** setup names both variables, offers the startup files it found, "show me the lines" and "skip", and changes nothing until the human picks
+
+#### Scenario: Human picks a file
+- **WHEN** the human picks a startup file
+- **THEN** the script appends one marked block with both lines, in the syntax of that shell, and setup says a new shell and a new Claude Code session see them
+
+#### Scenario: Asked twice
+- **WHEN** the opt-out is written and setup runs again
+- **THEN** the block is not added a second time, and nothing else changes
+
+#### Scenario: Human has chosen already
+- **WHEN** both variables are set in the environment
+- **THEN** setup says so in one line and asks nothing
+
+#### Scenario: Human declines
+- **WHEN** the human skips
+- **THEN** no file changes, and setup says OpenSpec keeps sending anonymous usage data
+
 ### Requirement: Lessons rule for OpenSpec tasks
 Setup SHALL check whether `openspec/config.yaml` has the lessons rule, which tells OpenSpec's own skills to read `openspec/lessons.md` when it exists. When the rule is missing, setup SHALL show it and, after approval, add it under `rules.tasks` after the story rules. It SHALL keep the file's other content.
 

@@ -24,4 +24,4 @@ Bobbin stops its workers from writing git, from calling MCP tools that `bobbin.y
 
 ## What Bobbin reads, writes and runs
 
-See [Privacy and safety](docs/privacy-and-safety.md). Bobbin's own code opens no network connection and sends no data.
+See [Privacy and safety](docs/privacy-and-safety.md). Bobbin's own code opens no network connection and sends no data: no telemetry, no analytics, no update check, and nothing to the author or to any third party. Tests in `test/packaging/publishing-info.test.js` fail the build if any shipped file gains a way to reach the network. The only third party that collects usage data is OpenSpec, which Bobbin drives, and setup offers to switch that off with `OPENSPEC_TELEMETRY=0` and `DO_NOT_TRACK=1`, writing nothing without your yes; npm and GitHub see only download requests, and an MCP server sees what a worker passes it when you list that server in `bobbin.yaml`. The privacy page lists all of them.

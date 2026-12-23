@@ -231,6 +231,17 @@ The code in the plugin SHALL NOT open a network connection. The privacy and safe
 - **WHEN** a script, hook or library file of the plugin loads a network module of Node.js or calls `fetch`
 - **THEN** a test fails
 
+### Requirement: Third-party tools are checked
+Before Bobbin uses, bundles or installs a third-party tool, that tool SHALL be checked for the data it collects and for its license, and the result SHALL stand in the third-party table of `docs/design.md`. A tool that collects data SHALL have its switch named there, and SHALL be switched off where Bobbin can do so. A tool bundled into `plugin/` SHALL have a license that allows us to ship it under MIT, and its license text SHALL stand next to the file. A tool the user installs and runs as a separate program SHALL be free to use without constraints; a copyleft license passes, because it limits redistribution and not use. A tool with a source-available or field-of-use limited license SHALL NOT go in without a decision from the human. The plugin SHALL keep no npm dependencies.
+
+#### Scenario: New tool is proposed
+- **WHEN** a change would make Bobbin use, bundle or install a third-party tool
+- **THEN** the change adds a row to the table with the data the tool collects, how that is switched off, and the license
+
+#### Scenario: License is not free
+- **WHEN** a proposed tool would be bundled into `plugin/` under a license that does not allow MIT redistribution, or run as a program under a source-available or field-of-use limited license
+- **THEN** the human decides, and an agent does not add it
+
 ### Requirement: Help for users
 The README SHALL show at least three example prompts and say where to get support and where to report a security problem. The quick start SHALL have a troubleshooting section.
 

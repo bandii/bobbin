@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const {spawnSync} = require('child_process');
+const {telemetryStatus} = require('./telemetry.js');
 const gitLib = require('./git.js');
 const {skillsInstalled, permissionRules: skillRules} = require('./skills.js');
 const {DIR, ensureBobbinDir} = require('./bobbin-dir.js');
@@ -229,6 +230,7 @@ function checkSetup(repo, opts = {}) {
     config: {exists, ok: cfg.ok, errors: cfg.errors, warnings: cfg.warnings},
     permissions,
     mcp,
+    telemetry: telemetryStatus({env, home, exists: (f2) => fs.existsSync(f2)}),
   };
 }
 

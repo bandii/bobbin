@@ -42,11 +42,12 @@ Open Claude Code in the repository and run:
 /bobbin:setup
 ```
 
-Setup asks before each change. Do these three things:
+Setup asks before each change. Do these four things:
 
 1. Agree to install OpenSpec if it is missing.
 2. Check the proposed `bobbin.yaml`. It names the parts of your repository and the commands that test them.
 3. Copy the permission rules it shows into `.claude/settings.json`. Without them, Claude Code asks you about every worker command.
+4. Answer the telemetry question. Setup offers to set `OPENSPEC_TELEMETRY=0` and `DO_NOT_TRACK=1`, which stop OpenSpec from sending usage data. Let it write them, write them yourself, or skip; see [privacy and safety](privacy-and-safety.md#switch-telemetry-off).
 
 Commit `bobbin.yaml` and the `openspec/` folder.
 

@@ -17,6 +17,21 @@ test('@component-fixer the design page describes the component fixer and frictio
   assert.match(DESIGN, /worker fixes itself[\s\S]{0,60}not friction/);
 });
 
+test('the design page holds the third-party check and every tool Bobbin uses', () => {
+  const start = DESIGN.indexOf('### Third-party tools');
+  assert.ok(start >= 0, 'no third-party section');
+  const section = DESIGN.slice(start);
+  // The two questions every third-party tool must answer before it goes in.
+  assert.match(section, /telemetry/i);
+  assert.match(section, /license/i);
+  for (const tool of ['OpenSpec', 'js-yaml', 'npm registry']) {
+    assert.ok(section.includes(tool), `the table does not name ${tool}`);
+  }
+  // The rule an agent must follow lives where the agents read it.
+  const config = fs.readFileSync(path.join(__dirname, '..', '..', 'openspec', 'config.yaml'), 'utf8');
+  assert.match(config, /Third-party tools:/);
+});
+
 test('the design page describes the landing call', () => {
   assert.match(DESIGN, /`tier\.js land`/);
 });

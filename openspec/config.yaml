@@ -15,6 +15,12 @@ context: |
     through .bobbin/.gitignore; Bobbin never edits the user's .gitignore.
   - Windows, macOS and Linux are equal platforms. Verify commands are argument arrays, never shell strings.
   - Configuration is a single bobbin.yaml in the repo root. Hooks are guards, not a security boundary.
+  - Third-party tools: check every tool before Bobbin uses, bundles or installs it. Ask two questions.
+    First: does it collect data, such as telemetry, and how is that switched off?
+    Second: does its license fit? A bundled file must allow us to ship it under MIT.
+    A separate program must be free to use without constraints; copyleft passes, because it limits
+    redistribution, not use. Source-available and field-of-use limits do not pass.
+    Write the answers in the third-party table in docs/design.md. A tool that fails needs a human decision.
   - Only the conductor (the main session) commits, merges and edits tasks.md; workers never do.
   - Keep it simple: prefer the smallest mechanism, and reuse what OpenSpec, git and Claude Code already record.
   Writing: every artifact follows plain language (ISO 24495-1) and Simplified Technical English (ASD-STE100)

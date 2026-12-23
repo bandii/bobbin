@@ -563,3 +563,30 @@ claude plugin validate plugin        check the plugin
 - The reasons behind each past change are in its `design.md` under [`openspec/changes/archive/`](../openspec/changes/archive/).
 - **CI.** CI runs on every pull request and on `master`. It runs all tests once on Linux, and on Windows and macOS only the tests that depend on the OS. Mark such a test in its name: `[windows]`, `[posix]` (Linux and macOS) or `[any-os]`; `[windows]` and `[posix]` tests must also skip themselves on the wrong OS.
 - **Release.** To release, raise `version` in `plugin/.claude-plugin/plugin.json`, merge to `master`, wait for CI to pass, then run `claude plugin tag plugin --push`. This creates a draft release on GitHub; publish it there.
+
+### Third-party tools
+
+Before Bobbin uses, bundles or installs a third-party tool, check two things and add a row here.
+
+**Data.** Does it collect anything, such as telemetry? How is that switched off? Setup offers to switch off what it can, and writes nothing without a yes. The privacy page names the rest.
+
+**License.** The test depends on how the tool arrives:
+
+- **Bundled into `plugin/`**: the license must allow us to ship it under MIT. Keep the license text next to the file.
+- **A separate program the user installs**: it must be free to use without constraints. Copyleft passes, because it limits what you redistribute, not your right to run the program. Source-available or field-of-use limited licenses do not pass.
+
+A tool that fails either test does not go in on an agent's judgement. Ask.
+
+| Tool | How Bobbin uses it | Data it collects | License |
+|---|---|---|---|
+| [OpenSpec](https://github.com/Fission-AI/OpenSpec) (`@fission-ai/openspec`) | Drives its CLI and skills; setup installs it with `npm install -g` | Anonymous usage data: command names and version, per its README. Off in CI. Setup offers `OPENSPEC_TELEMETRY=0` and `DO_NOT_TRACK=1`, and writes them only after a yes | MIT |
+| [js-yaml](https://github.com/nodeca/js-yaml) | Bundled in `plugin/lib/vendor/js-yaml.js`, to read `bobbin.yaml` | None. A library that opens no connection | MIT, text in `plugin/lib/vendor/js-yaml.LICENSE` |
+| git | Run as a program, for worktrees, branches and commits | None | GPLv2. Run only, never bundled, so copyleft does not reach Bobbin |
+| Node.js | Runs every plugin script | None | MIT |
+| [memsearch](https://github.com/zilliztech/memsearch) | Optional. The installer only names it; Bobbin never installs it | As a Claude Code plugin it stores memories locally (Milvus Lite, local ONNX embeddings) and summarizes with the host model. A remote service (Zilliz Cloud, OpenAI and other embedding APIs, reranking) is used only if the user configures one. No telemetry is stated | MIT |
+| [Compound Engineering](https://github.com/EveryInc/compound-engineering-plugin) | Optional. The installer only names it; Bobbin never installs it | Its PRIVACY.md says the package holds no telemetry or analytics code and uploads nothing by itself. Data leaves through the host tool or an integration the user invokes (Context7, Proof) | MIT |
+| npm registry | Only the download of OpenSpec | A download request | n/a |
+
+Claude Code is the host, not a third party: the user chose it when they installed it. Its own telemetry and error reporting are the user's to configure.
+
+Bobbin has no npm dependencies, so nothing but js-yaml ships inside it. Keep it that way: a new dependency is a decision, not a convenience.

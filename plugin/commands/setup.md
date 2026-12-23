@@ -62,13 +62,36 @@ Show the MCP warnings: `mcp.missing` (servers in `bobbin.yaml` that this session
 
 For `mcp.unlisted`, tell the user to add the servers workers should use to the `mcp` list of `bobbin.yaml`, and show the entry, for example `mcp: [context7, jetbrains]`. An entry is a plain string: a server name, or `server/tool` for one tool, such as `github/get_file_contents`. Setup does not guess which server is an IDE server and changes no file for it.
 
-## 7. Summary
+## 7. Telemetry
+
+When `telemetry.ready` is true, say in one line that the opt-out is already set in the environment, and go on.
+
+When it is false, offer it once. Show the variables of `telemetry.vars` with their `why`, and say what each does: `OPENSPEC_TELEMETRY=0` stops OpenSpec from sending anonymous usage data, and `DO_NOT_TRACK=1` asks any other command line tool that honors the convention to collect nothing. Say that Bobbin itself sends nothing either way.
+
+When `telemetry.set` holds a value for one variable, say which one the human already chose, and that only the other one is offered. `telemetry.missing` names what is left.
+
+Then show the places in `telemetry.targets` and ask with `AskUserQuestion`. Offer, in this order:
+
+1. one option per target with `offer` true (on Windows there is one target, `setx`), with `label` as the option and the `lines` as the description. Put the target with `isLoginShell` first, and say when its file does not exist yet (`exists` false), because the script creates it;
+2. "Show me the lines, I add them myself";
+3. "Skip".
+
+On a target, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/setup.js" telemetry --target <id>` with the `id` of that target. The ids are short names (`zshrc`, `bashrc`, `bash_profile`, `profile`, `fish`, `windows-user-env`), never paths. The script writes a marked block (`# bobbin: telemetry opt-out` ... `# end bobbin`) or, on Windows, runs `setx`. Report `written`: when it is false the block was already there. Say that a new shell, and a new Claude Code session, see the variables.
+
+On "Show me the lines", print the `lines` of the target with `isLoginShell` and its `file`. Also show the per-session form for the human's shell: PowerShell `$env:OPENSPEC_TELEMETRY = '0'`, bash `export OPENSPEC_TELEMETRY=0`. Write nothing.
+
+On "Skip", say that OpenSpec keeps sending anonymous usage data, and that `/bobbin:setup` asks again.
+
+Never write a startup file in any other way: only this script writes it, and only for a target the human picked.
+
+## 8. Summary
 
 Write the actions taken and what is left. Then the next steps: `/bobbin:go <description or file>`, or `/openspec-propose`, then `/bobbin:run <change>` and `/bobbin:report <change>`. End with one update line: turn on auto-update in `/plugin` for the marketplace you installed Bobbin from, or run `claude plugin update bobbin@<marketplace>`.
 
 ## Rules
 
 - Never write Claude Code settings (`.claude/settings.json` and the like) or `.gitignore`. Show rules; the human adds them.
+- The one thing setup may write outside the repository is the telemetry opt-out, through `setup.js telemetry`, and only for the place the human picked in step 7. Never edit a startup file with a file tool.
 - Never write to git: no `commit`, `merge`, `push` or `worktree`. The human commits.
 - Ask before each step that changes the repository.
 - Headless: when `AskUserQuestion` is not available or returns no answer, install nothing and change nothing that needs a yes, report the commands, write a summary of the state and the next step, and end.
