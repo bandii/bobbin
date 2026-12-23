@@ -1,7 +1,7 @@
 {
   "name": "bobbin",
   "displayName": "Bobbin",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Runs OpenSpec changes with stricter rules: parallel workers in git worktrees, tiered test gates, serialized merges, retries with fallback to a stronger model, and a report.",
   "author": {
     "name": "bandii",
