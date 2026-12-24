@@ -35,6 +35,19 @@ test('@setup-without-installer every openspec init in the body is the fix of ope
   for (const i of inits) assert.match(i, /--scope global/);
 });
 
+const section = (n) => text.split(/^(?=## )/m).find((s) => s.startsWith(`## ${n}. `)) || '';
+
+test('@setup-standalone-openspec section 1 stops only for git and node', () => {
+  assert.ok(!text.includes('When `machineReady` is false'));
+  const stop = section(1).split(/\r?\n/).find((l) => /too-old/.test(l)) || '';
+  for (const n of ['`git`', '`node`', 'section 2']) assert.ok(stop.includes(n), n);
+});
+
+test('@setup-standalone-openspec section 2 covers an older standalone CLI', () => {
+  const names = ['openspec version', 'standalone', 'openspec install <tested version>', 'second copy', 'PATH'];
+  assert.deepEqual(names.filter((n) => !section(2).includes(n)), []);
+});
+
 test('@setup-command the body has no git write command line', () => {
   assert.doesNotMatch(text, /git (commit|merge|push|worktree)/);
   assert.match(text, /no `commit`, `merge`, `push` or `worktree`/);

@@ -2,7 +2,7 @@
 description: Prepare this repository for Bobbin (checks, OpenSpec, bobbin.yaml, permissions)
 ---
 
-Run this command from the repository root. It checks the machine and the repository, fixes what the human agrees to, and ends with a summary. All checks come from one script, `scripts/setup.js`. It prints one JSON line. Do not run any other check yourself.
+Run this command from the repository root. It checks the machine and the repository, fixes what the human agrees to, and ends with a summary. All checks come from one script, `scripts/setup.js`. It prints one JSON line. Do not run any other check yourself; the one exception is `openspec version` in step 2 of section 2.
 
 ## 1. Check
 
@@ -18,14 +18,14 @@ When the check cannot start because `node` is not found, or its `error` says tha
 
 Setup never uses `sudo` and never tries a second install method. A failed install needs a decision from the human.
 
-When `machineReady` is false, show each item that is not `ready` with its `fix` (a plain string: a download page or a command) and stop. Setup installs neither Git nor Node.js.
+When the item `git` or `node` of `machine` is `missing` or `too-old`, show each item that is not `ready` with its `fix` (a plain string: a download page or a command) and stop. Setup installs neither Git nor Node.js. A `missing` `openspec` or `openspec-skills` does not stop here: go on to section 2.
 
 ## 2. OpenSpec
 
 Work through these in order. Each `fix` is a command. Show it before you ask.
 
 1. `openspec` in state `missing`: show its `fix` (`npm install -g @fission-ai/openspec@<tested version>`), ask with `AskUserQuestion`, run it, and run `check` again. On a decline or an error, stop.
-2. `openspec` in state `other-version`: show the found and the expected version and the `fix`, and ask: "Install the tested version", "Continue" or "Stop". `newer`: show both versions and the command, and ask: "Continue" or "Stop".
+2. `openspec` in state `other-version`: show the found and the expected version and the `fix`. Then run `openspec version`. When its output contains `standalone`, the installed CLI is an older standalone one. Also show `openspec install <tested version>`, which updates it in its place and which the user runs: setup does not run `openspec install`. Warn that the npm command of the `fix` adds a second copy, and that the order of `PATH` decides which one runs. On any other output, or an error, add nothing. Then ask: "Install the tested version", "Continue" or "Stop". `newer`: show both versions and the command, and ask: "Continue" or "Stop".
 3. `openspec.initialized` is false, or `openspec.skills` is false: show the command of the `fix` of the item `openspec-skills`, `openspec init --tools claude --scope global --no-animation --no-copilot-cloud`, and ask once. Use this one command in every case: no `openspec/` folder, no skills, or neither. The skills go on the machine only, never into the repository. Skills that the repository already holds count as installed, so setup does not run the command for them. When the repository has its own skills but no `openspec/` folder, say before the question that the command removes those skills from the repository. On yes, run `git status --porcelain` before and after the command, and list the new files. Run `check` again. On a decline or an error, stop.
 
 After the command installed skills, say to start a new Claude Code session when `/openspec-propose` is not available yet.
