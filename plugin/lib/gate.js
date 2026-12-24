@@ -107,10 +107,11 @@ function tagPattern(change) {
   return new RegExp(`(?:@|["'\`]|mark\\.)(?:${names})(?![A-Za-z0-9_.-])`);
 }
 
-// True when `globs` is empty, or some changed file matching a glob has an added line (from
-// `addedLines(file)`) that carries the change tag.
+// True when `globs` is empty, every changed file is prose (`.md`, any letter case), or some changed
+// file matching a glob has an added line (from `addedLines(file)`) that carries the change tag.
 function hasTaggedTest({files, globs, change, addedLines}) {
   if (!globs || globs.length === 0) return true;
+  if (files.every((f) => /\.md$/i.test(f))) return true;
   const tag = tagPattern(change);
   return files.some((f) => {
     if (!globs.some((g) => matchGlob(g, f))) return false;

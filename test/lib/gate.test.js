@@ -339,6 +339,40 @@ test('@hooks the budget comes from bobbin.yaml', async () => {
   assert.match(r.reason, /budget \(1\) is used up/);
 });
 
+// --- prose-only stories -----------------------------------------------------------------------
+
+const PROSE = {
+  components: {
+    core: {
+      paths: ['src/**', 'test/**', 'docs/**', '*'],
+      tests: ['test/**'],
+      story: [{name: 'test', cmd: ['run', '{id}']}],
+    },
+  },
+  retries: {max_failed_verifications: 3},
+};
+
+test('@prose-needs-no-test a prose-only story passes without a tagged test after its steps run', async () => {
+  const w = world({config: PROSE, files: {'README.md': 'text', 'docs/GUIDE.MD': 'text'}});
+  assert.deepEqual(await decide(done(), w.deps), {allow: true});
+  assert.deepEqual(w.calls.steps[0].names, ['test']);
+});
+
+test('@prose-needs-no-test a prose-only story with a failing step blocks', async () => {
+  const w = world({config: PROSE, files: {'docs/guide.md': 'text'}, failStep: 'test'});
+  const r = await decide(done(), w.deps);
+  assert.equal(r.block, true);
+  assert.match(r.reason, /story step "test" failed/);
+  assert.match(r.reason, /AssertionError: boom/);
+});
+
+test('@prose-needs-no-test prose together with code and no tagged test blocks', async () => {
+  const w = world({config: PROSE, files: {'README.md': 'text', 'src/a.js': 'code'}});
+  const r = await decide(done(), w.deps);
+  assert.equal(r.block, true);
+  assert.match(r.reason, /no tagged tests for demo \(story demo\.parser\)/);
+});
+
 // --- hasTaggedTest ---
 
 const {hasTaggedTest} = gate;
