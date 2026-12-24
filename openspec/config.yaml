@@ -56,6 +56,9 @@ rules:
       Every task states how it is verified, with tests a worker can run. A worker cannot start a
       Claude session, so never put a headless `claude -p` run in a task.
     - |
+      Never ask for a test of the wording of a prose file. Verify such a task with a command,
+      a link check or a manual check.
+    - |
       Bobbin only: skill, agent and hook behavior that needs a live Claude session is a manual check.
       List it in design.md under "## Manual checks": a scratch repo, `claude -p` with `--plugin-dir`
       pointing at a stable copy of the plugin, the prompt, and what to confirm. The human runs these

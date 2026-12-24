@@ -381,6 +381,8 @@ sequenceDiagram
 
 **Why it looks for a tagged test.** Many test runners report success when a filter matches nothing. So the story must add a line with the change tag to a test file. Components with `tests: none` need no tag. This catches a forgotten test, not a cheating worker.
 
+**The exception for prose.** A story that changes only `.md` files needs no tagged test, even in a component with `tests` globs. Its story steps still run, so a failing link check or document build blocks it. A story that changes `README.md` and `src/a.js` still needs a tagged test.
+
 Specs: [verification-tiers](../openspec/specs/verification-tiers/spec.md), [verify-gate](../openspec/specs/verify-gate/spec.md)
 
 ## 9. The epic branch: green, busy, locked

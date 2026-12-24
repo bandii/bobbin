@@ -55,7 +55,7 @@ For `RESULT: done` the gate SHALL run the `story` steps of every component that 
 - **THEN** the gate runs the story steps of `core` only
 
 ### Requirement: Zero-test guard
-The gate SHALL fail a story when its owning components include at least one with `tests` globs and no line the diff adds to a file matching those globs carries the change tag, even if the runner reports success. Components with `tests: none` SHALL NOT require a tagged test. Fix stories SHALL be exempt from this guard and SHALL run their owning components' `component` steps instead of `story` steps.
+The gate SHALL fail a story when it changes a file that does not end in `.md`, its owning components include at least one with `tests` globs, and no line the diff adds to a file matching those globs carries the change tag, even if the runner reports success. Components with `tests: none` SHALL NOT require a tagged test. Fix stories SHALL be exempt from this guard and SHALL run their owning components' `component` steps instead of `story` steps.
 
 #### Scenario: Filter matched nothing
 - **WHEN** the story step exits with success but no added line in a changed test file carries the change tag
@@ -83,6 +83,18 @@ The gate SHALL fail a story when its owning components include at least one with
 
 #### Scenario: Mixed components
 - **WHEN** a story changes files of `docs` (`tests: none`) and `core` (with `tests` globs) and adds no tagged line under `core`'s globs
+- **THEN** the gate blocks with "no tagged tests for <change>"
+
+#### Scenario: Prose-only story
+- **WHEN** a story changes only `README.md` and `docs/guide.md` in a component with `tests` globs, adds no tagged line, and its steps pass
+- **THEN** the worker may finish without a tagged test
+
+#### Scenario: Prose-only story with a failing step
+- **WHEN** a story changes only `.md` files and a story step fails
+- **THEN** the worker is blocked with the step name and its output tail
+
+#### Scenario: Prose and code
+- **WHEN** a story changes `README.md` and `src/a.js` in a component with `tests` globs and adds no tagged line
 - **THEN** the gate blocks with "no tagged tests for <change>"
 
 ### Requirement: Failed-verification budget

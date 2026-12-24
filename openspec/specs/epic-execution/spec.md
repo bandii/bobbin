@@ -89,7 +89,7 @@ Workers SHALL edit files only, run the story steps, and finish with a result blo
 - **THEN** the conductor counts the attempt as failed and does not queue the story
 
 ### Requirement: Merge queue
-The conductor SHALL integrate finished stories one at a time: rebase on the epic tip, check the diff against the allowed paths and, for components with `tests` globs, for an added test line carrying the change tag as the verify gate defines it, run the component tier, tick the story in `tasks.md` in the same commit, fast-forward the epic branch, remove the story worktree and run the full tier. The commit SHALL carry a `Story: <id>` trailer.
+The conductor SHALL integrate finished stories one at a time: rebase on the epic tip, check the diff against the allowed paths and, for components with `tests` globs when the diff holds a file that does not end in `.md`, for an added test line carrying the change tag as the verify gate defines it, run the component tier, tick the story in `tasks.md` in the same commit, fast-forward the epic branch, remove the story worktree and run the full tier. The commit SHALL carry a `Story: <id>` trailer.
 
 #### Scenario: Clean integration
 - **WHEN** a queued story rebases cleanly and its component tier passes
@@ -118,6 +118,10 @@ The conductor SHALL integrate finished stories one at a time: rebase on the epic
 #### Scenario: Missing tagged test
 - **WHEN** a story changes `src/Upload/Parser.cs` and `test/Upload/ParserTests.cs` in a component with `tests` globs, and no line it adds to the test file carries the change tag
 - **THEN** nothing is merged and the story counts a failed attempt with "no tagged tests"
+
+#### Scenario: Prose-only story
+- **WHEN** the diff of a story holds only `.md` files in a component with `tests` globs
+- **THEN** the merge queue does not require a tagged test
 
 ### Requirement: Model choice per story
 The conductor SHALL take a story's worker and escalator models from the components its `Paths` fall in, using each component's `models` with the top-level `models` as fallback. When the components give different models, it SHALL use the strongest of them. Fix stories SHALL use the fixer models as epic-lock describes. The conductor SHALL pass the model to each worker it starts and say which model it chose.
@@ -341,3 +345,10 @@ At the start of a run, the epic script SHALL report the "same fixer twice" warni
 #### Scenario: Same fixer on both levels
 - **WHEN** component `api` and the top level both set `fixer: opus` and the user runs `/bobbin:run add-upload`
 - **THEN** the conductor shows the warning that names `api` and `opus`, and the run starts
+
+### Requirement: Worker writes no wording tests
+The worker instructions SHALL forbid a test that only checks that a prose file holds certain words or headings.
+
+#### Scenario: Story edits only prose
+- **WHEN** a worker's story changes only a guide in `docs/`
+- **THEN** the worker adds no test and reports `done` when the story steps pass

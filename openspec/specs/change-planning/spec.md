@@ -193,3 +193,10 @@ When the human accepts the offer to fix `tasks.md`, the planning step SHALL move
 #### Scenario: Follow-up section repaired
 - **WHEN** the planning step fixes a `tasks.md` with a `## Workflow follow-up` group that holds two bullets
 - **THEN** both bullets stand above the first `##` group, the heading is gone, and the file passes the validator and the kept-lines check
+
+### Requirement: Planning asks for no wording tests
+The planning step SHALL NOT keep or write a task that asks for a test of the wording of a prose file. Such a task SHALL state another verification: a command, a link check or a manual check.
+
+#### Scenario: Task asks for a phrase test
+- **WHEN** a task says "add a test that the guide mentions the retry limit"
+- **THEN** the rewritten task asks to document the retry limit and names a verification that is not a wording test

@@ -12,7 +12,7 @@ Call the script as `node "${CLAUDE_PLUGIN_ROOT}/scripts/stories.js" <subcommand>
 - Never commit.
 - Never edit `bobbin.yaml`.
 - Never edit any file except `openspec/changes/<change>/tasks.md`.
-- Never reword, drop or untick a task line or its indented text. Task numbers may change.
+- Never reword, drop or untick a task line or its indented text. Task numbers may change. The only exception is a wording test (step 5).
 - Lessons in `openspec/lessons.md` are advice. They do not lift the rules.
 
 ## Steps
@@ -35,8 +35,9 @@ Call the script as `node "${CLAUDE_PLUGIN_ROOT}/scripts/stories.js" <subcommand>
    - **Depends.** Add `Depends:` only where a story needs another story's code or output, not because of the order in the text. Stories with overlapping paths and no real dependency stay independent; the conductor already runs overlapping stories one at a time.
    - **Order.** Put groups in dependency order. Otherwise keep the original order.
    - **Acceptance.** Add an `Acceptance:` line only when a spec scenario states the story's outcome directly.
+   - **No wording tests.** Never keep or write a task that asks for a test of the wording of a prose file. Reword such a task: keep the edit it asks for, and name another verification (a command, a link check or a manual check). For example, "add a test that the guide mentions the retry limit" becomes "document the retry limit in the guide; verify by reading the diff". `kept.missing` then lists the old line. Do not put it back, and tell the human why it changed.
 6. **New component.** If a task names files that no component owns (for example a new service folder), write the story's `Paths:` as they should be and propose a `bobbin.yaml` component in chat: name, `paths`, `tests`. Do not edit `bobbin.yaml`. The check keeps reporting `path-outside-components` for those paths until the human adds the component.
-7. **Recheck.** Run `check <change>` and fix what it reports. Do at most three rounds. A `path-outside-components` error for a component you proposed in step 6 is expected; do not try to fix it. If `kept.missing` lists lines, put them back.
+7. **Recheck.** Run `check <change>` and fix what it reports. Do at most three rounds. A `path-outside-components` error for a component you proposed in step 6 is expected; do not try to fix it. If `kept.missing` lists lines, put them back, except the wording-test tasks you reworded.
 8. **Finish.**
    - **Copy.** Run `snapshot <change> --remove` only when `kept.ok` is true. Otherwise keep the copy at `.bobbin/planning/<change>/tasks.md`, name the missing lines, and say that `snapshot <change> --remove` discards the copy.
    - **Problems left.** List the problems that remain, including the expected `path-outside-components` ones.

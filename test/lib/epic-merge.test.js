@@ -262,6 +262,19 @@ test('@epic-execution story in a component without tests needs no tagged test', 
   }
 });
 
+test('@prose-needs-no-test a prose-only story in a component with tests globs merges', () => {
+  const dir = tempEpic();
+  try {
+    worker(dir, 'demo.one', {'src/one/README.md': 'hello\n'});
+    const r = M.integrate(dir, 'demo', 'demo.one');
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const m = M.merge(dir, 'demo', 'demo.one');
+    assert.equal(m.ok, true, JSON.stringify(m));
+  } finally {
+    cleanup(dir);
+  }
+});
+
 test('@epic-execution fix story needs no tagged test', () => {
   const dir = tempEpic();
   try {
