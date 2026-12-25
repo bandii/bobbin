@@ -61,9 +61,9 @@ Paths: export/opencode/index.ts, export/opencode/lib/permission-guard.js, test/e
 Depends: native-inventory
 Acceptance: OpenCode workers keep the existing git, MCP and skill limits without restricting the conductor.
 
-- [ ] 7.1 Implement permission evaluation for shell and MCP actions with the shared git rules, V2 name normalization and the existing failure modes; add tagged tests for commits, read-only git, server entries and tool entries; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/worker-guard.test.js`.
-- [ ] 7.2 Add skill allow-list checks and non-worker bypass tests; verify with the command in 7.1.
-- [ ] 7.3 Document the permission mapping, accepted guard limits and data visible to the hook; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/packaging/docs.test.js test/packaging/publishing-info.test.js` and check the guard examples by hand.
+- [x] 7.1 Implement permission evaluation for shell and MCP actions with the shared git rules, V2 name normalization and the existing failure modes; add tagged tests for commits, read-only git, server entries and tool entries; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/worker-guard.test.js`.
+- [x] 7.2 Add skill allow-list checks and non-worker bypass tests; verify with the command in 7.1.
+- [x] 7.3 Document the permission mapping, accepted guard limits and data visible to the hook; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/packaging/docs.test.js test/packaging/publishing-info.test.js` and check the guard examples by hand.
 
 ## 8. Verify workers before idle
 Story: idle-verification

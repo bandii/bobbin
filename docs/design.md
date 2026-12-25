@@ -531,6 +531,8 @@ flowchart LR
 - **Planning skills:** a hook enforces the `skills.worker` list. No hook enforces `skills.planning`, because planning runs in your own session.
 - **Archive:** `archive-gate` checks only archive prompts that you type. It does not see an archive that the model starts, or `openspec archive` in a terminal. `/bobbin:go` runs the same check itself.
 
+The OpenCode package applies the same rules through [its permission hook](#worker-permissions), with a few limits of its own.
+
 We accept these gaps because workers need a shell and file tools to do their work. The real boundary is your own user account, plus the conductor's check of each story's diff against its `Paths`. Use Bobbin on your own machine.
 
 Specs: [worker-guard](../openspec/specs/worker-guard/spec.md), [verify-gate](../openspec/specs/verify-gate/spec.md), [archive-gate](../openspec/specs/archive-gate/spec.md)
@@ -645,6 +647,35 @@ The tool `bobbin.host.check` (the model calls it `bobbin_host_check`) is the pre
 A stop comes before any branch, worktree or worker. An alias that no role uses needs no mapping. When a model fails later, at dispatch, the run asks you as for [any failure](#10-failures-and-questions).
 
 The commands tell the model to call the check; no hook forces it. The conductor skill also checks the mappings before it starts.
+
+### Worker permissions
+
+The adapter registers the permission hook `evaluate` and applies the [`worker-guard` rules](#13-guards-and-their-limits) there, only for the agent `bobbin:bobbin-worker`. Your session and other agents are not restricted. The hook can only deny. It was chosen over tool hooks because it gets the agent, the action and a way to deny in one place.
+
+| Action | What the guard checks | When the check itself fails |
+|---|---|---|
+| `shell` | Each command OpenCode reads out of the shell line, with the shared git rules | The call passes |
+| `skill` | The skill ID: never a `bobbin:` skill, and with `skills.worker` only a listed one | Denied |
+| An MCP tool | The `mcp` list | Denied |
+
+`bobbin.yaml` comes from the main checkout, so a worker cannot loosen its own limits.
+
+OpenCode names the action of an MCP tool `<server>_<tool>`. In both parts, every character other than a letter, a digit, `_` or `-` becomes `_`. The guard takes an action as an MCP tool when it starts with the name of an MCP server that OpenCode lists.
+
+| `mcp` entry | Action | Result |
+|---|---|---|
+| `context7` | `context7_query-docs` | Allowed: every tool of the server |
+| `github/get_file_contents` | `github_get_file_contents` | Allowed |
+| `github/get_file_contents` | `github_create_issue` | Denied |
+| `my.server/read.file` | `my_server_read_file` | Allowed |
+
+Known limits, beside those of [section 13](#13-guards-and-their-limits):
+
+- **MCP names can be ambiguous**, because `_` also separates server and tool. Server `a` with tool `b_c` and server `a_b` with tool `c` give the same action `a_b_c`. A server entry takes the longest server name that fits, so `a` does not allow the tools of `a_b`. A tool entry allows its action name, whichever server it comes from. Two servers whose names differ only in replaced characters, such as `a.b` and `a_b`, cannot be told apart.
+- **MCP resources:** OpenCode's own tools that list and read MCP resources are not MCP tools, so the `mcp` list does not limit them.
+- **Shell:** the guard sees the commands that OpenCode's parser reports. A command that the parser does not report is not checked.
+- **A failed server list:** when OpenCode cannot list its MCP servers, every action with `_` in its name is denied, except `external_directory`.
+- **The host check** does not test this hook.
 
 ### Publish the package
 

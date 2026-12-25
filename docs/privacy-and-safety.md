@@ -102,6 +102,8 @@ Bobbin for OpenCode V2 is a separate npm package, in `export/opencode/`. The Cla
 
 The data check and the license check of the SDK and the CLI are in [the design notes](design.md#third-party-tools).
 
+**What the permission hook sees.** OpenCode passes it each permission request that its own rules do not already deny, from every session where the package is loaded: the session ID, the agent, the action, its resources (such as shell commands, file paths or URLs), details such as the input of an MCP tool, and the source of the call. When the agent is not a Bobbin worker, the hook leaves at once. For a worker it reads the action, the shell commands and skill IDs, and for other actions the names of your MCP servers; for skills and MCP tools also `bobbin.yaml`. It does not read the input of an MCP tool. It stores nothing and sends nothing. A denial returns a reason to the worker, which can name the git command, the skill or the tool.
+
 ## What Bobbin blocks
 
 For Bobbin workers only:
@@ -112,6 +114,8 @@ For Bobbin workers only:
 - finishing as "done" before the tests of the story pass.
 
 In your own session, `archive-gate.js` stops an OpenSpec archive command that you type while the Bobbin run of the change is not finished.
+
+The [OpenCode package](#the-opencode-package) blocks the same git commands, MCP tools and skills, with [a permission hook](design.md#worker-permissions).
 
 These guards have gaps. Read [what they do not catch](design.md#13-guards-and-their-limits).
 
