@@ -43,7 +43,7 @@ claude plugin install bobbin@bobbin
 You need [OpenCode](https://opencode.ai) 2.6.7, Git and Node.js 22.20 or newer. In a terminal:
 
 ```text
-opencode plugin add @bandii/bobbin
+opencode plugin add @bandii/bobbin@latest
 ```
 
 This installs [the package from npm](https://www.npmjs.com/package/@bandii/bobbin) and adds it to your global OpenCode configuration. Start a new OpenCode session. Bobbin registers:

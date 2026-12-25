@@ -11,10 +11,10 @@ This package is for [OpenCode](https://opencode.ai) V2. For Claude Code, use the
 You need OpenCode 2.6.7, Git and Node.js 22.20 or newer. In a terminal:
 
 ```text
-opencode plugin add @bandii/bobbin
+opencode plugin add @bandii/bobbin@latest
 ```
 
-This adds Bobbin to your global OpenCode configuration. Then start a new OpenCode session in the root of your repository and run `/bobbin:setup`.
+This adds Bobbin to your global OpenCode configuration.  Then start a new OpenCode session in the root of your repository and run `/bobbin:setup`.
 
 | Type | To |
 |---|---|
@@ -25,7 +25,7 @@ This adds Bobbin to your global OpenCode configuration. Then start a new OpenCod
 
 Bobbin also adds three skills (`bobbin:conductor`, `bobbin:planning`, `bobbin:bobbin-scan`) and one subagent (`bobbin:bobbin-worker`). Your default agent and model stay as they are.
 
-To update, run `opencode plugin check` and `opencode plugin update`.
+With `@latest`, OpenCode updates the package by itself. To check or update by hand, run `opencode plugin check` and `opencode plugin update`.
 
 ## Before you use it
 

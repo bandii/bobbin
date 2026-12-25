@@ -88,7 +88,16 @@ Never write a startup file in any other way: only this script writes it, and onl
 
 ## 8. Summary
 
-Write the actions taken and what is left. Then the next steps: `/bobbin:go <description or file>`, or the skill `openspec-propose`, then `/bobbin:run <change>` and `/bobbin:report <change>`. End with one update line: run `opencode plugin check` and `opencode plugin update` for the installed Bobbin package.
+Write the actions taken and what is left. Then the next steps: `/bobbin:go <description or file>`, or the skill `openspec-propose`, then `/bobbin:run <change>` and `/bobbin:report <change>`.
+
+Before the update line, name the optional companion plugins. Say that Bobbin works without them and never installs them. Show the install commands as text:
+
+- memory across sessions, in the format of Claude Code: `opencode plugin add opencode-claude-memory`;
+- skills for debugging and review that `bobbin.yaml` can name: `opencode plugin add compound-engineering@git+https://github.com/EveryInc/compound-engineering-plugin.git`. How to bind them: https://github.com/bandii/bobbin/blob/master/docs/examples/compound-engineering.md.
+
+Say that a `name@latest` install and a Git branch update themselves: OpenCode checks for a newer version on startup and every 24 hours.
+
+End with one update line: run `opencode plugin check` and `opencode plugin update` for the installed Bobbin package.
 
 ## Rules
 

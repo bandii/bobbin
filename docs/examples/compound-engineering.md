@@ -4,6 +4,17 @@ This shows how to use skills of the Compound Engineering plugin with Bobbin. Bob
 
 Checked against Compound Engineering version 3.32.2. Skills change between versions, so check each listed skill again after an update.
 
+## Install
+
+On Claude Code, the Bobbin installer names this plugin. Install it with `claude plugin marketplace add EveryInc/compound-engineering-plugin`, then `claude plugin install compound-engineering@compound-engineering-plugin`.
+
+On OpenCode, install both plugins:
+
+```text
+opencode plugin add @bandii/bobbin@latest
+opencode plugin add compound-engineering@git+https://github.com/EveryInc/compound-engineering-plugin.git
+```
+
 ## Simple form: a note
 
 A note in `bobbin.yaml` tells the workers when to use a skill:

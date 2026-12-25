@@ -45,7 +45,7 @@ Then open Claude Code in your repository and run `/bobbin:setup`. The [quick sta
 You need [OpenCode](https://opencode.ai) 2.6.7, Git and Node.js 22.20 or newer. In a terminal:
 
 ```text
-opencode plugin add @bandii/bobbin
+opencode plugin add @bandii/bobbin@latest
 ```
 
 Then open OpenCode in your repository and run `/bobbin:setup`. It helps you choose the models and shows the permission rules to add. The [quick start](docs/quick-start.md#opencode) shows each step. Your default agent and model stay as they are.

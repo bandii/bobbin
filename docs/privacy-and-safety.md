@@ -90,7 +90,7 @@ To undo what setup wrote, delete the block between `# bobbin: telemetry opt-out`
 [Environment]::SetEnvironmentVariable('DO_NOT_TRACK', $null, 'User')
 ```
 
-Beside these, a worker's own shell commands can reach the network as far as your Claude Code permission rules allow. The Claude plugin has no npm dependencies, so only the bundled `js-yaml` ships inside it; each third-party tool it does use is checked for the data it collects and for its license, in [the design notes](design.md#third-party-tools). The author gets nothing, ever. The optional plugins the installer mentions (memsearch, Compound Engineering) are named as a hint only; the installer never installs them, and Bobbin works without them.
+Beside these, a worker's own shell commands can reach the network as far as your Claude Code permission rules allow. The Claude plugin has no npm dependencies, so only the bundled `js-yaml` ships inside it; each third-party tool it does use is checked for the data it collects and for its license, in [the design notes](design.md#third-party-tools). The author gets nothing, ever. The optional plugins the installer and setup mention (memsearch, Compound Engineering, opencode-claude-memory) are named as a hint only; no Bobbin command installs them, and Bobbin works without them.
 
 ## The OpenCode package
 
