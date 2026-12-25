@@ -7,11 +7,17 @@ function fakeEnv(overrides = {}) {
   const state = {
     platform: 'linux',
     homedir: '/home/dev',
+    envVars: {},
     node: '24.1.0',
-    tools: { git: 'git version 2.45.1', npm: '10.9.0', claude: '2.1.329 (Claude Code)', openspec: '2.4.1' },
+    tools: { git: 'git version 2.45.1', npm: '10.9.0', claude: '2.1.329 (Claude Code)', openspec: '2.4.1', opencode: '2.6.7' },
     skills: true,
     plugins: [{ id: 'bobbin@bobbin', version: '0.1.0', enabled: true }],
     marketplaces: [{ name: 'bobbin' }],
+    // OpenCode: its OpenSpec skills, the lines of `opencode plugin list` (made up, not captured from a
+    // real host) and the package versions that npm offers.
+    opencodeSkills: true,
+    opencodePlugins: ['@bandii/bobbin@0.1.2'],
+    npmOffers: ['0.1.2'],
     answers: [],
     failCommands: [],
     ...overrides,
@@ -21,6 +27,9 @@ function fakeEnv(overrides = {}) {
   const prompts = [];
   const tempDirs = [];
   const skillFile = path.join(state.homedir, '.claude', 'skills', 'openspec-propose', 'SKILL.md');
+  const configHome = state.envVars.XDG_CONFIG_HOME || path.join(state.homedir, '.config');
+  const opencodeSkillFiles = ['openspec-propose', 'openspec-archive-change']
+    .map((skill) => path.join(configHome, 'opencode', 'skills', skill, 'SKILL.md'));
 
   function run(argv, opts = {}) {
     calls.push({ argv, cwd: opts.cwd });
@@ -37,8 +46,20 @@ function fakeEnv(overrides = {}) {
       return ok('added 1 package\n');
     }
     if (cmd === 'openspec' && args[0] === 'init') {
-      state.skills = true;
+      if (args.includes('opencode')) state.opencodeSkills = true;
+      else state.skills = true;
       return ok('Initialized\n');
+    }
+    if (cmd === 'opencode' && args[0] === 'plugin') {
+      if (args[1] === 'list') return ok(state.opencodePlugins.map((p) => `${p}\n`).join(''));
+      if (args[1] === 'add') {
+        const version = args[2].split('@').pop();
+        if (!state.npmOffers.includes(version)) {
+          return { ok: false, status: 1, stdout: '', stderr: `npm error 404 No match found for version ${version}` };
+        }
+        state.opencodePlugins.push(args[2]);
+        return ok('Added plugin\n');
+      }
     }
     if (cmd === 'claude' && args[0] === 'plugin') {
       const sub = args.slice(1).join(' ');
@@ -67,8 +88,9 @@ function fakeEnv(overrides = {}) {
       return state.node;
     },
     homedir: state.homedir,
+    envVars: state.envVars,
     run,
-    exists: (p) => p === skillFile && state.skills,
+    exists: (p) => (p === skillFile && state.skills) || (opencodeSkillFiles.includes(p) && state.opencodeSkills),
     prompt: async (q) => {
       prompts.push(q);
       return state.answers.length ? state.answers.shift() : false;
@@ -81,9 +103,12 @@ function fakeEnv(overrides = {}) {
     },
     removeDir: () => {},
     readTestedVersions: () => ({ openspec: '2.4.1', node: '22.20.0' }),
+    readOpencodeVersions: () => ({ opencode: '2.6.7', bobbin: '0.1.2' }),
   };
   const installCalls = () =>
-    calls.filter((c) => !c.argv.includes('--version') && !c.argv.includes('--json')).map((c) => c.argv.join(' '));
+    calls
+      .filter((c) => !c.argv.includes('--version') && !c.argv.includes('--json') && c.argv.join(' ') !== 'opencode plugin list')
+      .map((c) => c.argv.join(' '));
   return { env, state, calls, lines, prompts, tempDirs, installCalls, output: () => lines.join('\n') };
 }
 

@@ -127,6 +127,6 @@ Paths: install/**, test/install/**, README.md, docs/quick-start.md, test/packagi
 Depends: export-copy, opencode-setup
 Acceptance: The optional installer supports Claude, OpenCode and both, with Claude as the unchanged default.
 
-- [ ] 14.1 Parse `--host` before work and share common checks across selected targets; read the OpenCode versions from `export/opencode/`; add tagged tests for default, both, invalid values, `--check` and `--yes`; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/install/*.test.js`.
-- [ ] 14.2 Add consent-based installation of `@bandii/bobbin@<version>` and native inventory checks without editing host settings or offering Claude-only companions; cover a version that npm does not offer; extend tagged install fixtures and tests; verify with the command in 14.1.
-- [ ] 14.3 Document host selection and repeat installation in the README and quick start; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/packaging/docs.test.js` and `node --test` after every earlier story has landed.
+- [x] 14.1 Parse `--host` before work and share common checks across selected targets; read the OpenCode versions from `export/opencode/`; add tagged tests for default, both, invalid values, `--check` and `--yes`; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/install/*.test.js`.
+- [x] 14.2 Add consent-based installation of `@bandii/bobbin@<version>` and native inventory checks without editing host settings or offering Claude-only companions; cover a version that npm does not offer; extend tagged install fixtures and tests; verify with the command in 14.1.
+- [x] 14.3 Document host selection and repeat installation in the README and quick start; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/packaging/docs.test.js` and `node --test` after every earlier story has landed.

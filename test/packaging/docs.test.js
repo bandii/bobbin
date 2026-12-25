@@ -60,6 +60,17 @@ test('@add-opencode-support the design says that OpenCode replaces a blocked arc
   }
 });
 
+test('@add-opencode-support the README and quick start document the installer host selection', () => {
+  const root = path.join(__dirname, '..', '..');
+  const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+  for (const rel of ['README.md', 'docs/quick-start.md']) {
+    for (const name of ['--host claude', '--host opencode', '--host both', '--check', 'again']) {
+      assert.ok(read(rel).includes(name), `${rel} does not name ${name}`);
+    }
+  }
+  assert.ok(read('docs/quick-start.md').includes('opencode plugin add @bandii/bobbin@<version>'));
+});
+
 test('@add-opencode-support every relative link and anchor in the docs exists', () => {
   const root = path.join(__dirname, '..', '..');
   const text = (file) => fs.readFileSync(file, 'utf8');

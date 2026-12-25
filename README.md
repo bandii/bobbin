@@ -38,6 +38,8 @@ claude plugin install bobbin@bandii
 
 Then open Claude Code in your repository. The [quick start](docs/quick-start.md) shows each step.
 
+From a clone you can use the optional [installer](docs/quick-start.md#the-installer-from-a-clone) instead. `--host claude` (the default), `--host opencode` or `--host both` selects the host, `--check` only reports, and running it again installs only what is missing.
+
 | Type | To |
 |---|---|
 | `/bobbin:setup` | prepare the repository, once |
@@ -47,7 +49,7 @@ Then open Claude Code in your repository. The [quick start](docs/quick-start.md)
 
 ### OpenCode
 
-Support for [OpenCode](https://opencode.ai) V2 is not finished: the verify gate and the guards do not run there yet, so do not rely on it for real work. The package is not published. To try it, load it from a clone:
+Support for [OpenCode](https://opencode.ai) V2 is new. The verify gate, the guards, the reports and setup are implemented and tested with a fake host, not yet proven on a real one, so do not rely on it for real work. The package is not published. To try it, load it from a clone:
 
 ```text
 git clone https://github.com/bandii/bobbin.git

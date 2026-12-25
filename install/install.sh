@@ -1,19 +1,31 @@
 #!/bin/sh
 # Bobbin installer bootstrap for macOS and Linux (POSIX sh).
 # Makes sure Git and Node.js are present, then hands over to install.js, which checks and installs
-# everything else. Options: --check (only report, change nothing), --yes (do not ask).
+# everything else. Options: --check (only report, change nothing), --yes (do not ask),
+# --host claude|opencode|both (read by install.js).
 
 set -u
 
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 CHECK=0
 YES=0
+# A wrong --host value stops here, before anything is installed.
+bad_host() {
+  echo "Invalid --host value. Use --host claude, --host opencode or --host both. Nothing was changed."
+  exit 2
+}
+previous=""
 for arg in "$@"; do
+  if [ "$previous" = --host ]; then
+    case "$arg" in claude|opencode|both) ;; *) bad_host ;; esac
+  fi
+  previous=$arg
   case "$arg" in
     --check) CHECK=1 ;;
     --yes|-y) YES=1 ;;
   esac
 done
+[ "$previous" != --host ] || bad_host
 
 MIN_NODE=$(sed -n 's/.*"node"[[:space:]]*:[[:space:]]*"\([0-9.]*\)".*/\1/p' "$ROOT/plugin/tested-versions.json")
 NODE_URL="https://nodejs.org/en/download"
