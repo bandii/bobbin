@@ -89,8 +89,8 @@ Story: shared-report-fields
 Paths: plugin/lib/report.js, plugin/lib/report-markdown.js, test/lib/report.test.js, test/lib/report-markdown.test.js
 Acceptance: Report calculations accept full model references and OpenCode token fields without changing Claude output.
 
-- [ ] 10.1 Separate model aliases used for escalation from full model IDs used for display; add optional reasoning and single cache-write fields; preserve existing Claude records; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/lib/report.test.js`.
-- [ ] 10.2 Render host-appropriate token columns without inventing cache lifetimes and retain missing-data wording; add tagged rendering tests; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/lib/report-markdown.test.js test/lib/report.test.js`.
+- [x] 10.1 Separate model aliases used for escalation from full model IDs used for display; add optional reasoning and single cache-write fields; preserve existing Claude records; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/lib/report.test.js`.
+- [x] 10.2 Render host-appropriate token columns without inventing cache lifetimes and retain missing-data wording; add tagged rendering tests; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/lib/report-markdown.test.js test/lib/report.test.js`.
 
 ## 11. Read OpenCode session reports
 Story: opencode-reports

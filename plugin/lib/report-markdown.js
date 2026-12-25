@@ -40,23 +40,39 @@ function storyRow(r) {
   return [r.id, r.state, count(r.attempts), models, escalated, count(r.gateBlocks), count(r.flaky), duration(r.time)];
 }
 
-const FIELDS = ['input', 'output', 'cacheWrite5m', 'cacheWrite1h', 'cacheRead'];
-
-// usage: { modelId: { input, output, cacheWrite5m, cacheWrite1h, cacheRead } }. One row per model,
-// then a total row that sums them.
-function tokenRows(label, usage) {
-  const rows = [];
-  const sum = Object.fromEntries(FIELDS.map((k) => [k, 0]));
-  const entries = Object.entries(usage || {});
-  for (const [id, t] of entries) {
-    for (const k of FIELDS) sum[k] += (t && t[k]) || 0;
-    rows.push([label, id, ...FIELDS.map((k) => num((t && t[k]) || 0))]);
-  }
-  if (entries.length) rows.push([label, 'total', ...FIELDS.map((k) => num(sum[k]))]);
-  return rows;
+// Token columns as [field, heading]. The cache-lifetime columns appear only when the usage has
+// them; reasoning and the single cache write appear for usage without lifetimes.
+function tokenColumns(usage) {
+  const records = Object.values(usage || {});
+  const has = (...keys) => records.some((u) => keys.some((k) => u && u[k] !== undefined));
+  const lifetimes = has('cacheWrite5m', 'cacheWrite1h');
+  const single = !lifetimes || has('reasoning', 'cacheWrite');
+  return [
+    ['input', 'Input'],
+    ['output', 'Output'],
+    ...(single ? [['reasoning', 'Reasoning'], ['cacheWrite', 'Cache write']] : []),
+    ...(lifetimes ? [['cacheWrite5m', 'Cache write 5m'], ['cacheWrite1h', 'Cache write 1h']] : []),
+    ['cacheRead', 'Cache read'],
+  ];
 }
 
-const TOKEN_HEAD = ['Source', 'Model', 'Input', 'Output', 'Cache write 5m', 'Cache write 1h', 'Cache read'];
+// usage: { modelId: { input, output, cacheRead, and either cacheWrite5m, cacheWrite1h or
+// reasoning, cacheWrite } }. One row per model, then a total row that sums them. A count that no
+// record has is printed as missing.
+function tokenRows(label, usage, columns) {
+  const rows = [];
+  const sum = {};
+  const entries = Object.entries(usage || {});
+  const value = (v) => num(v === undefined ? MISSING : v);
+  for (const [id, t] of entries) {
+    for (const [k] of columns) {
+      if (t && t[k] !== undefined) sum[k] = (sum[k] || 0) + t[k];
+    }
+    rows.push([label, id, ...columns.map(([k]) => value(t && t[k]))]);
+  }
+  if (entries.length) rows.push([label, 'total', ...columns.map(([k]) => value(sum[k]))]);
+  return rows;
+}
 
 // context: MISSING, or { conductor, workers } with { calls, min, average } each.
 function contextSection(context) {
@@ -123,15 +139,13 @@ function render(report, {date} = {}) {
   }
 
   out.push('## Tokens', '');
+  const columns = tokenColumns(isWord(t.tokens) ? {} : t.tokens.all.usage);
+  const headings = columns.map(([, heading]) => heading);
   if (isWord(t.tokens)) {
     out.push(`Tokens: ${t.tokens} (no conductor session found).`);
   } else {
-    const rows = [
-      ...tokenRows('conductor', t.tokens.conductor.usage),
-      ...tokenRows('workers', t.tokens.workers.usage),
-      ...tokenRows('all', t.tokens.all.usage),
-    ];
-    if (rows.length) out.push(...table(TOKEN_HEAD, rows));
+    const rows = ['conductor', 'workers', 'all'].flatMap((k) => tokenRows(k, t.tokens[k].usage, columns));
+    if (rows.length) out.push(...table(['Source', 'Model', ...headings], rows));
     else out.push('No tokens recorded.');
   }
   out.push('');
@@ -142,8 +156,8 @@ function render(report, {date} = {}) {
   if (withUsage.length) {
     out.push('## Tokens per story', '');
     const rows = [];
-    for (const r of withUsage) rows.push(...tokenRows(r.id, r.usage));
-    out.push(...table(['Story', ...TOKEN_HEAD.slice(1)], rows), '');
+    for (const r of withUsage) rows.push(...tokenRows(r.id, r.usage, columns));
+    out.push(...table(['Story', 'Model', ...headings], rows), '');
   }
 
   const m = report.missing || {};

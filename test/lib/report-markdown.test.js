@@ -188,3 +188,31 @@ test('@drop-models-json render without a session says Tokens: missing', () => {
   const md = render(compute(base({stories: [story('a', false)]})), {date: DATE});
   assert.ok(md.includes('Tokens: missing'));
 });
+
+const openCode = (usage) => compute(base({
+  stories: [story('a')],
+  sessions: [session([worker('demo.a', 'sonnet', {modelRef: 'p/m#high', usage: {'p/m': usage}})])],
+}));
+
+test('@add-opencode-support render shows reasoning and one cache write, no cache lifetime', () => {
+  const md = render(openCode({input: 1000, output: 2, reasoning: 3, cacheWrite: 4, cacheRead: 5}), {date: DATE});
+  assert.ok(md.includes('| Source | Model | Input | Output | Reasoning | Cache write | Cache read |'));
+  assert.ok(md.includes('| Story | Model | Input | Output | Reasoning | Cache write | Cache read |'));
+  assert.match(md, /\| all \| total \| 1,000 \| 2 \| 3 \| 4 \| 5 \|/);
+  assert.match(md, /\| demo\.a \| p\/m \| 1,000 \| 2 \| 3 \| 4 \| 5 \|/);
+  assert.match(md, /\| demo\.a \| done \| 1 \| p\/m#high \|/);
+  assert.ok(!/Cache write (5m|1h)/.test(md));
+});
+
+test('@add-opencode-support render says missing for a count that was not recorded, not 0', () => {
+  const md = render(openCode({input: 1, output: 2, cacheRead: 0}), {date: DATE});
+  assert.match(md, /\| workers \| p\/m \| 1 \| 2 \| missing \| missing \| 0 \|/);
+  assert.match(md, /\| workers \| total \| 1 \| 2 \| missing \| missing \| 0 \|/);
+});
+
+test('@add-opencode-support render keeps the Claude token columns', () => {
+  const md = render(rich(), {date: DATE});
+  assert.ok(md.includes('| Source | Model | Input | Output | Cache write 5m | Cache write 1h | Cache read |'));
+  assert.ok(md.includes('| Story | Model | Input | Output | Cache write 5m | Cache write 1h | Cache read |'));
+  assert.ok(!md.includes('Reasoning'));
+});

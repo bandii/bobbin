@@ -411,3 +411,38 @@ test('@report compute: sums the split of the active time over sessions, null for
   assert.equal(compute(base({sessions: [timed([])]})).totals.split, null);
   assert.equal(compute(base({})).totals.split, 'missing');
 });
+
+// --- OpenCode records (@add-opencode-support) -------------------------------------------------
+
+const neutral = (input, output, reasoning, cacheWrite, cacheRead) => ({input, output, reasoning, cacheWrite, cacheRead});
+
+test('@add-opencode-support compute: aliases decide escalation, full references are shown', () => {
+  const ws = [
+    worker('demo.a', 'sonnet', {modelRef: 'zeta/small#high'}),
+    worker('demo.a', 'opus', {modelRef: 'alpha/large', start: '2026-12-19T10:10:00.000Z'}),
+  ];
+  const row = compute(base({stories: [story('a')], sessions: [session(ws)]})).rows[0];
+  assert.deepEqual(row.models, ['zeta/small#high', 'alpha/large']);
+  assert.equal(row.escalated, true);
+  // The same references with the same alias are not an escalation.
+  const same = ws.map((w) => ({...w, model: 'sonnet'}));
+  assert.equal(compute(base({stories: [story('a')], sessions: [session(same)]})).rows[0].escalated, false);
+});
+
+test('@add-opencode-support compute: reasoning and one cache write are summed without cache lifetimes', () => {
+  const ws = [worker('demo.a', 'sonnet', {usage: {'p/m': neutral(1, 2, 3, 4, 5)}})];
+  const r = compute(base({
+    stories: [story('a')],
+    sessions: [session(ws, {usage: {'p/m': neutral(10, 20, 30, 40, 50)}})],
+  }));
+  assert.deepEqual(r.totals.tokens.all.usage['p/m'], neutral(11, 22, 33, 44, 55));
+  assert.deepEqual(r.rows[0].usage['p/m'], neutral(1, 2, 3, 4, 5));
+});
+
+test('@add-opencode-support compute: an absent count stays absent, Claude records keep their fields', () => {
+  const claude = {input: 1, output: 2, cacheWrite5m: 3, cacheWrite1h: 4, cacheRead: 5};
+  const ws = [worker('demo.a', 'haiku', {usage: {c: claude, o: {input: 6}}})];
+  const r = compute(base({stories: [story('a')], sessions: [session(ws)]}));
+  assert.deepEqual(r.rows[0].usage, {c: claude, o: {input: 6}});
+  assert.deepEqual(r.rows[0].models, ['haiku']);
+});

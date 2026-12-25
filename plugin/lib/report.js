@@ -13,7 +13,8 @@ const epicStart = require('./epic-start.js');
 
 const MISSING = 'missing';
 const NOT_RECORDED = 'not recorded';
-const EMPTY = () => ({input: 0, output: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0});
+// Claude records have cacheWrite5m and cacheWrite1h; other hosts have reasoning and one cacheWrite.
+const USAGE_FIELDS = ['input', 'output', 'cacheWrite5m', 'cacheWrite1h', 'cacheRead', 'reasoning', 'cacheWrite'];
 
 function escapeRe(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -21,10 +22,13 @@ function escapeRe(s) {
 
 // --- usage -------------------------------------------------------------------------------------
 
+// A sum has only the fields that a source has, so an absent count never turns into 0.
 function addUsage(into, from) {
   for (const [model, u] of Object.entries(from || {})) {
-    const t = into[model] || (into[model] = EMPTY());
-    for (const k of Object.keys(t)) t[k] += (u && u[k]) || 0;
+    const t = into[model] || (into[model] = {});
+    for (const k of USAGE_FIELDS) {
+      if (u && typeof u[k] === 'number') t[k] = (t[k] || 0) + u[k];
+    }
   }
   return into;
 }
@@ -64,6 +68,8 @@ function waitedIn(sessions, a, b) {
 
 const percent = (n, d) => (d > 0 ? Math.round((n / d) * 100) : null);
 
+// A worker record has model (the alias, which ranks attempts) and may have modelRef (the full
+// model reference, which is shown instead of the alias).
 // data: { change, stories (parsed story groups), commits (Story: trailer values), worktrees (folder
 // names), sessions (findRuns records), known }.
 function compute(data) {
@@ -114,7 +120,7 @@ function compute(data) {
     }
     Object.assign(r, {
       attempts: attempts.length,
-      models: aliases,
+      models: attempts.map((w) => w.modelRef || w.model).filter(Boolean),
       escalated,
       gateBlocks: attempts.reduce((n, w) => n + (w.gateBlocks || 0), 0),
       flaky: recorded.length ? recorded.reduce((n, t) => n + (t.flaky || []).length, 0) : NOT_RECORDED,
