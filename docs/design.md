@@ -617,6 +617,35 @@ Its tests are in `test/export/`.
 
 The tested versions are OpenCode and `@opencode/plugin` 2.6.7. OpenCode V1 is not supported. The package opens no network connection of its own; see [what leaves your machine](privacy-and-safety.md#the-opencode-package).
 
+### Models and the host check
+
+`bobbin.yaml` keeps its aliases, and the order `haiku`, `sonnet`, `opus`, `fable` still decides which is stronger. A top-level `opencode.models` map gives each alias its OpenCode model:
+
+```yaml
+opencode:
+  models:
+    sonnet: anthropic/claude-sonnet-5-5#high
+    opus: anthropic/claude-opus-5-6#high
+```
+
+A reference is `provider/model#variant`, split at the first `/` and the last `#`; the variant is optional. Components cannot have their own map. Claude Code never resolves it. Matching aliases against model names was rejected, because names differ between providers.
+
+The tool `bobbin.host.check` (the model calls it `bobbin_host_check`) is the preflight of `/bobbin:setup`, `/bobbin:run` and the run step of `/bobbin:go`. It reads the host version, the hook, skills, MCP servers and models through the plugin API, and `bobbin.yaml` from the main checkout. It changes nothing, and it never switches the model of your session.
+
+| Finding | Result |
+|---|---|
+| OpenCode older than the tested version, or the version is unreadable | The run stops |
+| OpenCode newer than the tested version | A warning |
+| The hook `experimental.idle` is not registered | The run stops |
+| `bobbin.yaml` missing or not valid | The run stops |
+| An alias of `models`, at the top level or in a component, has no mapping | The run stops |
+| The mapped model or variant is not offered | The run stops |
+| An MCP server of `mcp` is not connected | A warning |
+
+A stop comes before any branch, worktree or worker. An alias that no role uses needs no mapping. When a model fails later, at dispatch, the run asks you as for [any failure](#10-failures-and-questions).
+
+The commands tell the model to call the check; no hook forces it. The conductor skill also checks the mappings before it starts.
+
 ### Publish the package
 
 The human publishes. No agent and no CI job does, because a publication cannot be fully undone.

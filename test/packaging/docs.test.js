@@ -5,6 +5,24 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 
+test('@add-opencode-support the documented opencode.models examples are valid', () => {
+  const root = path.join(__dirname, '..', '..');
+  const yaml = require('../../plugin/lib/vendor/js-yaml.js');
+  const {parseOpencode} = require('../../plugin/lib/opencode-models.js');
+  for (const rel of ['docs/quick-start.md', 'docs/design.md']) {
+    const markdown = fs.readFileSync(path.join(root, rel), 'utf8').replace(/\r\n/g, '\n');
+    const examples = [...markdown.matchAll(/^```yaml\n([\s\S]*?)^```/gm)]
+      .map(([, block]) => yaml.load(block))
+      .filter((data) => data.opencode);
+    assert.ok(examples.length > 0, `${rel} has no opencode.models example`);
+    for (const {opencode} of examples) {
+      const {models, errors} = parseOpencode(opencode);
+      assert.deepEqual(errors, [], rel);
+      assert.deepEqual(Object.keys(models).sort(), ['opus', 'sonnet'], rel);
+    }
+  }
+});
+
 test('@add-opencode-support every relative link and anchor in the docs exists', () => {
   const root = path.join(__dirname, '..', '..');
   const text = (file) => fs.readFileSync(file, 'utf8');

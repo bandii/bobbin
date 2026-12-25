@@ -51,9 +51,9 @@ Paths: export/opencode/index.ts, export/opencode/lib/host-check.js, export/openc
 Depends: model-config, native-inventory
 Acceptance: Setup and run preflight resolve every effective alias and fail before git changes on an unsupported host or model.
 
-- [ ] 6.1 Implement `bobbin.host.check` with version, hook, skill, MCP and model discovery; resolve effective aliases with `ctx.model.list()` and cover missing, unavailable and variant references with tagged tests; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/host-check.test.js`.
-- [ ] 6.2 Call preflight from setup, run and the go run step without changing the parent model; extend the tagged tests; verify with the command in 6.1.
-- [ ] 6.3 Document `opencode.models`, alias strength and preflight failures; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/packaging/docs.test.js` and check the configuration example by hand.
+- [x] 6.1 Implement `bobbin.host.check` with version, hook, skill, MCP and model discovery; resolve effective aliases with `ctx.model.list()` and cover missing, unavailable and variant references with tagged tests; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/host-check.test.js`.
+- [x] 6.2 Call preflight from setup, run and the go run step without changing the parent model; extend the tagged tests; verify with the command in 6.1.
+- [x] 6.3 Document `opencode.models`, alias strength and preflight failures; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/packaging/docs.test.js` and check the configuration example by hand.
 
 ## 7. Map worker permissions
 Story: worker-permissions

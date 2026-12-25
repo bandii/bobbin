@@ -1,12 +1,18 @@
 // The OpenCode entrypoint of Bobbin. It stays thin: the adapter logic is CommonJS in lib/.
-// No hook is registered yet.
 import {createRequire} from "node:module";
 import {Plugin} from "@opencode/plugin";
 
 const require = createRequire(import.meta.url);
 const {register} = require("./lib/registry.js");
+const {watchHooks, registerHostCheck} = require("./lib/host-check.js");
 
 export default Plugin.define({
   id: "bobbin",
-  setup: (ctx) => register(ctx),
+  setup: async (ctx) => {
+    // Register every hook through host.ctx: the host check sees only those. Until the verify gate is
+    // registered in "experimental.idle", the check refuses every run.
+    const host = watchHooks(ctx);
+    await register(host.ctx);
+    await registerHostCheck(host.ctx, host.hooks);
+  },
 });

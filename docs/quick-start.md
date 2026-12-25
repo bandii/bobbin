@@ -36,7 +36,7 @@ claude plugin install bobbin@bobbin
 
 ### OpenCode from a clone
 
-Support for [OpenCode](https://opencode.ai) V2 is not finished: the verify gate and the guards do not run there yet, so do not rely on it for real work. The steps below this section are for Claude Code.
+Support for [OpenCode](https://opencode.ai) V2 is not finished: the verify gate and the guards do not run there yet, so do not rely on it for real work. Without the gate, the [host check](#opencode-models) refuses to start a run. The steps below this section are for Claude Code.
 
 You need OpenCode 2.6.7, Git and Node.js 22.20 or newer. The package is not published yet, so load it from a clone:
 
@@ -66,6 +66,33 @@ Start a new OpenCode session. Bobbin registers:
 | Agent | `bobbin:bobbin-worker`, a subagent for the stories |
 
 It adds no primary agent. Your default agent and model stay as they are.
+
+### OpenCode models
+
+`bobbin.yaml` names models by alias: `haiku`, `sonnet`, `opus` or `fable`, from weakest to strongest. OpenCode needs to know which model each alias means. Add the map to `bobbin.yaml`:
+
+```yaml
+models: { worker: sonnet, escalator: opus, fixer: opus }   # the defaults
+opencode:
+  models:
+    sonnet: anthropic/claude-sonnet-5-5#high
+    opus: anthropic/claude-opus-5-6#high
+```
+
+- A value is `provider/model`, with an optional `#variant`. Use models that your OpenCode offers; `opencode models` lists them.
+- Map only the aliases that `models` uses, at the top level and in the components. With the defaults these are `sonnet` and `opus`.
+- The alias decides the strength, not the model behind it. So map `opus` to a stronger model than `sonnet`.
+- Claude Code ignores the map.
+
+`/bobbin:setup`, `/bobbin:run` and the run step of `/bobbin:go` check the host and the map first. A run stops before it creates a branch, worktree or worker when:
+
+| The check says | Do |
+|---|---|
+| OpenCode is older than 2.6.7 | Update OpenCode. A newer, untested version only warns |
+| the hook `experimental.idle` is not registered | The verify gate cannot run on this host, so Bobbin does not start |
+| an alias has no mapping | Add it under `opencode.models` |
+| OpenCode does not offer a model or variant | Correct the reference, or connect the provider in OpenCode |
+| `bobbin.yaml` is missing or not valid | Run `/bobbin:setup`, or fix the listed lines |
 
 ## 2. Set up your repository
 

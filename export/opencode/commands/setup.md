@@ -2,13 +2,15 @@
 description: Prepare this repository for Bobbin (checks, OpenSpec, bobbin.yaml, permissions)
 ---
 
-Run this command from the repository root. It checks the machine and the repository, fixes what the human agrees to, and ends with a summary. All checks come from one script, `generated/scripts/setup.js`. It prints one JSON line. Do not run any other check yourself; the one exception is `openspec version` in step 2 of section 2.
+Run this command from the repository root. It checks the machine and the repository, fixes what the human agrees to, and ends with a summary. The checks of the machine and the repository come from one script, `generated/scripts/setup.js`. It prints one JSON line. The checks of OpenCode itself come from the tool `bobbin_host_check`. Do not run any other check yourself; the one exception is `openspec version` in step 2 of section 2.
 
 Ask every question with the `question` tool. Run every command with the `shell` tool.
 
 ## 1. Check
 
-Collect the names of the MCP servers that this session has tools from (OpenCode names an MCP tool `<server>_<tool>`). Join them with commas. Use an empty value when the session has no such tool. Then run:
+First call the tool `bobbin_host_check`. It changes nothing. When `host.ok` is false, show `host.errors`, say that the host is unsupported and that `/bobbin:run` refuses to start on it, repeat this in the summary, and go on. Show `host.warnings`. Its other errors can wait: section 5 checks `bobbin.yaml` and the models.
+
+Then collect the names of the MCP servers that this session has tools from (OpenCode names an MCP tool `<server>_<tool>`). Join them with commas. Use an empty value when the session has no such tool. Then run:
 
 `node "{{BOBBIN_ROOT}}/generated/scripts/setup.js" check --servers <list>`
 
@@ -54,7 +56,7 @@ When `bobbinDir.gitignore` is false, run `node "{{BOBBIN_ROOT}}/generated/script
 - Present and valid with `config.warnings` (for example `unowned-file`): show each warning. Say that stories cannot change unowned files, and that adding them to a component's `paths` lets stories change them.
 - Present and invalid (`config.ok` is false): show `config.errors`. Do not overwrite the file.
 
-Model aliases: OpenCode resolves each alias of `models` (for example `sonnet` or `opus`) through the `opencode.models` map of `bobbin.yaml`, as `provider/model` with an optional `#variant`. When an alias in use has no mapping, propose one in chat. Only the approved scan flow may add it to `bobbin.yaml`.
+Model aliases: OpenCode resolves each alias of `models` (for example `sonnet` or `opus`) through the `opencode.models` map of `bobbin.yaml`, as `provider/model` with an optional `#variant`. After this step, call `bobbin_host_check` again. For each entry of `models` with `ok` false, show its `alias`, `ref` and `message`, and say that `/bobbin:run` stops before any branch until it is fixed. When an alias in use has no mapping, propose one in chat. Only the approved scan flow may add it to `bobbin.yaml`. Never change the model of your own session.
 
 ## 6. Permissions and MCP
 
