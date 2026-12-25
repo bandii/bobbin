@@ -55,6 +55,13 @@ full:
 #   escalator: takes over a story after the worker's retries are used up
 #   fixer:     repairs the epic branch when the full test run fails after a merge
 models: { worker: sonnet, escalator: opus, fixer: opus }
+
+# Opencode mappings
+opencode:
+  models:
+    sonnet: opencode-go/glm-5.3
+    opus: opencode-go/kimi-k3.1-pro
+
 # Attempts per story: 2 with the worker, then 1 with the escalator. Within one attempt, the worker
 # may fail its checks 3 times before that attempt counts as failed.
 retries: { worker: 2, escalator: 1, max_failed_verifications: 3 }
