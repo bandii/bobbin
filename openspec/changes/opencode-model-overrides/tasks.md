@@ -30,11 +30,11 @@ Acceptance: The preflight prefers direct roles and checks remaining aliases only
 
 ## 4. Dispatch roles and guide configuration
 Story: dispatch-models
-Paths: export/opencode/commands/run.md, export/opencode/commands/go.md, export/opencode/commands/setup.md, export/opencode/skills/conductor/SKILL.md, export/opencode/skills/bobbin-scan/SKILL.md
+Paths: export/opencode/commands/run.md, export/opencode/commands/go.md, export/opencode/commands/setup.md, export/opencode/skills/conductor/SKILL.md, export/opencode/skills/bobbin-scan/SKILL.md, test/export/prompts.test.js
 Depends: host-resolution
 Acceptance: The conductor uses role references first and records the attempt role, while setup and scan guide users toward direct role references.
 
-- [ ] 4.1 Update the OpenCode run, go and conductor prompts to select a role reference first and an effective alias reference second. Append `MODEL_ROLE: worker|escalator|fixer` to each worker brief. Preserve the existing component-fixer, retry roles and progress reporting. Verify the prompt diff by hand and run `node --test test/export/prompts.test.js test/export/prompt-fingerprints.test.js`.
+- [ ] 4.1 Update the OpenCode run, go and conductor prompts to select a role reference first and an effective alias reference second. Append `MODEL_ROLE: worker|escalator|fixer` to each worker brief. Add a tagged test to `test/export/prompts.test.js` that the conductor prompt names all three role lines. Preserve the existing component-fixer, retry roles and progress reporting. Verify the prompt diff by hand and run `node --test test/export/prompts.test.js test/export/prompt-fingerprints.test.js`.
 - [ ] 4.2 Update setup and scan guidance to propose role references first and legacy aliases second. Review all changed prompt twins and confirm that Claude needs no matching change. Verify the diff by hand and run `node --test test/export/prompts.test.js test/export/prompt-fingerprints.test.js`.
 
 ## 5. Document and integrate the OpenCode improvements
