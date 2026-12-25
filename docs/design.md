@@ -531,7 +531,7 @@ flowchart LR
 - **Planning skills:** a hook enforces the `skills.worker` list. No hook enforces `skills.planning`, because planning runs in your own session.
 - **Archive:** `archive-gate` checks only archive prompts that you type. It does not see an archive that the model starts, or `openspec archive` in a terminal. `/bobbin:go` runs the same check itself.
 
-The OpenCode package applies the same rules through [its permission hook](#worker-permissions), with a few limits of its own.
+The OpenCode package applies the `worker-guard` rules through [its permission hook](#worker-permissions), with a few limits of its own, and the `verify-gate` rules through [its idle hook](#verify-gate).
 
 We accept these gaps because workers need a shell and file tools to do their work. The real boundary is your own user account, plus the conductor's check of each story's diff against its `Paths`. Use Bobbin on your own machine.
 
@@ -676,6 +676,25 @@ Known limits, beside those of [section 13](#13-guards-and-their-limits):
 - **Shell:** the guard sees the commands that OpenCode's parser reports. A command that the parser does not report is not checked.
 - **A failed server list:** when OpenCode cannot list its MCP servers, every action with `_` in its name is denied, except `external_directory`.
 - **The host check** does not test this hook.
+
+### Verify gate
+
+The adapter registers the session hook `experimental.idle`. OpenCode runs it before a session goes idle, and input that the hook admits runs in the same execution. So a blocked worker goes on before your session gets its result. The gate acts only on the agent `bobbin:bobbin-worker`, and takes the decision of the shared [verify gate](../openspec/specs/verify-gate/spec.md): the session ID is the key of the counter in `.bobbin/gate/`, and the text of the last assistant message holds the result block.
+
+| When the worker finishes | The gate |
+|---|---|
+| The session still lists background work | Waits for the next idle |
+| `RESULT: done` and every check passes | Lets the worker go idle |
+| A check fails, or the result block is missing | Sends the reason to the same session, which goes on |
+| `RESULT: blocked` or `failed` | Lets the worker go idle |
+| The failed-verification budget is used up | Lets the worker go idle; the conductor counts the attempt as failed |
+| The gate itself fails | Sends the error and counts it against the budget |
+
+Two cases end the execution with an error instead, because the gate can neither check the work nor record a used-up budget: OpenCode cannot return the session, or the counter cannot be written or does not know the story after the budget is used up.
+
+The hook was chosen over watching session events, which can race the notification of the parent, and over a receipt of verified results, which adds state and a second protocol.
+
+The hook is registered only when OpenCode also offers the session calls `get`, `context` and `prompt`; otherwise the [host check](#models-and-the-host-check) refuses a run. A registration that succeeds does not prove that OpenCode runs the hook, so run the manual gate check after every OpenCode upgrade: a story with a failing test must send the failure back to its worker before your session gets a result.
 
 ### Publish the package
 

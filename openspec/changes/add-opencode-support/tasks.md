@@ -71,9 +71,9 @@ Paths: export/opencode/index.ts, export/opencode/lib/idle-gate.js, test/export/v
 Depends: native-inventory
 Acceptance: A failed OpenCode worker resumes before its parent can receive an unverified result.
 
-- [ ] 8.1 Implement `experimental.idle` registration and worker-event mapping; call the shared `gate.decide` with the OpenCode session ID and final message; add tagged tests for background work, other agents and missing hooks; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/verify-gate.test.js`.
-- [ ] 8.2 Resume blocked workers through `ctx.session.prompt` inside the hook and preserve pass, non-done and exhausted-budget outcomes; cover parent-notification ordering with tagged fake-context tests; verify with the command in 8.1.
-- [ ] 8.3 Document the idle gate, its privacy boundary and headless question behavior; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/packaging/docs.test.js test/packaging/publishing-info.test.js` and check the troubleshooting steps by hand.
+- [x] 8.1 Implement `experimental.idle` registration and worker-event mapping; call the shared `gate.decide` with the OpenCode session ID and final message; add tagged tests for background work, other agents and missing hooks; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/verify-gate.test.js`.
+- [x] 8.2 Resume blocked workers through `ctx.session.prompt` inside the hook and preserve pass, non-done and exhausted-budget outcomes; cover parent-notification ordering with tagged fake-context tests; verify with the command in 8.1.
+- [x] 8.3 Document the idle gate, its privacy boundary and headless question behavior; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/packaging/docs.test.js test/packaging/publishing-info.test.js` and check the troubleshooting steps by hand.
 
 ## 9. Guard archive prompt admission
 Story: archive-prompts

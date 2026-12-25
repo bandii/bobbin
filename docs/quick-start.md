@@ -36,7 +36,7 @@ claude plugin install bobbin@bobbin
 
 ### OpenCode from a clone
 
-Support for [OpenCode](https://opencode.ai) V2 is not finished: the verify gate and the guards do not run there yet, so do not rely on it for real work. Without the gate, the [host check](#opencode-models) refuses to start a run. The steps below this section are for Claude Code.
+Support for [OpenCode](https://opencode.ai) V2 is not finished: the archive gate and the report do not work there yet, and the [verify gate](design.md#verify-gate) is not yet proven on a real host. So do not rely on it for real work. The steps below this section are for Claude Code, except where [troubleshooting](#troubleshooting) names OpenCode.
 
 You need OpenCode 2.6.7, Git and Node.js 22.20 or newer. The package is not published yet, so load it from a clone:
 
@@ -180,6 +180,18 @@ Do: fix what it lists, such as unticked tasks, a leftover worktree or an unmerge
 **The report shows `missing`.**
 Sign: numbers in `/bobbin:report` read `missing`.
 Do: nothing can restore them. Claude Code deletes old session files, after 30 days by default. Save reports early with `/bobbin:report <change> --save`, and run it in the repository where the run happened.
+
+**An OpenCode worker goes on after it said it is done.**
+Sign: the worker's session receives `verify-gate (failed check 1 of 4)` with a failing step or a missing test tag.
+Do: nothing. The worker fixes it, or the gate tells it after the last check to finish with `RESULT: failed`, and the run counts the attempt as failed. `retries.max_failed_verifications` in `bobbin.yaml` sets the number of checks.
+
+**The OpenCode verify gate itself fails.**
+Sign: the worker's session receives `verify-gate failed and blocks to be safe`, followed by an error.
+Do: fix what the error names, such as a `.bobbin/` folder that cannot be written. Each such error counts as a failed check.
+
+**`opencode run` stops at a question.**
+Sign: a headless run, such as `opencode run "/bobbin:run add-csv-export"`, ends with a summary: the story, the stage, the reason and how to resume. Nobody can answer there, so it starts no further attempts.
+Do: start OpenCode in the repository and run `/bobbin:run add-csv-export` there, then answer the question. The branch, the worktrees and the parked lessons are kept.
 
 Still stuck? Open an issue on the [issue page](https://github.com/bandii/bobbin/issues).
 

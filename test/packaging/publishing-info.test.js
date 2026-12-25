@@ -39,6 +39,13 @@ test('@publishing-info the privacy file names the hooks and what it reads and se
   }
 });
 
+test('@add-opencode-support the privacy file says what the OpenCode idle hook reads and keeps', () => {
+  const section = read(PRIVACY_REL).split('## The OpenCode package')[1].split('\n## ')[0];
+  for (const name of ['experimental.idle', 'session ID', 'last assistant message', '.bobbin/gate/', 'model provider']) {
+    assert.ok(section.includes(name), `${PRIVACY_REL} does not name ${name} for OpenCode`);
+  }
+});
+
 test('@publishing-info no plugin or installer code opens a network connection', () => {
   const loads = /(?:\brequire\s*\(|\bimport\s*\(|\bfrom\s|\bimport\s)\s*["'`](?:node:)?(?:https?|http2|net|tls|dgram|dns)(?:\/[^"'`]*)?["'`]/;
   const files = [...jsFiles(path.join(ROOT, 'plugin')), ...jsFiles(path.join(ROOT, 'install'))];

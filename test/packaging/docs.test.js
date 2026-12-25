@@ -23,6 +23,18 @@ test('@add-opencode-support the documented opencode.models examples are valid', 
   }
 });
 
+test('@add-opencode-support the docs name the OpenCode idle gate and the headless stop', () => {
+  const root = path.join(__dirname, '..', '..');
+  const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+  for (const name of ['experimental.idle', 'bobbin:bobbin-worker', '.bobbin/gate/']) {
+    assert.ok(read('docs/design.md').includes(name), `docs/design.md does not name ${name}`);
+  }
+  const quickStart = read('docs/quick-start.md');
+  for (const name of ['opencode run', 'verify-gate failed and blocks to be safe', 'retries.max_failed_verifications']) {
+    assert.ok(quickStart.includes(name), `docs/quick-start.md does not name ${name}`);
+  }
+});
+
 test('@add-opencode-support every relative link and anchor in the docs exists', () => {
   const root = path.join(__dirname, '..', '..');
   const text = (file) => fs.readFileSync(file, 'utf8');

@@ -6,16 +6,18 @@ const require = createRequire(import.meta.url);
 const {register} = require("./lib/registry.js");
 const {watchHooks, registerHostCheck} = require("./lib/host-check.js");
 const {registerPermissionGuard} = require("./lib/permission-guard.js");
+const {registerIdleGate} = require("./lib/idle-gate.js");
 
 export default Plugin.define({
   id: "bobbin",
   setup: async (ctx) => {
-    // Register every hook through host.ctx: the host check sees only those. Until the verify gate is
-    // registered in "experimental.idle", the check refuses every run.
+    // Register every hook through host.ctx: the host check sees only those. Without the verify gate in
+    // "experimental.idle", the check refuses every run.
     const host = watchHooks(ctx);
     // The guard comes first: when it cannot be registered, there is no worker agent either.
     await registerPermissionGuard(host.ctx);
     await register(host.ctx);
+    await registerIdleGate(host.ctx);
     await registerHostCheck(host.ctx, host.hooks);
   },
 });

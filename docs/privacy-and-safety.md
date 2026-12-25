@@ -104,6 +104,8 @@ The data check and the license check of the SDK and the CLI are in [the design n
 
 **What the permission hook sees.** OpenCode passes it each permission request that its own rules do not already deny, from every session where the package is loaded: the session ID, the agent, the action, its resources (such as shell commands, file paths or URLs), details such as the input of an MCP tool, and the source of the call. When the agent is not a Bobbin worker, the hook leaves at once. For a worker it reads the action, the shell commands and skill IDs, and for other actions the names of your MCP servers; for skills and MCP tools also `bobbin.yaml`. It does not read the input of an MCP tool. It stores nothing and sends nothing. A denial returns a reason to the worker, which can name the git command, the skill or the tool.
 
+**What the idle hook sees.** OpenCode calls the hook `experimental.idle` before a session goes idle, in every session where the package is loaded. It passes the session ID and the list of background work. Without background work, the hook reads the session record through OpenCode's in-process API to learn the agent and the folder. When the agent is not a Bobbin worker, it stops there. For a worker it asks for the messages of that session and uses only the text of the last assistant message, then runs the story steps of `bobbin.yaml` with your rights. A failed check is stored in `.bobbin/gate/`: the count, the story ID and the reason, which can hold the end of a test's output. The same reason goes back into the worker's session, so your model provider receives it. The hook reads no other session's messages and opens no connection.
+
 ## What Bobbin blocks
 
 For Bobbin workers only:
@@ -115,7 +117,7 @@ For Bobbin workers only:
 
 In your own session, `archive-gate.js` stops an OpenSpec archive command that you type while the Bobbin run of the change is not finished.
 
-The [OpenCode package](#the-opencode-package) blocks the same git commands, MCP tools and skills, with [a permission hook](design.md#worker-permissions).
+The [OpenCode package](#the-opencode-package) blocks the same git commands, MCP tools and skills, with [a permission hook](design.md#worker-permissions), and the same unverified "done", with [an idle hook](design.md#verify-gate).
 
 These guards have gaps. Read [what they do not catch](design.md#13-guards-and-their-limits).
 
