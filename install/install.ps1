@@ -1,6 +1,7 @@
 # Bobbin installer bootstrap for Windows (PowerShell 5.1 or later).
 # Makes sure Git for Windows and Node.js are present, then hands over to install.js, which checks
-# and installs everything else. Options: --check (only report, change nothing), --yes (do not ask).
+# and installs everything else. Options: --check (only report, change nothing), --yes (do not ask),
+# --host claude|opencode|both (read by install.js).
 #
 # If script execution is blocked: powershell -ExecutionPolicy Bypass -File install\install.ps1
 
@@ -11,6 +12,14 @@ $Yes = ($args -contains '--yes') -or ($args -contains '-y')
 $Tested = Get-Content -Raw (Join-Path $Root 'plugin\tested-versions.json') | ConvertFrom-Json
 $MinNode = [version]$Tested.node
 $Problems = @()
+
+# A wrong --host value stops here, before anything is installed.
+for ($i = 0; $i -lt $args.Count; $i++) {
+    if ($args[$i] -ceq '--host' -and @('claude', 'opencode', 'both') -cnotcontains $args[$i + 1]) {
+        Write-Host 'Invalid --host value. Use --host claude, --host opencode or --host both. Nothing was changed.'
+        exit 2
+    }
+}
 
 function Update-SessionPath {
     $machine = [Environment]::GetEnvironmentVariable('Path', 'Machine')

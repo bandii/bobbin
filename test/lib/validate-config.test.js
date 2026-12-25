@@ -325,6 +325,66 @@ test('@component-fixer an inherited or different fixer gives no warning', () => 
   assert.deepEqual(validateConfig(withFixer('sonnet', 'haiku'), opts({trackedFiles: null})).warnings, []);
 });
 
+// --- opencode model map -------------------------------------------------------------------------
+
+test('@add-opencode-support a partial map is valid and the roles keep their aliases', () => {
+  const data = minimal({
+    models: {worker: 'sonnet'},
+    opencode: {models: {sonnet: 'anthropic/claude-sonnet-5-5#high'}},
+  });
+  const r = validateConfig(data, opts({trackedFiles: null}));
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.warnings, []);
+  assert.deepEqual(r.config.models, {worker: 'sonnet', escalator: 'opus', fixer: 'opus'});
+  assert.deepEqual(r.config.components.app.models, r.config.models);
+  assert.deepEqual(r.config.opencode.models, {
+    sonnet: {
+      ref: 'anthropic/claude-sonnet-5-5#high',
+      provider: 'anthropic',
+      model: 'claude-sonnet-5-5',
+      variant: 'high'
+    },
+  });
+});
+
+test('@add-opencode-support a config without the map is valid and keeps the Claude defaults', () => {
+  const r = validateConfig(minimal(), opts({trackedFiles: null}));
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.config.opencode, {models: {}});
+  assert.deepEqual(r.config.models, {worker: 'sonnet', escalator: 'opus', fixer: 'opus'});
+});
+
+test('@add-opencode-support the example map passes through', () => {
+  const r = validateConfig(example(), opts());
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(Object.keys(r.config.opencode.models), ['sonnet', 'opus']);
+});
+
+test('@add-opencode-support an invalid map fails the config', () => {
+  const r = validateConfig(minimal({
+    opencode: {
+      models: {opus: 'opus', 'gpt-4': 'openai/gpt-4'},
+      agent: 'x'
+    }
+  }), opts({trackedFiles: null}));
+  assert.equal(r.ok, false);
+  assert.deepEqual(codes(r.errors), ['bad-opencode', 'bad-model-ref', 'unknown-model']);
+});
+
+test('@add-opencode-support a full reference is still not a role alias', () => {
+  const r = validateConfig(minimal({models: {worker: 'openai/gpt-4'}}), opts({trackedFiles: null}));
+  assert.deepEqual(codes(r.errors), ['unknown-model']);
+});
+
+test('@add-opencode-support a component opencode map fails as top-level only', () => {
+  const data = minimal();
+  data.components.app.opencode = {models: {sonnet: 'a/b'}};
+  const r = validateConfig(data, opts({trackedFiles: null}));
+  assert.deepEqual(codes(r.errors), ['component-opencode']);
+  assert.match(r.errors[0].message, /top-level only/);
+  assert.deepEqual(r.warnings, []);
+});
+
 // --- 2.5 notes and checkConfig ---------------------------------------------------------------
 
 test('notes pointer to a missing file fails and names the file', () => {

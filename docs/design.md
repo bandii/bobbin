@@ -109,6 +109,8 @@ flowchart TB
 
 The scripts in `plugin/scripts/` are helpers for these parts, not a command line for users. Each call prints its result and exits. All plugin code is plain Node.js without npm dependencies, so it runs the same on Windows, macOS and Linux.
 
+These are the parts of the Claude Code plugin, which is the baseline. [OpenCode](#16-the-opencode-package) gets a separate package.
+
 Spec: [plugin-packaging](../openspec/specs/plugin-packaging/spec.md)
 
 ## 3. Where the state lives
@@ -483,7 +485,7 @@ A failed check that the worker fixes itself in the same attempt is not friction 
 
 Drafts wait in `.bobbin/lessons/` until you answer. They never block the archive.
 
-**Reports.** `/bobbin:report <change>` shows attempts, models, tokens and time per story and for the run. Bobbin keeps no log. The numbers come from Claude Code's transcripts, `tasks.md` and git.
+**Reports.** `/bobbin:report <change>` shows attempts, models, tokens and time per story and for the run. Bobbin keeps no log. The numbers come from Claude Code's transcripts, `tasks.md` and git. The OpenCode package reads [its own host's sessions](#session-reports) instead.
 
 - `--save` writes `bobbin-report.md` into the change folder. Save it before the archive, because the report needs `tasks.md` in its place.
 - Claude Code deletes old transcripts, after 30 days by default. The report then says what is missing.
@@ -529,6 +531,8 @@ flowchart LR
 - **Planning skills:** a hook enforces the `skills.worker` list. No hook enforces `skills.planning`, because planning runs in your own session.
 - **Archive:** `archive-gate` checks only archive prompts that you type. It does not see an archive that the model starts, or `openspec archive` in a terminal. `/bobbin:go` runs the same check itself.
 
+The OpenCode package applies the `worker-guard` rules through [its permission hook](#worker-permissions), with a few limits of its own, and the `verify-gate` rules through [its idle hook](#verify-gate). It takes the `archive-gate` decision in [its prompt hook](#archive-gate), which replaces a blocked prompt instead of rejecting it.
+
 We accept these gaps because workers need a shell and file tools to do their work. The real boundary is your own user account, plus the conductor's check of each story's diff against its `Paths`. Use Bobbin on your own machine.
 
 Specs: [worker-guard](../openspec/specs/worker-guard/spec.md), [verify-gate](../openspec/specs/verify-gate/spec.md), [archive-gate](../openspec/specs/archive-gate/spec.md)
@@ -564,7 +568,7 @@ claude plugin validate plugin        check the plugin
 - `plugin/tested-versions.json` names the tested OpenSpec version and the minimum Node.js version.
 - The reasons behind each past change are in its `design.md` under [`openspec/changes/archive/`](../openspec/changes/archive/).
 - **CI.** CI runs on every pull request and on `master`. It runs all tests once on Linux, and on Windows and macOS only the tests that depend on the OS. Mark such a test in its name: `[windows]`, `[posix]` (Linux and macOS) or `[any-os]`; `[windows]` and `[posix]` tests must also skip themselves on the wrong OS.
-- **Release.** To release, raise `version` in `plugin/.claude-plugin/plugin.json`, merge to `master`, wait for CI to pass, then run `claude plugin tag plugin --push`. This creates a draft release on GitHub; publish it there.
+- **Release.** To release, raise `version` in `plugin/.claude-plugin/plugin.json`, and the same version in the [OpenCode package](#publish-the-package). Merge to `master`, wait for CI to pass, then run `claude plugin tag plugin --push`. This creates a draft release on GitHub; publish it there.
 
 ### Third-party tools
 
@@ -575,6 +579,7 @@ Before Bobbin uses, bundles or installs a third-party tool, check two things and
 **License.** The test depends on how the tool arrives:
 
 - **Bundled into `plugin/`**: the license must allow us to ship it under MIT. Keep the license text next to the file.
+- **An npm dependency of the [OpenCode package](#16-the-opencode-package)**: the same test as for a bundled file, for it and for everything it pulls in.
 - **A separate program the user installs**: it must be free to use without constraints. Copyleft passes, because it limits what you redistribute, not your right to run the program. Source-available or field-of-use limited licenses do not pass.
 
 A tool that fails either test does not go in on an agent's judgement. Ask.
@@ -587,8 +592,180 @@ A tool that fails either test does not go in on an agent's judgement. Ask.
 | Node.js | Runs every plugin script | None | MIT |
 | [memsearch](https://github.com/zilliztech/memsearch) | Optional. The installer only names it; Bobbin never installs it | As a Claude Code plugin it stores memories locally (Milvus Lite, local ONNX embeddings) and summarizes with the host model. A remote service (Zilliz Cloud, OpenAI and other embedding APIs, reranking) is used only if the user configures one. No telemetry is stated | MIT |
 | [Compound Engineering](https://github.com/EveryInc/compound-engineering-plugin) | Optional. The installer only names it; Bobbin never installs it | Its PRIVACY.md says the package holds no telemetry or analytics code and uploads nothing by itself. Data leaves through the host tool or an integration the user invokes (Context7, Proof) | MIT |
-| npm registry | Only the download of OpenSpec | A download request | n/a |
+| [`@opencode/plugin`](https://github.com/anomalyco/opencode) 2.6.7 | The only npm dependency of the OpenCode package: its adapter uses the SDK's in-process host APIs | Bobbin adds no analytics or reporting. Installing the package creates npm download requests | MIT. The packages it pulls in, per the lockfile: MIT, Apache-2.0, ISC, BSD, BlueOak-1.0.0, 0BSD, CC0-1.0, CC-BY-3.0 (a data package) and one "AFL-2.1 OR BSD-3-Clause". Check them again before the first publication |
+| [OpenCode CLI](https://github.com/anomalyco/opencode) (`@opencode/cli`) 2.6.7 | The host of the OpenCode package, and the manual loading check | Its telemetry and model traffic are user settings, as with Claude Code. Bobbin does not change them | MIT |
+| npm registry | The download of OpenSpec and of the OpenCode SDK | A download request | n/a |
 
 Claude Code is the host, not a third party: the user chose it when they installed it. Its own telemetry and error reporting are the user's to configure.
 
-Bobbin has no npm dependencies, so nothing but js-yaml ships inside it. Keep it that way: a new dependency is a decision, not a convenience.
+The Claude plugin has no npm dependencies, so nothing but js-yaml ships inside it. The OpenCode package has one, the SDK. Keep it that way: a new dependency is a decision, not a convenience.
+
+## 16. The OpenCode package
+
+`export/opencode/` is the npm package `@bandii/bobbin` for OpenCode V2. The Claude plugin in `plugin/` stays the baseline. The export is built from it, and nothing in `plugin/` refers to the export.
+
+| In `export/opencode/` | Holds |
+|---|---|
+| `package.json`, `package-lock.json` | The manifest, with the same version as the Claude plugin, and the pinned SDK |
+| `index.ts` | The entrypoint, the only file that imports the SDK. It stays thin |
+| `lib/` | The adapter logic, in CommonJS, so `node:test` runs it without an npm install |
+| `commands/`, `skills/`, `agents/` | OpenCode's own prompts |
+| `generated/` | A copy of `plugin/lib/`, `plugin/scripts/` and `plugin/tested-versions.json`, made when packing. Not in git. Never edit it |
+| `tested-versions.json` | The tested `opencode` and SDK versions. OpenSpec and Node.js versions come from the plugin's file |
+
+Its tests are in `test/export/`.
+
+**Why a separate package.** Each host installs only its own parts. `plugin/` needs no `package.json` and no npm install. A change to shared code goes into `plugin/`, and packing copies it.
+
+The tested versions are OpenCode and `@opencode/plugin` 2.6.7. OpenCode V1 is not supported. The package opens no network connection of its own; see [what leaves your machine](privacy-and-safety.md#the-opencode-package).
+
+### Models and the host check
+
+`bobbin.yaml` keeps its aliases, and the order `haiku`, `sonnet`, `opus`, `fable` still decides which is stronger. A top-level `opencode.models` map gives each alias its OpenCode model:
+
+```yaml
+opencode:
+  models:
+    sonnet: anthropic/claude-sonnet-5-5#high
+    opus: anthropic/claude-opus-5-6#high
+```
+
+A reference is `provider/model#variant`, split at the first `/` and the last `#`; the variant is optional. Components cannot have their own map. Claude Code never resolves it. Matching aliases against model names was rejected, because names differ between providers.
+
+The tool `bobbin.host.check` (the model calls it `bobbin_host_check`) is the preflight of `/bobbin:setup`, `/bobbin:run` and the run step of `/bobbin:go`. It reads the host version, the two hooks, skills, MCP servers and models through the plugin API, and `bobbin.yaml` from the main checkout. It changes nothing, and it never switches the model of your session.
+
+| Finding | Result |
+|---|---|
+| OpenCode older than the tested version, or the version is unreadable | The run stops |
+| OpenCode newer than the tested version | A warning |
+| The hook `experimental.idle` is not registered | The run stops |
+| The permission hook `evaluate` is missing or not registered | The run stops |
+| `bobbin.yaml` missing or not valid | The run stops |
+| An alias of `models`, at the top level or in a component, has no mapping | The run stops |
+| The mapped model or variant is not offered | The run stops |
+| An MCP server of `mcp` is not connected | A warning |
+
+A stop comes before any branch, worktree or worker. An alias that no role uses needs no mapping. When a model fails later, at dispatch, the run asks you as for [any failure](#10-failures-and-questions).
+
+The commands tell the model to call the check; no hook forces it. The conductor skill also checks the mappings before it starts.
+
+### Worker permissions
+
+The adapter registers the permission hook `evaluate` and applies the [`worker-guard` rules](#13-guards-and-their-limits) there, only for the agent `bobbin:bobbin-worker`. Your session and other agents are not restricted. The hook can only deny. It was chosen over tool hooks because it gets the agent, the action and a way to deny in one place.
+
+| Action | What the guard checks | When the check itself fails |
+|---|---|---|
+| `shell` | Each command OpenCode reads out of the shell line, with the shared git rules | The call passes |
+| `skill` | The skill ID: never a `bobbin:` skill, and with `skills.worker` only a listed one | Denied |
+| An MCP tool | The `mcp` list | Denied |
+
+`bobbin.yaml` comes from the main checkout, so a worker cannot loosen its own limits.
+
+OpenCode names the action of an MCP tool `<server>_<tool>`. In both parts, every character other than a letter, a digit, `_` or `-` becomes `_`. The guard takes an action as an MCP tool when it starts with the name of an MCP server that OpenCode lists.
+
+| `mcp` entry | Action | Result |
+|---|---|---|
+| `context7` | `context7_query-docs` | Allowed: every tool of the server |
+| `github/get_file_contents` | `github_get_file_contents` | Allowed |
+| `github/get_file_contents` | `github_create_issue` | Denied |
+| `my.server/read.file` | `my_server_read_file` | Allowed |
+
+Known limits, beside those of [section 13](#13-guards-and-their-limits):
+
+- **MCP names can be ambiguous**, because `_` also separates server and tool. Server `a` with tool `b_c` and server `a_b` with tool `c` give the same action `a_b_c`. A server entry takes the longest server name that fits, so `a` does not allow the tools of `a_b`. A tool entry allows its action name, whichever server it comes from. Two servers whose names differ only in replaced characters, such as `a.b` and `a_b`, cannot be told apart.
+- **MCP resources:** OpenCode's own tools that list and read MCP resources are not MCP tools, so the `mcp` list does not limit them.
+- **Shell:** the guard sees the commands that OpenCode's parser reports. A command that the parser does not report is not checked.
+- **A failed server list:** when OpenCode cannot list its MCP servers, every action with `_` in its name is denied, except `external_directory`.
+- **The host check** refuses a run when this hook is not registered. It cannot tell whether OpenCode runs it.
+
+### Setup
+
+`/bobbin:setup` calls the tool `bobbin.host.setup` (`bobbin_host_setup`). It runs the shared `checkSetup` of the plugin and passes it OpenCode's own skill check, init command and permission rules, so no Claude Code folder or setting is read. The result adds the host check, the model mappings and the MCP servers. The tool changes nothing. It is an in-process tool, not a script, because skills, MCP servers and models come from the plugin API.
+
+| Check | OpenCode |
+|---|---|
+| OpenSpec skills | OpenCode lists both `openspec-propose` and `openspec-archive-change` |
+| Init command | `openspec init --tools opencode --scope global --no-animation --no-copilot-cloud` |
+| Node.js | The version of the `node` command, not of the runtime that runs the plugin |
+| MCP servers | The connected servers of OpenCode's registry |
+| Permission rules | Ordered V2 objects: `edit` in `.bobbin/worktrees/`, `shell` for `cd`, `node`, `git` and the test programs, `external_directory` for the package folder, then the `mcp` and `skills` entries |
+
+A rule counts as present when the last rule that matches it, in these files and in this order, allows it: `opencode.json` and `opencode.jsonc` in `$XDG_CONFIG_HOME/opencode` (or `~/.config/opencode`), then in the repository root, then in its `.opencode/`. Only their top-level `permissions` list is read. So rules under an agent, rules from other sources and OpenCode's built-in defaults are not counted, and a rule can show as missing although OpenCode allows the call. Setup writes none of these files.
+
+### Verify gate
+
+The adapter registers the session hook `experimental.idle`. OpenCode runs it before a session goes idle, and input that the hook admits runs in the same execution. So a blocked worker goes on before your session gets its result. The gate acts only on the agent `bobbin:bobbin-worker`, and takes the decision of the shared [verify gate](../openspec/specs/verify-gate/spec.md): the session ID is the key of the counter in `.bobbin/gate/`, and the text of the last assistant message holds the result block.
+
+| When the worker finishes | The gate |
+|---|---|
+| The session still lists background work | Waits for the next idle |
+| `RESULT: done` and every check passes | Lets the worker go idle |
+| A check fails, or the result block is missing | Sends the reason to the same session, which goes on |
+| `RESULT: blocked` or `failed` | Lets the worker go idle |
+| The failed-verification budget is used up | Lets the worker go idle; the conductor counts the attempt as failed |
+| The gate itself fails | Sends the error and counts it against the budget |
+
+Two cases end the execution with an error instead, because the gate can neither check the work nor record a used-up budget: OpenCode cannot return the session, or the counter cannot be written or does not know the story after the budget is used up.
+
+The hook was chosen over watching session events, which can race the notification of the parent, and over a receipt of verified results, which adds state and a second protocol.
+
+The hook is registered only when OpenCode also offers the session calls `get`, `context` and `prompt`; otherwise the [host check](#models-and-the-host-check) refuses a run. A registration that succeeds does not prove that OpenCode runs the hook, so run the manual gate check after every OpenCode upgrade: a story with a failing test must send the failure back to its worker before your session gets a result.
+
+### Archive gate
+
+The adapter registers the session hook `prompt`, which OpenCode runs before it admits a prompt to a session. The hook has no way to reject a prompt. So the gate takes the shared [archive-gate](../openspec/specs/archive-gate/spec.md) decision and, when it blocks, **replaces** the prompt instead:
+
+- the text becomes an ordinary instruction that lists the reasons and forbids archiving;
+- the attached skill `openspec-archive-change` is removed, so the replacement cannot start the archive;
+- the metadata marks the prompt as blocked by `archive-gate`.
+
+Other attachments stay. An allowed prompt, and any other prompt, passes unchanged. When the check itself fails, the prompt is replaced too.
+
+| The hook receives | For example | The change checked |
+|---|---|---|
+| The typed command | `/openspec-archive-change add-upload`, `/opsx/archive add-upload`, `/opsx:archive` or `/opsx-archive` | As in Claude Code |
+| The text of OpenSpec's command file, which OpenCode puts in place of `/opsx-archive add-upload` | `Archive a completed change in the experimental workflow. …` | The one on its line `**Provided arguments**:` |
+| Any text with the archive skill attached | `archive add-upload`, with `openspec-archive-change` | The active change that the text names; else as for a command without a name |
+
+This is replacement, not a native rejection: your session still runs, and you see the instruction where your prompt was. The limits:
+
+- An edited command file, or another command of your own that archives, is not recognized when its text does not begin like OpenSpec's.
+- The hook sees prompts only. It does not see an archive that the model starts, a skill that it loads itself, or `openspec archive` in a terminal or in OpenCode's shell mode.
+- A registration that succeeds does not prove that OpenCode runs the hook. After every OpenCode upgrade, submit an archive prompt for an unfinished change and check that nothing is archived.
+
+### Session reports
+
+`/bobbin:report <change> [--save]` needs no model step in OpenCode. The adapter computes the report and adds it to your session as a synthetic message. With `--save` it writes the same `bobbin-report.md` as in Claude Code. An unknown change lists the known ones, and an error is shown in place of the report.
+
+The data comes from OpenCode's in-process session API. The adapter pages through `ctx.session.list`, keeps the sessions of the main checkout and its subfolders, and reads their messages with `ctx.session.context`. It reads no Claude Code transcript and never opens OpenCode's database: the API is the stable part for the tested version, and the storage is not. The calculations and the layout are the shared [run-report](../openspec/specs/run-report/spec.md) ones.
+
+| In the report | Comes from |
+|---|---|
+| Conductor sessions | A session with `/bobbin:run <change>`, with `epic.js start <change>`, or with `/bobbin:go <change>` and the conductor skill loaded |
+| Workers and attempts | Child sessions of a conductor with the agent `bobbin:bobbin-worker`, and their `STORY:` and `RESULT:` lines |
+| Failed verifications | The messages of the verify gate in the worker's session |
+| Models | The full reference of each attempt. The alias behind it, from `opencode.models`, decides what counts as escalation |
+| Test runs, fix stories, questions | The `shell` calls of the scripts, the background notifications and the `question` calls |
+| Times | The times of the messages and tool calls |
+
+The token columns are input, output, reasoning, cache write and cache read, as OpenCode records them. OpenCode has one cache-write count, so no cache lifetime is shown. A count that no message records reads `missing`, not 0.
+
+**Missing history.** When OpenCode returns no session of the run, the numbers from sessions read `missing`; state and the done count still come from `tasks.md` and git. The report names sessions it could not read, and compacted ones: OpenCode returns the messages since the last compaction only, so what happened before it is not counted.
+
+Known limits:
+
+- A run in Claude Code does not show in an OpenCode report, and the reverse.
+- When two aliases map to the same model, an attempt counts as the weaker one, so that escalation does not show.
+- The fixtures of the tests follow the message forms of OpenCode 2.6.7. Check a saved report against the host sessions after every OpenCode upgrade.
+
+### Publish the package
+
+The human publishes. No agent and no CI job does, because a publication cannot be fully undone.
+
+1. Raise the version in `plugin/.claude-plugin/plugin.json`, `export/opencode/package.json` and `export/opencode/package-lock.json`. A test fails when they differ.
+2. Run `npm pack` in `export/opencode/` and check the file list.
+3. Run `npm publish --access public` in `export/opencode/`.
+
+Before the first publication, check the licenses of the SDK's dependencies and run `npm audit`.
+
+Until the first publication, OpenCode users load the package from a clone. They run `npm ci` and `node scripts/prepack.js` in `export/opencode/` and name that folder in their OpenCode configuration.

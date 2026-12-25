@@ -1,0 +1,488 @@
+'use strict';
+// /bobbin:report of OpenCode. Reads the sessions of the repository through the session API, turns
+// them into the records that the shared report reads from Claude Code, and answers in the session
+// without a model step. It reads no Claude transcript and no OpenCode database. Behavior: the
+// requirement "OpenCode session reports".
+const fs = require('fs');
+const path = require('path');
+const R = require('../generated/lib/report.js');
+const {render} = require('../generated/lib/report-markdown.js');
+const {mainCheckout} = require('../generated/lib/git.js');
+const {normalizePath} = require('../generated/lib/paths.js');
+const {checkConfig} = require('../generated/lib/validate-config.js');
+const {ALIASES} = require('../generated/lib/models.js');
+
+const ROOT = path.join(__dirname, '..');
+const COMMAND = 'bobbin:report';
+const WORKER = 'bobbin:bobbin-worker';
+const PAGE = 100;
+const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const USAGE = 'usage: /bobbin:report <change> [--save]';
+
+const TEXTS = {
+  contextAdvice: 'Turn off plugins and MCP servers that this run does not need in your OpenCode configuration, then start a new session for the next run.',
+  cleanupNote: 'The report reads only the sessions that OpenCode still returns. State, done count and the fix-story floor still come from `tasks.md` and git.',
+};
+
+const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// --- messages ---------------------------------------------------------------------------------
+
+// Milliseconds, or null.
+const stamp = (value) => {
+  if (value === undefined || value === null) return null;
+  const ms = new Date(value).getTime();
+  return Number.isFinite(ms) ? ms : null;
+};
+const created = (message) => stamp(message.time?.created);
+const iso = (ms) => (ms === null ? null : new Date(ms).toISOString());
+
+const textOf = (parts) => (parts ?? []).filter((p) => p.type === 'text').map((p) => p.text).join('\n');
+const messageText = (m) => (m.type === 'assistant' ? textOf(m.content) : typeof m.text === 'string' ? m.text : '');
+const toolsOf = (m) => (m.type === 'assistant' ? (m.content ?? []).filter((p) => p.type === 'tool') : []);
+const commandOf = (tool) => (tool.name === 'shell' && typeof tool.state?.input?.command === 'string'
+  ? tool.state.input.command : '');
+// The notification of a background shell command or subagent.
+const isNotice = (m) => m.type === 'synthetic'
+  && (['shell', 'subagent', 'codemode'].includes(m.metadata?.source) || messageText(m).startsWith('<background-result'));
+
+const reference = (model) => {
+  if (!model?.providerID || !model?.id) return null;
+  const variant = model.variant && model.variant !== 'default' ? `#${model.variant}` : '';
+  return `${model.providerID}/${model.id}${variant}`;
+};
+
+// { start, end, usage, context, compacted } of one session. A count that no message records stays out.
+function summarize(messages) {
+  const usage = {};
+  const context = {calls: 0, min: null, sum: 0};
+  const stamps = [];
+  for (const m of messages) {
+    for (const t of [created(m), stamp(m.time?.completed)]) if (t !== null) stamps.push(t);
+    if (m.type !== 'assistant' || !m.tokens || !m.model) continue;
+    const {input, output, reasoning, cache} = m.tokens;
+    const counts = {input, output, reasoning, cacheWrite: cache?.write, cacheRead: cache?.read};
+    const into = usage[`${m.model.providerID}/${m.model.id}`] ??= {};
+    for (const [key, n] of Object.entries(counts)) {
+      if (typeof n === 'number') into[key] = (into[key] ?? 0) + n;
+    }
+    const prompt = [input, cache?.read, cache?.write].filter((n) => typeof n === 'number');
+    if (!prompt.length) continue;
+    const size = prompt.reduce((a, b) => a + b, 0);
+    context.calls++;
+    context.sum += size;
+    context.min = context.min === null ? size : Math.min(context.min, size);
+  }
+  return {
+    start: iso(stamps.length ? Math.min(...stamps) : null),
+    end: iso(stamps.length ? Math.max(...stamps) : null),
+    usage,
+    context,
+    compacted: messages.some((m) => m.type === 'compaction'),
+  };
+}
+
+// --- finding conductor sessions ----------------------------------------------------------------
+
+// Matches the text that a Bobbin command puts into its session: the line of the prompt file that holds
+// the arguments, or the typed command.
+function commandPattern(root, name) {
+  const lines = fs.readFileSync(path.join(root, 'commands', `${name}.md`), 'utf8').split(/\r?\n/);
+  const line = lines.find((l) => l.includes('$ARGUMENTS'));
+  const forms = [`^\\s*/bobbin:${name}[ \\t]+([^\\n]*)`];
+  if (line) {
+    const [before, after] = line.split('$ARGUMENTS').map((part) => escapeRe(part).replace(/\\\{\\\{BOBBIN_ROOT\\\}\\\}/g, '.*'));
+    forms.push(`${before}([^\\n]*?)${after}`);
+  }
+  return forms.map((form) => new RegExp(form, 'm'));
+}
+
+function namesChange(message, patterns, change) {
+  if (message.type !== 'user') return false;
+  const text = messageText(message);
+  return patterns.some((p) => p.exec(text)?.[1].trim().split(/\s+/)[0] === change);
+}
+
+const loadsConductor = (m) => (m.type === 'skill' && /(^|:)conductor$/.test(m.skill ?? m.name ?? ''))
+  || toolsOf(m).some((t) => t.name === 'skill' && /(^|:)conductor$/.test(t.state?.input?.id ?? ''));
+
+// Index of the first message that shows a run of the change, or -1. /bobbin:go counts only when the
+// session also loaded the conductor; the start call of the epic script counts on its own.
+function matchIndex(messages, change, patterns) {
+  const starts = new RegExp(`\\bepic\\.js["']?\\s+start\\s+["']?${escapeRe(change)}(?![A-Za-z0-9._-])`);
+  const conducted = messages.some(loadsConductor);
+  return messages.findIndex((m) => namesChange(m, patterns.run, change)
+    || (conducted && namesChange(m, patterns.go, change))
+    || toolsOf(m).some((t) => starts.test(commandOf(t))));
+}
+
+// --- workers ----------------------------------------------------------------------------------
+
+const ofChange = (id, change) => id === change || id.startsWith(`${change}.`);
+const storyLines = (text) => [...String(text).matchAll(/^STORY: (\S+)[ \t]*\r?$/gm)].map((m) => m[1]);
+
+// The weakest alias that maps to the model, or null.
+function aliasOf(model, mapped) {
+  return ALIASES.find((alias) => {
+    const entry = mapped[alias];
+    return entry && entry.provider === model?.providerID && entry.model === model?.id
+      && (entry.variant ?? 'default') === (model.variant ?? 'default');
+  }) ?? null;
+}
+
+function workerRecord(info, messages, change, mapped) {
+  const brief = messageText(messages.find((m) => m.type === 'user' || m.type === 'synthetic') ?? {});
+  const final = messageText(messages.findLast((m) => m.type === 'assistant' && textOf(m.content).trim()) ?? {type: 'none'});
+  const fromFinal = storyLines(final);
+  const story = storyLines(brief).find((s) => ofChange(s, change))
+    ?? fromFinal.filter((s) => ofChange(s, change)).pop() ?? fromFinal.pop() ?? null;
+  const model = messages.find((m) => m.type === 'assistant' && m.model)?.model ?? info.model;
+  return {
+    id: info.id,
+    story,
+    result: [...final.matchAll(/^RESULT:\s*(done|failed|blocked)\b/gm)].pop()?.[1] ?? 'none',
+    gateBlocks: messages.filter((m) => m.type === 'user' && messageText(m).startsWith('verify-gate (failed check')).length,
+    model: aliasOf(model, mapped),
+    modelRef: reference(model),
+    ...summarize(messages),
+  };
+}
+
+// --- conductor --------------------------------------------------------------------------------
+
+// The form of a tier.js call. The conductor quotes the script path, so a quote may follow the name.
+const TIER_CALL = /\btier\.js["']?\s+(?:\S+\s+)*?(full|component|land)\b/;
+
+// Intervals [a, b] in milliseconds: sorted and disjoint, and the first list without the second.
+function union(list) {
+  const out = [];
+  for (const [a, b] of list.filter(([a, b]) => a !== null && b !== null && b > a).sort((p, q) => p[0] - q[0])) {
+    const last = out[out.length - 1];
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+    else out.push([a, b]);
+  }
+  return out;
+}
+
+function subtract(a, b) {
+  const out = [];
+  for (const [start, end] of a) {
+    let from = start;
+    for (const [x, y] of b) {
+      if (y <= from || x >= end) continue;
+      if (x > from) out.push([from, x]);
+      from = Math.max(from, y);
+      if (from >= end) break;
+    }
+    if (from < end) out.push([from, end]);
+  }
+  return out;
+}
+
+const length = (list) => list.reduce((n, [a, b]) => n + (b - a), 0);
+
+// The shell calls of the epic and tier scripts, the questions and the script results.
+function conductorRecord(messages, change) {
+  const questions = new Map(); // call id -> [asked, answered]
+  const fixes = new Set();
+  const runs = []; // every epic.js or tier.js call of the change
+  const background = new Map(); // shell ID -> run that still waits for its notification
+  const tierResults = [];
+  const landed = []; // { form, ms } per check inside a landing call
+  const tierRuns = [];
+  const landings = new Set();
+
+  // One JSON line per script call; reading an output twice counts a landing once.
+  const read = (output) => {
+    for (const line of output.split(/\r?\n/)) {
+      const text = line.trim();
+      if (!text.startsWith('{')) continue;
+      let o;
+      try {
+        o = JSON.parse(text);
+      } catch {
+        continue;
+      }
+      if (o?.landing === true) {
+        if ((o.change && o.change !== change) || landings.has(text)) continue;
+        landings.add(text);
+        for (const form of ['component', 'full']) {
+          const result = o[form];
+          if (!result || typeof result !== 'object') continue;
+          tierResults.push({
+            tier: form,
+            story: o.story ?? null,
+            flaky: Array.isArray(result.flaky) ? result.flaky : []
+          });
+          landed.push({form, ms: Number.isFinite(result.ms) ? result.ms : 0});
+          // The exit code of the land call may come from tier 2, so the full run is its own outcome.
+          if (form === 'full') tierRuns.push({form, story: null, exitCode: result.ok ? 0 : 1});
+        }
+      } else if (o && 'tier' in o && 'steps' in o) {
+        tierResults.push({tier: o.tier, story: o.story ?? null, flaky: Array.isArray(o.flaky) ? o.flaky : []});
+      }
+    }
+  };
+
+  const finish = (run, end, exitCode) => {
+    run.end = end;
+    run.exitCode = exitCode;
+    if (run.tier) tierRuns.push({form: run.tier, story: run.story, exitCode});
+  };
+
+  for (const m of messages) {
+    for (const tool of toolsOf(m)) {
+      const at = stamp(tool.time?.created) ?? created(m);
+      const done = stamp(tool.time?.completed);
+      if (tool.name === 'question') {
+        questions.set(tool.id, [stamp(tool.time?.ran) ?? at, done]);
+        continue;
+      }
+      const command = commandOf(tool);
+      const script = command.includes('epic.js') || command.includes('tier.js');
+      if (!script) continue;
+      if (command.includes('epic.js')) {
+        const re = new RegExp(`prepare\\s+["']?(${escapeRe(change)}\\.fix-\\d+)\\b`, 'g');
+        for (const match of command.matchAll(re)) fixes.add(match[1]);
+      }
+      const {status, metadata, content, input} = tool.state;
+      const form = TIER_CALL.exec(command);
+      const story = form ? new RegExp(`\\b${escapeRe(change)}\\.[A-Za-z0-9_-]+`).exec(command)?.[0] ?? null : null;
+      const run = {
+        at,
+        end: null,
+        exitCode: null,
+        tier: form?.[1] ?? null,
+        story,
+        mine: command.includes(change),
+        bg: false
+      };
+      runs.push(run);
+      const output = textOf(content);
+      read(output);
+      if (input.background === true || metadata?.status === 'running') {
+        run.bg = true;
+        if (metadata?.shellID) background.set(metadata.shellID, run);
+      } else if (status === 'completed' || status === 'error') {
+        const exit = metadata?.exit ?? Number(/exit(?:ed with)? code:?\s*(\d+)/i.exec(output)?.[1] ?? 0);
+        finish(run, done, status === 'error' ? 1 : exit);
+      }
+    }
+    if (isNotice(m)) {
+      const run = background.get(m.metadata?.shellID);
+      if (!run) continue;
+      background.delete(m.metadata.shellID);
+      read(messageText(m));
+      finish(run, created(m), m.metadata.exit ?? (m.metadata.state === 'completed' ? 0 : 1));
+    }
+  }
+
+  return {
+    record: {questions: questions.size, fixPrepares: [...fixes], tierRuns, tierResults},
+    runs,
+    asked: [...questions.values()],
+    landed,
+  };
+}
+
+// Run interval, waits for the human and the split of the active time, as for a Claude Code session.
+function timing(messages, from, workers, {runs, asked, landed}) {
+  const runStart = messages.slice(from).map(created).find((t) => t !== null) ?? null;
+  if (runStart === null) return {runStart: null, runEnd: null, waits: [], waitMs: 0};
+
+  const gaps = []; // the session was idle until a prompt of the human
+  const turns = []; // conductor work set off by a notification
+  let pending = null;
+  let working = null;
+  for (const m of messages) {
+    const stopped = m.type === 'idle' ? created(m)
+      : m.type === 'assistant' && m.finish === 'stop' ? stamp(m.time?.completed) : null;
+    if (stopped !== null) {
+      if (working !== null) turns.push([working, stopped]);
+      working = null;
+      pending ??= stopped;
+    } else if (pending !== null && m.type === 'user') {
+      gaps.push([pending, created(m)]);
+      pending = null;
+      working = null;
+    } else if (pending !== null && isNotice(m)) {
+      working ??= created(m);
+    }
+  }
+
+  const spans = workers.map((w) => [stamp(w.start), stamp(w.end)]);
+  const mine = runs.filter((r) => r.mine);
+  const runEnd = Math.max(runStart, ...mine.flatMap((r) => [r.at, r.end]), ...spans.map(([, b]) => b));
+  const clip = (list) => union(list.map(([a, b]) => (a === null || b === null
+    ? [null, null] : [Math.max(a, runStart), Math.min(b, runEnd)])));
+  const questions = clip(asked);
+  const hard = [...spans, ...mine.filter((r) => r.bg).map((r) => [r.at, r.end])];
+  // An open question is never conductor work.
+  const busy = union([...hard, ...subtract(union(turns), questions)]);
+  const waits = subtract(union([...questions, ...clip(gaps)]), busy);
+
+  const checks = mine.filter((r) => r.tier && r.at !== null && r.end !== null);
+  const building = subtract(clip(spans), waits);
+  const checking = subtract(subtract(clip(checks.map((r) => [r.at, r.end])), building), waits);
+  const summary = (form) => {
+    const times = checks.filter((r) => r.tier === form).map((r) => r.end - r.at)
+      .concat(landed.filter((c) => c.form === form).map((c) => c.ms));
+    return {runs: times.length, ms: times.reduce((n, x) => n + x, 0), longestMs: Math.max(0, ...times)};
+  };
+  const active = length(subtract([[runStart, runEnd]], waits));
+  return {
+    runStart: iso(runStart),
+    runEnd: iso(runEnd),
+    waits,
+    waitMs: length(waits),
+    split: {
+      buildingMs: length(building),
+      checkingMs: length(checking),
+      conductorMs: Math.max(0, active - length(building) - length(checking)),
+      component: summary('component'),
+      full: summary('full'),
+    },
+  };
+}
+
+// --- sessions ---------------------------------------------------------------------------------
+
+async function listSessions(ctx) {
+  const all = new Map();
+  const seen = new Set();
+  let cursor;
+  do {
+    seen.add(cursor);
+    const page = await ctx.session.list(cursor ? {limit: PAGE, cursor} : {limit: PAGE});
+    for (const info of page.data) all.set(info.id, info);
+    cursor = page.data.length ? page.cursor?.next : undefined;
+  } while (cursor && !seen.has(cursor));
+  return [...all.values()];
+}
+
+function inside(directory, main) {
+  if (!directory) return false;
+  const fold = (p) => (process.platform === 'win32' ? normalizePath(p).toLowerCase() : normalizePath(p));
+  return fold(directory) === fold(main) || fold(directory).startsWith(`${fold(main)}/`);
+}
+
+// The conductor sessions of the change in this repository, with their worker records.
+async function readRuns(ctx, main, change, {root = ROOT} = {}) {
+  const sessions = (await listSessions(ctx)).filter((s) => inside(s.location?.directory, main));
+  const config = checkConfig(main);
+  const mapped = config.ok ? config.config.opencode.models : {};
+  const patterns = {run: commandPattern(root, 'run'), go: commandPattern(root, 'go')};
+  const unread = [];
+  const messagesOf = async (info) => {
+    try {
+      return await ctx.session.context({sessionID: info.id});
+    } catch {
+      unread.push(info.id);
+      return null;
+    }
+  };
+
+  const found = [];
+  for (const info of sessions) {
+    if (info.agent === WORKER) continue;
+    const messages = await messagesOf(info);
+    if (!messages) continue;
+    const from = matchIndex(messages, change, patterns);
+    if (from < 0) continue;
+
+    const workers = [];
+    for (const child of sessions.filter((s) => s.parentID === info.id && s.agent === WORKER)) {
+      const theirs = await messagesOf(child);
+      if (theirs) workers.push(workerRecord(child, theirs, change, mapped));
+    }
+    workers.sort((a, b) => String(a.start).localeCompare(String(b.start)));
+    const conducted = conductorRecord(messages, change);
+    const mine = workers.filter((w) => !w.story || ofChange(w.story, change));
+    found.push({
+      id: info.id,
+      ...summarize(messages),
+      ...conducted.record,
+      workers,
+      subagentsMissing: false,
+      ...timing(messages, from, mine, conducted),
+    });
+  }
+  found.sort((a, b) => String(a.start).localeCompare(String(b.start)));
+  return {sessions: found, unread};
+}
+
+// --- the command ------------------------------------------------------------------------------
+
+function parseArgs(text) {
+  const args = text.trim().split(/\s+/).filter(Boolean);
+  const unknown = args.find((a) => a.startsWith('--') && a !== '--save');
+  if (unknown) throw new Error(`unknown option ${unknown}; ${USAGE}`);
+  const positional = args.filter((a) => a !== '--save');
+  if (positional.length !== 1) throw new Error(USAGE);
+  if (!NAME.test(positional[0])) throw new Error(`"${positional[0]}" is not a change name`);
+  return {change: positional[0], save: args.includes('--save')};
+}
+
+function today() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+// The report, or the list of known changes. With --save it writes the file that the Claude Code report
+// script writes. Throws on bad arguments and on any error.
+async function report(ctx, directory, args, options) {
+  const {change, save} = parseArgs(args);
+  const main = mainCheckout(directory);
+  const {sessions, unread} = await readRuns(ctx, main, change, options);
+  const data = R.collect(main, change, {
+    projectDir: () => ({dir: 'opencode', tried: 'opencode'}),
+    findRuns: () => sessions,
+  });
+  if (!data.known) {
+    const list = data.changes.length ? data.changes.map((c) => `- ${c}`).join('\n') : '(none)';
+    return `Unknown change "${change}". Known changes in openspec/changes/:\n${list}\n`;
+  }
+
+  let text = render(R.compute(data), TEXTS);
+  const compacted = sessions.flatMap((s) => [s, ...s.workers]).filter((s) => s.compacted).map((s) => s.id);
+  if (compacted.length) {
+    text += `\nCompacted sessions: ${compacted.join(', ')}. What happened before a compaction is not counted.\n`;
+  }
+  if (unread.length) text += `\nSessions that OpenCode could not return: ${unread.join(', ')}.\n`;
+  if (!save) return text;
+
+  const file = `openspec/changes/${change}/bobbin-report.md`;
+  if (!fs.existsSync(path.join(main, path.dirname(file)))) {
+    throw new Error(`cannot save: openspec/changes/${change} does not exist in the main checkout`);
+  }
+  fs.writeFileSync(path.join(main, file), `Saved on ${today()}\n\n${text}`);
+  return `${text}\nSaved to ${file}. Commit that file with the change.\n`;
+}
+
+async function execute(ctx, {sessionID, prompt}, options) {
+  let text;
+  try {
+    const session = await ctx.session.get({sessionID});
+    text = await report(ctx, session.location?.directory ?? ctx.location.directory, prompt?.text ?? '', options);
+  } catch (err) {
+    text = `Bobbin report failed: ${err?.message ?? err}\n`;
+  }
+  // OpenCode shows a synthetic message by its description only. resume: false starts no model step.
+  await ctx.session.synthetic({sessionID, text, description: text, resume: false});
+}
+
+// A copy of `ctx` whose command registrations give /bobbin:report this executor in place of its prompt.
+// On a host without the session calls the command keeps its prompt, which says that there is no report.
+function withReport(ctx, options) {
+  const {list, get, context, synthetic} = ctx.session ?? {};
+  if (![list, get, context, synthetic].every((api) => typeof api === 'function')) return ctx;
+  const transform = (run) => ctx.command.transform((draft) => run({
+    add: (command) => draft.add(command.name === COMMAND
+      ? {...command, execute: (input) => execute(ctx, input, options)}
+      : command),
+  }));
+  return {...ctx, command: {...ctx.command, transform}};
+}
+
+module.exports = {withReport, readRuns, report};

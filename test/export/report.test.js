@@ -1,0 +1,363 @@
+'use strict';
+// /bobbin:report of OpenCode, run from a staged package against a fake session API and a temporary
+// repository. The fixture sessions have the message forms of OpenCode 2.6.7.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const {execFileSync} = require('child_process');
+const {stage} = require('./helpers/stage.js');
+
+const WORKER = 'bobbin:bobbin-worker';
+
+let dir;
+let register;
+let withReport;
+let readRuns;
+test.before(() => {
+  dir = stage();
+  ({register} = require(path.join(dir, 'lib', 'registry.js')));
+  ({withReport, readRuns} = require(path.join(dir, 'lib', 'session-report.js')));
+});
+test.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+
+const git = (cwd, ...args) => execFileSync('git', args, {cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']});
+
+const CONFIG = `
+components:
+  app:
+    paths: ["**"]
+    tests: ["**/*.test.js"]
+    story:
+      - { name: check, cmd: ["node", "check.js"] }
+opencode:
+  models: { sonnet: "acme/medium", opus: "acme/large#high" }
+`;
+
+const TASKS = `## 1. Upload
+Story: upload
+Paths: src/**
+Acceptance: it uploads.
+
+- [x] 1.1 Upload it.
+
+## 2. Export
+Story: export
+Paths: out/**
+Acceptance: it exports.
+
+- [ ] 2.1 Export it.
+`;
+
+function repository(t) {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-report-'));
+  t.after(() => fs.rmSync(repo, {recursive: true, force: true}));
+  git(repo, 'init', '-q');
+  fs.writeFileSync(path.join(repo, 'bobbin.yaml'), CONFIG);
+  fs.mkdirSync(path.join(repo, 'openspec', 'changes', 'demo'), {recursive: true});
+  fs.writeFileSync(path.join(repo, 'openspec', 'changes', 'demo', 'tasks.md'), TASKS);
+  git(repo, 'add', '.');
+  git(repo, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-qm', 'init');
+  return fs.realpathSync.native(repo);
+}
+
+// Minutes after 10:00.
+const at = (minute) => Date.parse('2026-12-20T10:00:00.000Z') + minute * 60000;
+const user = (minute, text) => ({type: 'user', text, time: {created: at(minute)}});
+const notice = (minute, metadata, text = '<background-result>') =>
+  ({type: 'synthetic', text, metadata, time: {created: at(minute)}});
+const tokens = (input, output, reasoning, write, read) => ({input, output, reasoning, cache: {write, read}});
+const assistant = (minute, content, {model = 'medium', variant, finish = 'tool-calls', used} = {}) => ({
+  type: 'assistant',
+  agent: 'build',
+  model: {providerID: 'acme', id: model, ...(variant ? {variant} : {})},
+  content,
+  finish,
+  ...(used ? {tokens: used} : {}),
+  time: {created: at(minute), completed: at(minute)},
+});
+const text = (value) => ({type: 'text', text: value});
+const tool = (name, input, {from, to, output = '', metadata, status = 'completed', id = `call_${name}_${from}`}) => ({
+  type: 'tool',
+  id,
+  name,
+  state: {status, input, content: [text(output)], metadata},
+  time: {created: at(from), completed: at(to)},
+});
+
+const session = (directory, id, extra = {}) => ({id, agent: 'build', location: {directory}, time: {}, ...extra});
+
+// A worker session: the brief, optionally one gate block, and the result block.
+function attempt(story, {from, to, model, variant, used, result = 'done', blocked = false}) {
+  const block = `STORY: ${story}\nRESULT: ${result}\nREASON: said so`;
+  return [
+    user(from, `Story ${story}\nSTORY: ${story}\nRESULT: done | blocked | failed`),
+    ...(blocked ? [assistant(from + 1, [text(block)], {model, variant}),
+      user(from + 1, 'verify-gate (failed check 1 of 3):\nred')] : []),
+    assistant(to, [text(block)], {model, variant, used, finish: 'stop'}),
+  ];
+}
+
+// The fixture run: two attempts at demo.upload, one background landing, one question and one wait.
+function fixture(repo, {command = 'run'} = {}) {
+  const prompt = fs.readFileSync(path.join(dir, 'commands', `${command}.md`), 'utf8')
+    .replace(/\r\n/g, '\n').replace(/^---\n[\s\S]*?\n---\n/, '').replace('$ARGUMENTS', 'demo').trim();
+  const landing = JSON.stringify({
+    ok: true,
+    landing: true,
+    change: 'demo',
+    story: 'demo.upload',
+    component: {ok: true, ms: 120000, flaky: ['x']},
+    full: {ok: true, ms: 60000, flaky: []},
+  });
+  const sessions = [
+    session(repo, 'ses_conductor'),
+    session(repo, 'ses_first', {agent: WORKER, parentID: 'ses_conductor'}),
+    session(repo, 'ses_second', {agent: WORKER, parentID: 'ses_conductor'}),
+    session(repo, 'ses_other'),
+    session(path.join(os.tmpdir(), 'elsewhere'), 'ses_elsewhere'),
+  ];
+  const messages = {
+    ses_conductor: [
+      user(0, prompt),
+      assistant(1, [
+        tool('skill', {id: 'bobbin:conductor'}, {from: 1, to: 1}),
+        tool('shell', {command: 'node "/pkg/generated/scripts/epic.js" start demo'}, {
+          from: 1,
+          to: 2,
+          metadata: {exit: 0}
+        }),
+      ], {used: tokens(1000, 10, 5, 200, 0)}),
+      assistant(2, [text('working')], {finish: 'stop'}),
+      notice(6, {source: 'subagent'}),
+      assistant(7, [text('starting the second attempt')], {finish: 'stop'}),
+      notice(11, {source: 'subagent'}),
+      assistant(13, [tool('shell', {
+          command: 'node "/pkg/generated/scripts/tier.js" land demo.upload --change demo',
+          background: true
+        },
+        {from: 13, to: 13, metadata: {status: 'running', shellID: 'sh_1'}})], {used: tokens(100, 1, 0, 0, 1200)}),
+      notice(17, {
+        source: 'shell',
+        shellID: 'sh_1',
+        state: 'completed',
+        exit: 0
+      }, `<background-result kind="shell">\n${landing}\n</background-result>`),
+      assistant(18, [tool('question', {questions: []}, {from: 18, to: 22})]),
+      assistant(23, [text('waiting for your commit')], {finish: 'stop'}),
+      user(33, 'done'),
+      assistant(34, [tool('shell', {command: 'node "/pkg/generated/scripts/tier.js" full demo'},
+        {from: 34, to: 36, metadata: {exit: 1}})], {finish: 'stop'}),
+    ],
+    ses_first: attempt('demo.upload', {
+      from: 2,
+      to: 6,
+      model: 'medium',
+      result: 'failed',
+      used: tokens(50, 5, 2, 7, 3)
+    }),
+    ses_second: attempt('demo.upload', {
+      from: 7,
+      to: 11,
+      model: 'large',
+      variant: 'high',
+      blocked: true,
+      used: tokens(60, 6, 3, 8, 4)
+    }),
+    ses_other: [user(0, 'Explain /bobbin:run demo to me')],
+    ses_elsewhere: [user(0, '/bobbin:run demo')],
+  };
+  return {sessions, messages};
+}
+
+// The session API of the plugin host: list answers {data, cursor}, get and context answer the data.
+function fakeHost(repo, {sessions = [], messages = {}} = {}, {pageSize = 2} = {}) {
+  const host = {commands: new Map(), prompts: [], sent: [], listed: [], read: []};
+  const none = async () => {
+  };
+  host.ctx = {
+    location: {directory: repo},
+    command: {transform: async (run) => run({add: (c) => host.commands.set(c.name, c)})},
+    skill: {transform: none},
+    agent: {transform: none},
+    session: {
+      prompt: async (input) => host.prompts.push(input),
+      synthetic: async (input) => host.sent.push(input),
+      get: async () => session(repo, 'ses_report'),
+      list: async (input) => {
+        host.listed.push(input);
+        const from = Number(input.cursor ?? 0);
+        const data = sessions.slice(from, from + pageSize);
+        return {data, cursor: data.length ? {next: String(from + data.length)} : {}};
+      },
+      context: async ({sessionID}) => {
+        host.read.push(sessionID);
+        return messages[sessionID] ?? [];
+      },
+    },
+  };
+  return host;
+}
+
+async function run(host, args) {
+  await register(withReport(host.ctx));
+  await host.commands.get('bobbin:report').execute({sessionID: 'ses_report', prompt: {text: args}, delivery: 'queue'});
+  assert.equal(host.sent.length, 1);
+  return host.sent[0];
+}
+
+test('@add-opencode-support the report pages through the sessions and links attempts to their story', async (t) => {
+  const repo = repository(t);
+  const host = fakeHost(repo, fixture(repo));
+  const sent = await run(host, ' demo ');
+
+  assert.equal(host.listed.length, 4);
+  assert.ok(!host.read.includes('ses_elsewhere'), 'a session of another folder is not read');
+  assert.match(sent.text, /\| demo\.upload \| done \| 2 \| acme\/medium, acme\/large#high \| yes \| 1 \| 1 \| 9m 0s \|/);
+  assert.match(sent.text, /\| Questions \| 1 \|/);
+  assert.match(sent.text, /\| Sessions \| 1 \|/);
+  assert.match(sent.text, /\| Red-epic episodes \| 1 \|/);
+  assert.ok(sent.text.includes('| Source | Model | Input | Output | Reasoning | Cache write | Cache read |'));
+  assert.match(sent.text, /\| conductor \| acme\/medium \| 1,100 \| 11 \| 5 \| 200 \| 1,200 \|/);
+  assert.match(sent.text, /\| demo\.upload \| acme\/large \| 60 \| 6 \| 3 \| 8 \| 4 \|/);
+  assert.ok(!/Cache write (5m|1h)/.test(sent.text));
+});
+
+test('@add-opencode-support the time of a run is split into workers, checks, conductor and waits', async (t) => {
+  const repo = repository(t);
+  const sent = await run(fakeHost(repo, fixture(repo)), 'demo');
+
+  // 36 minutes: a question of 4 and a wait for the human of 10.
+  assert.match(sent.text, /\| Wall-clock time \| 36m 0s \|/);
+  assert.match(sent.text, /\| Waiting for the human \| 14m 0s \|/);
+  assert.match(sent.text, /\| Active time \| 22m 0s \|/);
+  assert.match(sent.text, /\| - workers building \| 8m 0s \|/);
+  assert.match(sent.text, /\| - checks only \(no worker running\) \| 6m 0s \|/);
+  assert.match(sent.text, /\| - conductor alone \| 8m 0s \|/);
+  assert.match(sent.text, /\| Story checks \(component\) \| 2m 0s in 1 run, longest 2m 0s \|/);
+  assert.match(sent.text, /\| Full-suite checks \| 3m 0s in 2 runs, longest 2m 0s \|/);
+});
+
+test('@add-opencode-support a /bobbin:go session and a typed command count as runs of the change', async (t) => {
+  const repo = repository(t);
+  const go = fixture(repo, {command: 'go'});
+  // Without the start call, the go prompt and the loaded conductor show the run.
+  go.messages.ses_conductor[1].content.pop();
+  const found = await readRuns(fakeHost(repo, go).ctx, repo.replace(/\\/g, '/'), 'demo', {root: dir});
+  assert.deepEqual(found.sessions.map((s) => s.id), ['ses_conductor']);
+
+  const typed = {
+    sessions: [session(repo, 'ses_typed')],
+    messages: {ses_typed: [user(0, '/bobbin:run demo sequential')]}
+  };
+  const other = await readRuns(fakeHost(repo, typed).ctx, repo.replace(/\\/g, '/'), 'demo', {root: dir});
+  assert.deepEqual(other.sessions.map((s) => s.id), ['ses_typed']);
+});
+
+test('@add-opencode-support answers in the session without a prompt to the model', async (t) => {
+  const repo = repository(t);
+  const host = fakeHost(repo, fixture(repo));
+  const sent = await run(host, 'demo');
+  assert.deepEqual(host.prompts, []);
+  assert.equal(sent.sessionID, 'ses_report');
+  assert.equal(sent.resume, false);
+  assert.equal(sent.description, sent.text);
+});
+
+test('@add-opencode-support a run whose sessions are gone shows missing and the state of tasks.md', async (t) => {
+  const repo = repository(t);
+  const sent = await run(fakeHost(repo), 'demo');
+  assert.match(sent.text, /\| demo\.upload \| done \| missing \| missing \| missing \| missing \| missing \| missing \|/);
+  assert.match(sent.text, /\| demo\.export \| to do \|/);
+  assert.ok(sent.text.includes('No conductor session was found.'));
+  assert.ok(sent.text.includes('OpenCode still returns'));
+  assert.ok(!sent.text.includes('Claude Code'));
+});
+
+test('@add-opencode-support missing worker sessions leave the done story listed as without data', async (t) => {
+  const repo = repository(t);
+  const {sessions, messages} = fixture(repo);
+  const sent = await run(fakeHost(repo, {sessions: [sessions[0]], messages}), 'demo');
+  assert.match(sent.text, /\| demo\.upload \| done \| 0 \|/);
+  assert.match(sent.text, /Done stories without a worker transcript: demo\.upload\./);
+});
+
+test('@add-opencode-support the context tip names no Claude Code command', async (t) => {
+  const repo = repository(t);
+  const messages = {ses_big: [user(0, '/bobbin:run demo'), assistant(1, [], {used: tokens(60000, 1, 0, 0, 0)})]};
+  const sent = await run(fakeHost(repo, {sessions: [session(repo, 'ses_big')], messages}), 'demo');
+  assert.ok(sent.text.includes('in your OpenCode configuration'));
+  assert.ok(!sent.text.includes('`/plugin`'));
+});
+
+test('@add-opencode-support --save writes the file in the form of the Claude report script', async (t) => {
+  const repo = repository(t);
+  const file = path.join(repo, 'openspec', 'changes', 'demo', 'bobbin-report.md');
+  // The Claude script on the same repository, with an empty folder of transcripts.
+  const claude = fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-claude-'));
+  t.after(() => fs.rmSync(claude, {recursive: true, force: true}));
+  execFileSync('node', [path.join(dir, 'generated', 'scripts', 'report.js'), 'demo', '--save'],
+    {cwd: repo, env: {...process.env, CLAUDE_CONFIG_DIR: claude}, stdio: 'ignore'});
+  const fromClaude = fs.readFileSync(file, 'utf8');
+  fs.rmSync(file);
+
+  const sent = await run(fakeHost(repo), 'demo --save');
+  const fromOpenCode = fs.readFileSync(file, 'utf8');
+  // Only the host's own note differs.
+  const common = (value) => value.split('\n').filter((l) => !/transcripts after|OpenCode still returns/.test(l));
+  assert.deepEqual(common(fromOpenCode), common(fromClaude));
+  assert.match(fromOpenCode, /^Saved on \d{4}-\d{2}-\d{2}\n\n# Bobbin run report: demo\n/);
+  assert.ok(sent.text.includes('Saved to openspec/changes/demo/bobbin-report.md.'));
+});
+
+test('@add-opencode-support an unknown change lists the known ones and saves nothing', async (t) => {
+  const repo = repository(t);
+  const sent = await run(fakeHost(repo), 'nothing --save');
+  assert.equal(sent.text, 'Unknown change "nothing". Known changes in openspec/changes/:\n- demo\n');
+  assert.ok(!fs.existsSync(path.join(repo, 'openspec', 'changes', 'nothing')));
+});
+
+test('@add-opencode-support bad arguments and errors of the host are answered, not thrown', async (t) => {
+  const repo = repository(t);
+  for (const [args, expected] of [
+    ['', /usage: \/bobbin:report <change> \[--save\]/],
+    ['demo --all', /unknown option --all/],
+    ['../demo', /is not a change name/],
+  ]) {
+    assert.match((await run(fakeHost(repo), args)).text, expected);
+  }
+  const broken = fakeHost(repo);
+  broken.ctx.session.list = async () => {
+    throw new Error('no server');
+  };
+  assert.equal((await run(broken, 'demo')).text, 'Bobbin report failed: no server\n');
+});
+
+test('@add-opencode-support a session that cannot be read and a compacted one are named', async (t) => {
+  const repo = repository(t);
+  const messages = {ses_cut: [user(0, '/bobbin:run demo'), {type: 'compaction', time: {created: at(1)}}]};
+  const host = fakeHost(repo, {sessions: [session(repo, 'ses_cut'), session(repo, 'ses_bad')], messages});
+  const context = host.ctx.session.context;
+  host.ctx.session.context = async (input) => {
+    if (input.sessionID === 'ses_bad') throw new Error('cannot decode');
+    return context(input);
+  };
+  const sent = await run(host, 'demo');
+  assert.match(sent.text, /Compacted sessions: ses_cut\./);
+  assert.match(sent.text, /Sessions that OpenCode could not return: ses_bad\./);
+});
+
+test('@add-opencode-support a host without the session calls keeps the prompt of the command', async (t) => {
+  const repo = repository(t);
+  const host = fakeHost(repo);
+  delete host.ctx.session.synthetic;
+  await register(withReport(host.ctx));
+  await host.commands.get('bobbin:report').execute({
+    sessionID: 'ses_report',
+    prompt: {text: 'demo'},
+    delivery: 'queue'
+  });
+  assert.equal(host.prompts.length, 1);
+  assert.doesNotMatch(host.prompts[0].text, /report\.js"/);
+});

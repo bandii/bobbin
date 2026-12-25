@@ -39,6 +39,22 @@ test('@publishing-info the privacy file names the hooks and what it reads and se
   }
 });
 
+test('@add-opencode-support the privacy file says what the OpenCode idle hook reads and keeps', () => {
+  const section = read(PRIVACY_REL).split('## The OpenCode package')[1].split('\n## ')[0];
+  for (const name of ['experimental.idle', 'session ID', 'last assistant message', '.bobbin/gate/', 'model provider']) {
+    assert.ok(section.includes(name), `${PRIVACY_REL} does not name ${name} for OpenCode`);
+  }
+});
+
+test('@add-opencode-support the privacy file says what the OpenCode prompt hook sees and replaces', () => {
+  const section = read(PRIVACY_REL).split('## The OpenCode package')[1].split('\n## ')[0];
+  const hook = section.split('**What the prompt hook sees.**')[1];
+  assert.ok(hook, `${PRIVACY_REL} does not describe the OpenCode prompt hook`);
+  for (const name of ['session ID', 'prompt text', 'metadata', 'replaced', 'archive skill', 'model provider']) {
+    assert.ok(hook.includes(name), `${PRIVACY_REL} does not name ${name} for the prompt hook`);
+  }
+});
+
 test('@publishing-info no plugin or installer code opens a network connection', () => {
   const loads = /(?:\brequire\s*\(|\bimport\s*\(|\bfrom\s|\bimport\s)\s*["'`](?:node:)?(?:https?|http2|net|tls|dgram|dns)(?:\/[^"'`]*)?["'`]/;
   const files = [...jsFiles(path.join(ROOT, 'plugin')), ...jsFiles(path.join(ROOT, 'install'))];

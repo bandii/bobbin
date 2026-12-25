@@ -305,3 +305,65 @@ test('one OpenSpec skill alone counts as missing', (t) => {
     assert.equal(r.machine.find((m) => m.id === 'openspec-skills').state, 'missing', skill);
   }
 });
+
+// Records every path the fs module is asked about while `fn` runs.
+function pathsRead(t, fn) {
+  const seen = [];
+  const mocks = ['existsSync', 'readFileSync', 'readdirSync', 'statSync', 'lstatSync', 'openSync'].map((name) => {
+    const real = fs[name];
+    return t.mock.method(fs, name, (p, ...rest) => {
+      seen.push(String(p).replace(/\\/g, '/'));
+      return real(p, ...rest);
+    });
+  });
+  try {
+    return {result: fn(), seen};
+  } finally {
+    for (const m of mocks) m.mock.restore();
+  }
+}
+
+test('@add-opencode-support host: without it the Claude fix, rules and folders are used', (t) => {
+  const repo = repoWith(t, {'bobbin.yaml': PERM_YAML});
+  const opts = {home: tempHome(t, []), env: {}, run: fakeRun(), nodeVersion: TESTED.node};
+  const {result: r, seen} = pathsRead(t, () => checkSetup(repo, opts));
+  assert.deepEqual(checkSetup(repo, {...opts, host: undefined}), r);
+  assert.equal(item(r, 'openspec-skills').fix, 'openspec init --tools claude --scope global --no-animation --no-copilot-cloud');
+  assert.equal(r.openspec.skills, false);
+  assert.deepEqual(r.permissions.map((p) => p.rule), [
+    'Edit(/.bobbin/worktrees/**)', 'Bash(cd:*)', 'Bash(node:*)', 'Bash(git:*)', 'Bash(npm:*)',
+    'mcp__context7', 'mcp__github__get_file_contents',
+  ]);
+  assert.ok(seen.some((p) => p.includes('/.claude/skills/')));
+  assert.ok(seen.some((p) => p.endsWith('/.claude/settings.json')));
+});
+
+test('@add-opencode-support host: replaces the checks and reads no Claude folder', (t) => {
+  const repo = repoWith(t, {'bobbin.yaml': PERM_YAML});
+  fs.mkdirSync(path.join(repo, '.claude'));
+  fs.writeFileSync(path.join(repo, '.claude', 'settings.json'), JSON.stringify({permissions: {allow: ['Bash(npm:*)']}}));
+  const custom = path.join(repo, 'claude-config');
+  const home = tempHome(t);
+  const env = {CLAUDE_CONFIG_DIR: custom};
+  const calls = [];
+  const host = {
+    skillsInstalled: (...args) => (calls.push(['skills', ...args]), false),
+    skillsFix: 'install the skills of this host',
+    presentRules: (...args) => (calls.push(['present', ...args]), [{action: 'edit', resource: 'a'}]),
+    neededRules: (config) => (calls.push(['needed', config.mcp.length]), [
+      {action: 'edit', resource: 'a'}, {action: 'shell', resource: 'b'},
+    ]),
+  };
+  const {result: r, seen} = pathsRead(t, () => checkSetup(repo, {home, env, run: fakeRun(), nodeVersion: TESTED.node, host}));
+  assert.deepEqual(seen.filter((p) => p.includes('/.claude') || p.includes('claude-config')), []);
+  assert.equal(r.openspec.skills, false);
+  assert.deepEqual(item(r, 'openspec-skills'), {id: 'openspec-skills', state: 'missing', fix: 'install the skills of this host'});
+  assert.deepEqual(r.permissions, [
+    {rule: {action: 'edit', resource: 'a'}, present: true},
+    {rule: {action: 'shell', resource: 'b'}, present: false},
+  ]);
+  assert.deepEqual(calls, [['skills', repo, {home, env}], ['present', repo, {home, env}], ['needed', 2]]);
+  const ready = checkSetup(repo, {home, env, run: fakeRun(), nodeVersion: TESTED.node, host: {...host, skillsInstalled: () => true}});
+  assert.equal(item(ready, 'openspec-skills').state, 'ready');
+  assert.equal(ready.openspec.skills, true);
+});

@@ -13,6 +13,7 @@ const {matchGlob} = require('./glob.js');
 const {findCycle} = require('./graph.js');
 const modelsLib = require('./models.js');
 const skillsLib = require('./skills.js');
+const {parseOpencode} = require('./opencode-models.js');
 
 const DEFAULTS = Object.freeze({
   retries: {worker: 2, escalator: 1, max_failed_verifications: 3},
@@ -23,7 +24,7 @@ const DEFAULT_TIMEOUT_MINUTES = 10;
 // Smallest allowed value per limit; everything else must be an integer >= 1.
 const LIMIT_MIN = {retries: {escalator: 0}};
 
-const TOP_KEYS = ['notes', 'test_tagging', 'components', 'full', 'retries', 'models', 'parallel', 'mcp', 'skills'];
+const TOP_KEYS = ['notes', 'test_tagging', 'components', 'full', 'retries', 'models', 'parallel', 'mcp', 'skills', 'opencode'];
 const COMPONENT_KEYS = ['paths', 'tests', 'depends_on', 'models', 'notes', 'test_tagging', 'story', 'component'];
 const STEP_KEYS = ['name', 'cmd', 'windows', 'macos', 'timeout_minutes'];
 const COMMAND_KEYS = ['cmd', 'windows', 'macos'];
@@ -253,6 +254,11 @@ function validateConfig(data, opts = {}) {
   config.models = {...DEFAULTS.models, ...checkModels(data.models, 'models')};
   checkEscalator(config.models, 'models', 'Top-level models');
 
+  // OpenCode references for the aliases; the roles above keep the aliases.
+  const opencode = parseOpencode(data.opencode);
+  errors.push(...opencode.errors);
+  config.opencode = {models: opencode.models};
+
   // --- steps ------------------------------------------------------------------------------
   function checkSteps(list, where, tier) {
     if (list === undefined || list === null) return [];
@@ -315,7 +321,9 @@ function validateConfig(data, opts = {}) {
         continue;
       }
       for (const key of Object.keys(c)) {
-        if (key === 'mcp') {
+        if (key === 'opencode') {
+          error('component-opencode', `Component "${name}": OpenCode model references are top-level only; move them to the top-level "opencode.models"`, `${where}.opencode`);
+        } else if (key === 'mcp') {
           warn('component-mcp', `Component "${name}": mcp is a top-level setting for all workers; the component's list is ignored`, `${where}.mcp`);
         } else if (key === 'skills') {
           warn('component-skills', `Component "${name}": skills is a top-level setting for all workers; the component's list is ignored`, `${where}.skills`);

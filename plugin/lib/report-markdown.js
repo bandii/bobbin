@@ -6,6 +6,9 @@
 const MISSING = 'missing';
 // Above this smallest conductor context (tokens) the report adds a tip.
 const CONTEXT_TIP = 50000;
+// The texts that depend on the host; render takes others in their place.
+const CONTEXT_ADVICE = 'Turn off plugins and MCP servers that this run does not need (`/plugin`, `/mcp`), then start a new session for the next run.';
+const CLEANUP_NOTE = 'Claude Code deletes transcripts after `cleanupPeriodDays` (30 days by default). State, done count and the fix-story floor still come from `tasks.md` and git.';
 
 const cell = (v) => String(v).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 const isWord = (v) => typeof v === 'string';
@@ -40,26 +43,42 @@ function storyRow(r) {
   return [r.id, r.state, count(r.attempts), models, escalated, count(r.gateBlocks), count(r.flaky), duration(r.time)];
 }
 
-const FIELDS = ['input', 'output', 'cacheWrite5m', 'cacheWrite1h', 'cacheRead'];
+// Token columns as [field, heading]. The cache-lifetime columns appear only when the usage has
+// them; reasoning and the single cache write appear for usage without lifetimes.
+function tokenColumns(usage) {
+  const records = Object.values(usage || {});
+  const has = (...keys) => records.some((u) => keys.some((k) => u && u[k] !== undefined));
+  const lifetimes = has('cacheWrite5m', 'cacheWrite1h');
+  const single = !lifetimes || has('reasoning', 'cacheWrite');
+  return [
+    ['input', 'Input'],
+    ['output', 'Output'],
+    ...(single ? [['reasoning', 'Reasoning'], ['cacheWrite', 'Cache write']] : []),
+    ...(lifetimes ? [['cacheWrite5m', 'Cache write 5m'], ['cacheWrite1h', 'Cache write 1h']] : []),
+    ['cacheRead', 'Cache read'],
+  ];
+}
 
-// usage: { modelId: { input, output, cacheWrite5m, cacheWrite1h, cacheRead } }. One row per model,
-// then a total row that sums them.
-function tokenRows(label, usage) {
+// usage: { modelId: { input, output, cacheRead, and either cacheWrite5m, cacheWrite1h or
+// reasoning, cacheWrite } }. One row per model, then a total row that sums them. A count that no
+// record has is printed as missing.
+function tokenRows(label, usage, columns) {
   const rows = [];
-  const sum = Object.fromEntries(FIELDS.map((k) => [k, 0]));
+  const sum = {};
   const entries = Object.entries(usage || {});
+  const value = (v) => num(v === undefined ? MISSING : v);
   for (const [id, t] of entries) {
-    for (const k of FIELDS) sum[k] += (t && t[k]) || 0;
-    rows.push([label, id, ...FIELDS.map((k) => num((t && t[k]) || 0))]);
+    for (const [k] of columns) {
+      if (t && t[k] !== undefined) sum[k] = (sum[k] || 0) + t[k];
+    }
+    rows.push([label, id, ...columns.map(([k]) => value(t && t[k]))]);
   }
-  if (entries.length) rows.push([label, 'total', ...FIELDS.map((k) => num(sum[k]))]);
+  if (entries.length) rows.push([label, 'total', ...columns.map(([k]) => value(sum[k]))]);
   return rows;
 }
 
-const TOKEN_HEAD = ['Source', 'Model', 'Input', 'Output', 'Cache write 5m', 'Cache write 1h', 'Cache read'];
-
 // context: MISSING, or { conductor, workers } with { calls, min, average } each.
-function contextSection(context) {
+function contextSection(context, advice) {
   const row = (label) => {
     const c = isWord(context) ? {calls: context, min: context, average: context} : context[label];
     return [label, num(c.calls), num(c.min), num(c.average)];
@@ -67,12 +86,14 @@ function contextSection(context) {
   const lines = ['## Context per step', ''];
   lines.push(...table(['Source', 'Calls', 'Smallest context', 'Average context'], [row('conductor'), row('workers')]), '');
   if (!isWord(context) && context.conductor.min > CONTEXT_TIP) {
-    lines.push(`Each conductor step re-reads at least ${num(context.conductor.min)} tokens. Turn off plugins and MCP servers that this run does not need (\`/plugin\`, \`/mcp\`), then start a new session for the next run.`, '');
+    lines.push(`Each conductor step re-reads at least ${num(context.conductor.min)} tokens. ${advice}`, '');
   }
   return lines;
 }
 
-function render(report, {date} = {}) {
+// contextAdvice follows the first sentence of the context tip; cleanupNote closes the Missing data
+// section.
+function render(report, {date, contextAdvice = CONTEXT_ADVICE, cleanupNote = CLEANUP_NOTE} = {}) {
   const t = report.totals;
   const out = [];
   out.push(`# Bobbin run report: ${report.change}${date ? ` (${date})` : ''}`, '');
@@ -123,27 +144,25 @@ function render(report, {date} = {}) {
   }
 
   out.push('## Tokens', '');
+  const columns = tokenColumns(isWord(t.tokens) ? {} : t.tokens.all.usage);
+  const headings = columns.map(([, heading]) => heading);
   if (isWord(t.tokens)) {
     out.push(`Tokens: ${t.tokens} (no conductor session found).`);
   } else {
-    const rows = [
-      ...tokenRows('conductor', t.tokens.conductor.usage),
-      ...tokenRows('workers', t.tokens.workers.usage),
-      ...tokenRows('all', t.tokens.all.usage),
-    ];
-    if (rows.length) out.push(...table(TOKEN_HEAD, rows));
+    const rows = ['conductor', 'workers', 'all'].flatMap((k) => tokenRows(k, t.tokens[k].usage, columns));
+    if (rows.length) out.push(...table(['Source', 'Model', ...headings], rows));
     else out.push('No tokens recorded.');
   }
   out.push('');
 
-  out.push(...contextSection(t.context));
+  out.push(...contextSection(t.context, contextAdvice));
 
   const withUsage = all.filter((r) => r.usage && !isWord(r.usage) && Object.keys(r.usage).length);
   if (withUsage.length) {
     out.push('## Tokens per story', '');
     const rows = [];
-    for (const r of withUsage) rows.push(...tokenRows(r.id, r.usage));
-    out.push(...table(['Story', ...TOKEN_HEAD.slice(1)], rows), '');
+    for (const r of withUsage) rows.push(...tokenRows(r.id, r.usage, columns));
+    out.push(...table(['Story', 'Model', ...headings], rows), '');
   }
 
   const m = report.missing || {};
@@ -152,7 +171,7 @@ function render(report, {date} = {}) {
     if (m.noSessions) out.push('- No conductor session was found. Numbers that need transcripts show `missing`.');
     if (m.stories && m.stories.length) out.push(`- Done stories without a worker transcript: ${m.stories.join(', ')}.`);
     if (m.subagents && m.subagents.length) out.push(`- Sessions whose subagents folder is missing: ${m.subagents.join(', ')}.`);
-    out.push('', 'Claude Code deletes transcripts after `cleanupPeriodDays` (30 days by default). State, done count and the fix-story floor still come from `tasks.md` and git.', '');
+    out.push('', cleanupNote, '');
   }
 
   return `${out.join('\n').replace(/\n+$/, '')}\n`;

@@ -8,8 +8,12 @@ context: |
   Constraints:
   - Pure plugin: no own CLI, runner, daemon, server, ticket store or state file. Hooks are Node scripts
     with no runtime dependencies (bundle anything needed). No .sh or .ps1 files inside plugin/.
-  - Repo layout: plugin/ (the shipped plugin), install/ (install.ps1, install.sh bootstraps plus the shared
-    install.js; the only shell scripts in the repo), openspec/ and docs/ (developing Bobbin itself).
+  - Repo layout: plugin/ (the shipped plugin), export/opencode/ (the npm package for OpenCode V2; its tests
+    are in test/export/), install/ (install.ps1, install.sh bootstraps plus the shared install.js; the only
+    shell scripts in the repo), openspec/ and docs/ (developing Bobbin itself).
+  - plugin/ is the baseline and never refers to export/. The export copies shared code from plugin/ when
+    packed; fix that code in plugin/. No package.json or node_modules outside export/opencode/. Its only
+    npm dependency is @opencode/plugin, pinned. The human publishes the package; no agent or CI does.
   - The state of a run is the change's tasks.md (checkboxes) and git. Metrics come from Claude Code
     transcripts. Scratch data (worktrees, gate retry counters) lives in .bobbin/, which ignores itself
     through .bobbin/.gitignore; Bobbin never edits the user's .gitignore.
@@ -55,6 +59,10 @@ rules:
     - |
       Every task states how it is verified, with tests a worker can run. A worker cannot start a
       Claude session, so never put a headless `claude -p` run in a task.
+    - |
+      Prompt twins: every prompt in plugin/commands, plugin/skills and plugin/agents has a twin at the same
+      path in export/opencode/. A story that changes a Claude prompt lists in Paths the prompt, its twin and
+      `test/export/prompt-fingerprints.json`, and has a task to update the twin or confirm that it needs no change.
     - |
       Never ask for a test of the wording of a prose file. Verify such a task with a command,
       a link check or a manual check.
