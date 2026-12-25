@@ -485,7 +485,7 @@ A failed check that the worker fixes itself in the same attempt is not friction 
 
 Drafts wait in `.bobbin/lessons/` until you answer. They never block the archive.
 
-**Reports.** `/bobbin:report <change>` shows attempts, models, tokens and time per story and for the run. Bobbin keeps no log. The numbers come from Claude Code's transcripts, `tasks.md` and git.
+**Reports.** `/bobbin:report <change>` shows attempts, models, tokens and time per story and for the run. Bobbin keeps no log. The numbers come from Claude Code's transcripts, `tasks.md` and git. The OpenCode package reads [its own host's sessions](#session-reports) instead.
 
 - `--save` writes `bobbin-report.md` into the change folder. Save it before the archive, because the report needs `tasks.md` in its place.
 - Claude Code deletes old transcripts, after 30 days by default. The report then says what is missing.
@@ -717,6 +717,31 @@ This is replacement, not a native rejection: your session still runs, and you se
 - An edited command file, or another command of your own that archives, is not recognized when its text does not begin like OpenSpec's.
 - The hook sees prompts only. It does not see an archive that the model starts, a skill that it loads itself, or `openspec archive` in a terminal or in OpenCode's shell mode.
 - A registration that succeeds does not prove that OpenCode runs the hook. After every OpenCode upgrade, submit an archive prompt for an unfinished change and check that nothing is archived.
+
+### Session reports
+
+`/bobbin:report <change> [--save]` needs no model step in OpenCode. The adapter computes the report and adds it to your session as a synthetic message. With `--save` it writes the same `bobbin-report.md` as in Claude Code. An unknown change lists the known ones, and an error is shown in place of the report.
+
+The data comes from OpenCode's in-process session API. The adapter pages through `ctx.session.list`, keeps the sessions of the main checkout and its subfolders, and reads their messages with `ctx.session.context`. It reads no Claude Code transcript and never opens OpenCode's database: the API is the stable part for the tested version, and the storage is not. The calculations and the layout are the shared [run-report](../openspec/specs/run-report/spec.md) ones.
+
+| In the report | Comes from |
+|---|---|
+| Conductor sessions | A session with `/bobbin:run <change>`, with `epic.js start <change>`, or with `/bobbin:go <change>` and the conductor skill loaded |
+| Workers and attempts | Child sessions of a conductor with the agent `bobbin:bobbin-worker`, and their `STORY:` and `RESULT:` lines |
+| Failed verifications | The messages of the verify gate in the worker's session |
+| Models | The full reference of each attempt. The alias behind it, from `opencode.models`, decides what counts as escalation |
+| Test runs, fix stories, questions | The `shell` calls of the scripts, the background notifications and the `question` calls |
+| Times | The times of the messages and tool calls |
+
+The token columns are input, output, reasoning, cache write and cache read, as OpenCode records them. OpenCode has one cache-write count, so no cache lifetime is shown. A count that no message records reads `missing`, not 0.
+
+**Missing history.** When OpenCode returns no session of the run, the numbers from sessions read `missing`; state and the done count still come from `tasks.md` and git. The report names sessions it could not read, and compacted ones: OpenCode returns the messages since the last compaction only, so what happened before it is not counted.
+
+Known limits:
+
+- A run in Claude Code does not show in an OpenCode report, and the reverse.
+- When two aliases map to the same model, an attempt counts as the weaker one, so that escalation does not show.
+- The fixtures of the tests follow the message forms of OpenCode 2.6.7. Check a saved report against the host sessions after every OpenCode upgrade.
 
 ### Publish the package
 

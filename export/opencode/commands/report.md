@@ -3,12 +3,8 @@ description: Show progress, attempts, models, tokens and time of a change's run
 argument-hint: <change> [--save]
 ---
 
-Run this command from the repository root with the `shell` tool and show its output to the user unchanged:
+The Bobbin plugin normally answers this command itself. You see this text only because this OpenCode version lacks the session calls that the report needs.
 
-```
-node "{{BOBBIN_ROOT}}/generated/scripts/report.js" $ARGUMENTS
-```
+The request was: `$ARGUMENTS`
 
-The script only reads. It exits 0 when it printed the report, 1 when the change is unknown (the output lists the known changes), and 2 on an error. Show the output in every case and add nothing to the numbers.
-
-With `--save`, the script has also written `openspec/changes/<change>/bobbin-report.md`. Tell the user to commit that file with the change. Do not commit it yourself.
+Tell the user that the Bobbin report is not available on this OpenCode version, and that `/bobbin:setup` checks the host. Run no script and give no numbers of your own.

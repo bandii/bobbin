@@ -210,6 +210,21 @@ test('@add-opencode-support render says missing for a count that was not recorde
   assert.match(md, /\| workers \| total \| 1 \| 2 \| missing \| missing \| 0 \|/);
 });
 
+test('@add-opencode-support render takes the host texts of the context tip and the cleanup note', () => {
+  const texts = {date: DATE, contextAdvice: 'Do it the other way.', cleanupNote: 'Another host forgets.'};
+  const tip = render(withContext(82000), texts);
+  assert.match(tip, /Each conductor step re-reads at least 82,000 tokens\. Do it the other way\./);
+  assert.ok(!tip.includes('`/plugin`'));
+  const gone = render(compute(base({stories: [story('a')]})), texts);
+  assert.ok(gone.includes('Another host forgets.'));
+  assert.ok(!gone.includes('Claude Code'));
+});
+
+test('@add-opencode-support render without host texts keeps the Claude ones', () => {
+  assert.ok(render(withContext(82000), {date: DATE}).includes('Turn off plugins and MCP servers that this run does not need (`/plugin`, `/mcp`), then start a new session for the next run.'));
+  assert.ok(render(compute(base({stories: [story('a')]})), {date: DATE}).includes('Claude Code deletes transcripts after `cleanupPeriodDays` (30 days by default).'));
+});
+
 test('@add-opencode-support render keeps the Claude token columns', () => {
   const md = render(rich(), {date: DATE});
   assert.ok(md.includes('| Source | Model | Input | Output | Cache write 5m | Cache write 1h | Cache read |'));

@@ -6,6 +6,9 @@
 const MISSING = 'missing';
 // Above this smallest conductor context (tokens) the report adds a tip.
 const CONTEXT_TIP = 50000;
+// The texts that depend on the host; render takes others in their place.
+const CONTEXT_ADVICE = 'Turn off plugins and MCP servers that this run does not need (`/plugin`, `/mcp`), then start a new session for the next run.';
+const CLEANUP_NOTE = 'Claude Code deletes transcripts after `cleanupPeriodDays` (30 days by default). State, done count and the fix-story floor still come from `tasks.md` and git.';
 
 const cell = (v) => String(v).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 const isWord = (v) => typeof v === 'string';
@@ -75,7 +78,7 @@ function tokenRows(label, usage, columns) {
 }
 
 // context: MISSING, or { conductor, workers } with { calls, min, average } each.
-function contextSection(context) {
+function contextSection(context, advice) {
   const row = (label) => {
     const c = isWord(context) ? {calls: context, min: context, average: context} : context[label];
     return [label, num(c.calls), num(c.min), num(c.average)];
@@ -83,12 +86,14 @@ function contextSection(context) {
   const lines = ['## Context per step', ''];
   lines.push(...table(['Source', 'Calls', 'Smallest context', 'Average context'], [row('conductor'), row('workers')]), '');
   if (!isWord(context) && context.conductor.min > CONTEXT_TIP) {
-    lines.push(`Each conductor step re-reads at least ${num(context.conductor.min)} tokens. Turn off plugins and MCP servers that this run does not need (\`/plugin\`, \`/mcp\`), then start a new session for the next run.`, '');
+    lines.push(`Each conductor step re-reads at least ${num(context.conductor.min)} tokens. ${advice}`, '');
   }
   return lines;
 }
 
-function render(report, {date} = {}) {
+// contextAdvice follows the first sentence of the context tip; cleanupNote closes the Missing data
+// section.
+function render(report, {date, contextAdvice = CONTEXT_ADVICE, cleanupNote = CLEANUP_NOTE} = {}) {
   const t = report.totals;
   const out = [];
   out.push(`# Bobbin run report: ${report.change}${date ? ` (${date})` : ''}`, '');
@@ -150,7 +155,7 @@ function render(report, {date} = {}) {
   }
   out.push('');
 
-  out.push(...contextSection(t.context));
+  out.push(...contextSection(t.context, contextAdvice));
 
   const withUsage = all.filter((r) => r.usage && !isWord(r.usage) && Object.keys(r.usage).length);
   if (withUsage.length) {
@@ -166,7 +171,7 @@ function render(report, {date} = {}) {
     if (m.noSessions) out.push('- No conductor session was found. Numbers that need transcripts show `missing`.');
     if (m.stories && m.stories.length) out.push(`- Done stories without a worker transcript: ${m.stories.join(', ')}.`);
     if (m.subagents && m.subagents.length) out.push(`- Sessions whose subagents folder is missing: ${m.subagents.join(', ')}.`);
-    out.push('', 'Claude Code deletes transcripts after `cleanupPeriodDays` (30 days by default). State, done count and the fix-story floor still come from `tasks.md` and git.', '');
+    out.push('', cleanupNote, '');
   }
 
   return `${out.join('\n').replace(/\n+$/, '')}\n`;

@@ -8,6 +8,7 @@ const {watchHooks, registerHostCheck} = require("./lib/host-check.js");
 const {registerPermissionGuard} = require("./lib/permission-guard.js");
 const {registerIdleGate} = require("./lib/idle-gate.js");
 const {registerPromptGate} = require("./lib/prompt-gate.js");
+const {withReport} = require("./lib/session-report.js");
 
 export default Plugin.define({
   id: "bobbin",
@@ -17,7 +18,8 @@ export default Plugin.define({
     const host = watchHooks(ctx);
     // The guard comes first: when it cannot be registered, there is no worker agent either.
     await registerPermissionGuard(host.ctx);
-    await register(host.ctx);
+    // /bobbin:report computes its answer itself instead of prompting the model.
+    await register(withReport(host.ctx));
     await registerIdleGate(host.ctx);
     await registerPromptGate(host.ctx);
     await registerHostCheck(host.ctx, host.hooks);

@@ -6,7 +6,7 @@
 - **No telemetry, and no third party.** Bobbin's own code has no analytics, no usage counter, no crash reporter and no update check. Nothing goes to the author or to any third party, in any build, with or without a setting. Your prompts and code go to Anthropic, as in every Claude Code session. The only third party that collects usage data is OpenSpec, which Bobbin drives; `/bobbin:setup` offers to switch that off and writes nothing unless you say yes. The only third party Bobbin opens a channel to is an MCP server you list yourself in `bobbin.yaml`. See [what leaves your machine](#what-leaves-your-machine).
 - It works with git and files on your machine. It never pushes.
 - It runs your test commands with your own user rights.
-- `/bobbin:report` reads the saved Claude Code sessions of your project.
+- `/bobbin:report` reads the saved Claude Code sessions of your project. In the [OpenCode package](#the-opencode-package) it reads that host's sessions.
 - Its guards catch honest mistakes. They are not a security boundary.
 
 ## What Bobbin reads
@@ -101,6 +101,8 @@ Bobbin for OpenCode V2 is a separate npm package, in `export/opencode/`. The Cla
 - **Network paths that others own.** OpenCode sends your prompts and code to the model provider you chose there. Its own telemetry is your setting. Installing the package or the SDK sends download requests to the npm registry. MCP servers you list receive what a worker passes them.
 
 The data check and the license check of the SDK and the CLI are in [the design notes](design.md#third-party-tools).
+
+**What the report reads.** `/bobbin:report` asks OpenCode's in-process session API for the list of sessions. The list covers every project; the report reads the messages only of sessions in your repository, to find the runs of the change and their workers. It takes times, token counts (input, output, reasoning, cache write, cache read), model references, story names, results, test run outcomes and the number of questions. The report shows no text of your conversation. It does not read Claude Code transcripts and never opens OpenCode's database, and nothing is sent by the report itself. The report is added to your session, so your model provider receives it with your next prompt there. With `--save` it is written to the change folder.
 
 **What the permission hook sees.** OpenCode passes it each permission request that its own rules do not already deny, from every session where the package is loaded: the session ID, the agent, the action, its resources (such as shell commands, file paths or URLs), details such as the input of an MCP tool, and the source of the call. When the agent is not a Bobbin worker, the hook leaves at once. For a worker it reads the action, the shell commands and skill IDs, and for other actions the names of your MCP servers; for skills and MCP tools also `bobbin.yaml`. It does not read the input of an MCP tool. It stores nothing and sends nothing. A denial returns a reason to the worker, which can name the git command, the skill or the tool.
 

@@ -36,7 +36,7 @@ claude plugin install bobbin@bobbin
 
 ### OpenCode from a clone
 
-Support for [OpenCode](https://opencode.ai) V2 is not finished: the archive gate and the report do not work there yet, and the [verify gate](design.md#verify-gate) is not yet proven on a real host. So do not rely on it for real work. The steps below this section are for Claude Code, except where [troubleshooting](#troubleshooting) names OpenCode.
+Support for [OpenCode](https://opencode.ai) V2 is not finished: the [verify gate](design.md#verify-gate), the [archive gate](design.md#archive-gate) and the [report](design.md#session-reports) are not yet proven on a real host. So do not rely on it for real work. The steps below this section are for Claude Code, except where [troubleshooting](#troubleshooting) names OpenCode.
 
 You need OpenCode 2.6.7, Git and Node.js 22.20 or newer. The package is not published yet, so load it from a clone:
 
@@ -180,6 +180,8 @@ Do: fix what it lists, such as unticked tasks, a leftover worktree or an unmerge
 **The report shows `missing`.**
 Sign: numbers in `/bobbin:report` read `missing`.
 Do: nothing can restore them. Claude Code deletes old session files, after 30 days by default. Save reports early with `/bobbin:report <change> --save`, and run it in the repository where the run happened.
+
+In OpenCode the report reads only the sessions that OpenCode still returns, and only of the host where you ask: a run in Claude Code does not show in an OpenCode report, and the reverse. A count that reads `missing` in a token table was not recorded by the model provider. See [session reports](design.md#session-reports).
 
 **An OpenCode worker goes on after it said it is done.**
 Sign: the worker's session receives `verify-gate (failed check 1 of 4)` with a failing step or a missing test tag.
