@@ -107,7 +107,7 @@ Story: setup-host-option
 Paths: plugin/lib/setup.js, test/lib/setup.test.js
 Acceptance: `checkSetup` accepts replacements for the Claude-specific checks and behaves as before without them.
 
-- [ ] 12.1 Add the optional `host` argument of design decision 10 for the OpenSpec skill check with its fix command, the present permission rules and the needed permission rules; add tagged tests that the defaults are unchanged and that no Claude folder is read when `host` is given; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/lib/setup.test.js`.
+- [x] 12.1 Add the optional `host` argument of design decision 10 for the OpenSpec skill check with its fix command, the present permission rules and the needed permission rules; add tagged tests that the defaults are unchanged and that no Claude folder is read when `host` is given; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/lib/setup.test.js`.
 
 ## 13. Add OpenCode setup
 Story: opencode-setup

@@ -5,6 +5,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const {isDeepStrictEqual} = require('util');
 const {spawnSync} = require('child_process');
 const {telemetryStatus} = require('./telemetry.js');
 const gitLib = require('./git.js');
@@ -74,9 +75,8 @@ function hasOpenspecSkills(repo, home, env) {
   return s.propose && s.archive;
 }
 
-function machineChecks(repo, home, opts, tested) {
+function machineChecks(opts, tested, skills, skillsFix) {
   const run = opts.run || realRun;
-  const env = opts.env || process.env;
   const nodeVersion = opts.nodeVersion || process.versions.node;
   const versionOf = (argv) => {
     const r = run(argv);
@@ -117,11 +117,9 @@ function machineChecks(repo, home, opts, tested) {
   }));
   else items.push(item('openspec', 'ready', {found: spec}));
 
-  items.push(hasOpenspecSkills(repo, home, env)
+  items.push(skills
     ? item('openspec-skills', 'ready', {found: 'installed'})
-    : item('openspec-skills', 'missing', {
-      fix: 'openspec init --tools claude --scope global --no-animation --no-copilot-cloud'
-    }));
+    : item('openspec-skills', 'missing', {fix: skillsFix}));
   return items;
 }
 
@@ -189,14 +187,29 @@ function readIfExists(file) {
   }
 }
 
-// opts: { home, env, run, nodeVersion, servers } (servers: array of names, or undefined).
+// The checks that depend on the host, here for Claude Code. Another host passes all four as
+// `opts.host`, and then no Claude Code folder is read:
+//   skillsInstalled(repo, {home, env})  true when both OpenSpec skills are there
+//   skillsFix                           the command that installs them
+//   presentRules(repo, {home, env})     the permission rules the host already has (array or Set)
+//   neededRules(config)                 the rules Bobbin needs, in order; config is null if invalid
+// A rule may be a string or a plain object; the two lists are compared by value.
+const CLAUDE_HOST = {
+  skillsInstalled: (repo, {home, env}) => hasOpenspecSkills(repo, home, env),
+  skillsFix: 'openspec init --tools claude --scope global --no-animation --no-copilot-cloud',
+  presentRules: (repo, {home, env}) => allowedRules(repo, claudeDir({env, home})),
+  neededRules,
+};
+
+// opts: { home, env, run, nodeVersion, servers, host } (servers: array of names, or undefined).
 // `env` is read for CLAUDE_CONFIG_DIR, which moves the user's Claude Code folder.
 function checkSetup(repo, opts = {}) {
   const home = opts.home || os.homedir();
   const env = opts.env || process.env;
-  const userDir = claudeDir({env, home});
+  const host = opts.host || CLAUDE_HOST;
   const tested = readJson(TESTED_FILE);
-  const machine = machineChecks(repo, home, opts, tested);
+  const skills = host.skillsInstalled(repo, {home, env});
+  const machine = machineChecks(opts, tested, skills, host.skillsFix);
 
   const specConfig = ['config.yaml', 'config.yml'].map((n) => path.join(repo, 'openspec', n)).find((f) => fs.existsSync(f));
   const text = specConfig ? readIfExists(specConfig) : null;
@@ -206,8 +219,9 @@ function checkSetup(repo, opts = {}) {
   const exists = !(cfg.errors.length === 1 && cfg.errors[0].code === 'config-missing');
   const config = cfg.ok ? cfg.config : null;
 
-  const present = allowedRules(repo, userDir);
-  const permissions = neededRules(config).map((rule) => ({rule, present: present.has(rule)}));
+  const present = [...host.presentRules(repo, {home, env})];
+  const permissions = host.neededRules(config)
+    .map((rule) => ({rule, present: present.some((p) => isDeepStrictEqual(p, rule))}));
 
   let mcp = null;
   if (Array.isArray(opts.servers)) {
@@ -223,7 +237,7 @@ function checkSetup(repo, opts = {}) {
     ok: true,
     machine,
     machineReady: !machine.some((m) => m.state === 'missing' || m.state === 'too-old'),
-    openspec: {initialized: Boolean(specConfig), skills: hasOpenspecSkills(repo, home, env)},
+    openspec: {initialized: Boolean(specConfig), skills},
     storyRule: {present: text !== null && text.includes(firstLine), snippet: STORY_SNIPPET},
     lessonsRule: {present: text !== null && text.includes(LESSONS_RULE.split('\n')[0]), snippet: LESSONS_SNIPPET},
     bobbinDir: {gitignore: fs.existsSync(path.join(repo, DIR, '.gitignore')), ignored: isIgnored(repo)},
