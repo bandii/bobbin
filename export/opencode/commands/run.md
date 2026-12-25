@@ -7,4 +7,4 @@ First call the tool `bobbin_host_check`. It changes nothing. When its `ok` is fa
 
 Then load the skill `bobbin:conductor` with the `skill` tool and follow it for this request: `$ARGUMENTS`
 
-Start each worker with the `ref` that the check returned in `models` for its alias. Do not change the model of your own session.
+Start each worker with a `ref` that the check returned in `models`: the entry of the attempt's role (`worker`, `escalator` or `fixer`) first, and only when there is none, the entry of the attempt's effective alias. Do not change the model of your own session.
