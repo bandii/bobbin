@@ -8,13 +8,13 @@ Only the latest release gets fixes. Update before you report.
 
 Use the **Report a vulnerability** button on the [Security tab](https://github.com/bandii/bobbin/security) of this repository. Please do not open a public issue for a security problem.
 
-Tell us what you did, what happened, and the version of Bobbin, Claude Code and OpenSpec. You get a first answer within a week. This is a hobby project, so there is no paid bounty.
+Tell us what you did, what happened, and the version of Bobbin, OpenSpec and your host (Claude Code or OpenCode). You get a first answer within a week. This is a hobby project, so there is no paid bounty.
 
 For a normal bug, use the [issue page](https://github.com/bandii/bobbin/issues) instead.
 
 ## Scope
 
-In scope is the code of this repository: the plugin's scripts and hooks, and the installer. Out of scope are Claude Code, OpenSpec, npm and the test commands of your own project.
+In scope is the code of this repository: the plugin's scripts and hooks, the OpenCode package, and the installer. Out of scope are Claude Code, OpenCode, OpenSpec, npm and the test commands of your own project.
 
 ## What Bobbin's guards are, and are not
 

@@ -157,6 +157,22 @@ test('@add-opencode-support other prompts pass unchanged without a session read'
   assert.deepEqual(session.reads, []);
 });
 
+test('@add-opencode-support a Bobbin command that arrives as text gets the prompt of the command', async (t) => {
+  const session = await host(repository(t));
+  const files = [{uri: 'file:///a.txt', mention: {start: 0, end: 5, text: 'x'}}];
+  const run = await session.submit({text: '/bobbin:run demo $& sequential\n', files});
+  assert.match(run.prompt.text, /bobbin_host_check/);
+  assert.ok(run.prompt.text.includes('`demo $& sequential`'));
+  assert.doesNotMatch(run.prompt.text, /^\/bobbin:|\$ARGUMENTS|BOBBIN_ROOT/);
+  assert.deepEqual(run.prompt.files, [{uri: 'file:///a.txt'}]);
+  assert.match((await session.submit({text: '/bobbin:report demo --save'})).prompt.text, /`demo --save`[\s\S]*bobbin_host_report/);
+  assert.doesNotMatch((await session.submit({text: '/bobbin:go'})).prompt.text, /\$ARGUMENTS/);
+
+  for (const text of ['what does /bobbin:run do?', '/bobbin:unknown demo', '/bobbin:running demo', '/bobbin']) {
+    assert.deepEqual((await session.submit({text})).prompt, {text});
+  }
+});
+
 test('@add-opencode-support a gate error gives the same replacement', async (t) => {
   const repo = repository(t);
   const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-prompt-plain-'));

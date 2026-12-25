@@ -567,8 +567,8 @@ claude plugin validate plugin        check the plugin
 - Run a stable copy of the plugin, never the files a worker edits. Claude Code reads a plugin from a local marketplace in place, so an edit in `plugin/` changes the running plugin in the next session.
 - `plugin/tested-versions.json` names the tested OpenSpec version and the minimum Node.js version.
 - The reasons behind each past change are in its `design.md` under [`openspec/changes/archive/`](../openspec/changes/archive/).
-- **CI.** CI runs on every pull request and on `master`. It runs all tests once on Linux, and on Windows and macOS only the tests that depend on the OS. Mark such a test in its name: `[windows]`, `[posix]` (Linux and macOS) or `[any-os]`; `[windows]` and `[posix]` tests must also skip themselves on the wrong OS.
-- **Release.** To release, raise `version` in `plugin/.claude-plugin/plugin.json`, and the same version in the [OpenCode package](#publish-the-package). Merge to `master`, wait for CI to pass, then run `claude plugin tag plugin --push`. This creates a draft release on GitHub; publish it there.
+- **CI.** CI runs on every pull request and on `master`. It runs all tests once on Linux, and on Windows and macOS only the tests that depend on the OS. It also packs the OpenCode package and loads it in a real OpenCode, with `.github/scripts/check-opencode-package.js`. Mark such a test in its name: `[windows]`, `[posix]` (Linux and macOS) or `[any-os]`; `[windows]` and `[posix]` tests must also skip themselves on the wrong OS.
+- **Release.** To release, raise `version` in `plugin/.claude-plugin/plugin.json`, and the same version in the [OpenCode package](#publish-the-package). Merge to `master` and wait for CI to pass. Then make the tag `v<version>` and the release on GitHub by hand. Publishing the release also [publishes the OpenCode package](#publish-the-package).
 
 ### Third-party tools
 
@@ -592,7 +592,7 @@ A tool that fails either test does not go in on an agent's judgement. Ask.
 | Node.js | Runs every plugin script | None | MIT |
 | [memsearch](https://github.com/zilliztech/memsearch) | Optional. The installer only names it; Bobbin never installs it | As a Claude Code plugin it stores memories locally (Milvus Lite, local ONNX embeddings) and summarizes with the host model. A remote service (Zilliz Cloud, OpenAI and other embedding APIs, reranking) is used only if the user configures one. No telemetry is stated | MIT |
 | [Compound Engineering](https://github.com/EveryInc/compound-engineering-plugin) | Optional. The installer only names it; Bobbin never installs it | Its PRIVACY.md says the package holds no telemetry or analytics code and uploads nothing by itself. Data leaves through the host tool or an integration the user invokes (Context7, Proof) | MIT |
-| [`@opencode/plugin`](https://github.com/anomalyco/opencode) 2.6.7 | The only npm dependency of the OpenCode package: its adapter uses the SDK's in-process host APIs | Bobbin adds no analytics or reporting. Installing the package creates npm download requests | MIT. The packages it pulls in, per the lockfile: MIT, Apache-2.0, ISC, BSD, BlueOak-1.0.0, 0BSD, CC0-1.0, CC-BY-3.0 (a data package) and one "AFL-2.1 OR BSD-3-Clause". Check them again before the first publication |
+| [`@opencode/plugin`](https://github.com/anomalyco/opencode) 2.6.7 | The only npm dependency of the OpenCode package: its adapter uses the SDK's in-process host APIs | Bobbin adds no analytics or reporting. Installing the package creates npm download requests | MIT. The packages it pulls in, per the lockfile: MIT, Apache-2.0, ISC, BSD, BlueOak-1.0.0, 0BSD, CC0-1.0, CC-BY-3.0 (a data package) and one "AFL-2.1 OR BSD-3-Clause". |
 | [OpenCode CLI](https://github.com/anomalyco/opencode) (`@opencode/cli`) 2.6.7 | The host of the OpenCode package, and the manual loading check | Its telemetry and model traffic are user settings, as with Claude Code. Bobbin does not change them | MIT |
 | npm registry | The download of OpenSpec and of the OpenCode SDK | A download request | n/a |
 
@@ -735,7 +735,11 @@ This is replacement, not a native rejection: your session still runs, and you se
 
 ### Session reports
 
-`/bobbin:report <change> [--save]` needs no model step in OpenCode. The adapter computes the report and adds it to your session as a synthetic message. With `--save` it writes the same `bobbin-report.md` as in Claude Code. An unknown change lists the known ones, and an error is shown in place of the report.
+In OpenCode, `/bobbin:report <change> [--save]` asks the model to call the tool `bobbin.host.report` (`bobbin_host_report`) and to show its output unchanged. `/bobbin:go` calls the same tool before the archive. The command does not answer without a model step, because clients such as an IDE do not show such a message.
+
+`opencode run "/bobbin:report <change>"` sends the command as plain text. The [prompt hook](#archive-gate) replaces the text of every Bobbin command that arrives this way with the prompt of the command.
+
+With `--save` it writes the same `bobbin-report.md` as in Claude Code. An unknown change lists the known ones, and an error is shown in place of the report.
 
 The data comes from OpenCode's in-process session API. The adapter pages through `ctx.session.list`, keeps the sessions of the main checkout and its subfolders, and reads their messages with `ctx.session.context`. It reads no Claude Code transcript and never opens OpenCode's database: the API is the stable part for the tested version, and the storage is not. The calculations and the layout are the shared [run-report](../openspec/specs/run-report/spec.md) ones.
 
@@ -760,12 +764,21 @@ Known limits:
 
 ### Publish the package
 
-The human publishes. No agent and no CI job does, because a publication cannot be fully undone.
+The human decides: publishing the release on GitHub starts `.github/workflows/publish.yml`. No agent publishes a release, because a publication cannot be fully undone.
 
 1. Raise the version in `plugin/.claude-plugin/plugin.json`, `export/opencode/package.json` and `export/opencode/package-lock.json`. A test fails when they differ.
-2. Run `npm pack` in `export/opencode/` and check the file list.
-3. Run `npm publish --access public` in `export/opencode/`.
+2. Run `npm audit` in `export/opencode/`, and check the licenses when the SDK version changed.
+3. Merge to `master` and wait for CI.
+4. On GitHub, make a release with the new tag `v<version>`, for example `v0.2.0`, and publish it.
 
-Before the first publication, check the licenses of the SDK's dependencies and run `npm audit`.
+The workflow then does this:
 
-Until the first publication, OpenCode users load the package from a clone. They run `npm ci` and `node scripts/prepack.js` in `export/opencode/` and name that folder in their OpenCode configuration.
+| Job | Does | May publish |
+|---|---|---|
+| `package` | Compares the tag with the version, runs all tests, packs the package and loads it in a real OpenCode | No |
+| `npmjs` | Publishes that file to npmjs | Yes, with trusted publishing |
+
+- **No stored secret.** npmjs trusts the repository, the file name `publish.yml` and the environment `npm`. Do not rename them without changing the settings on npmjs.
+- **Repeat a failed run.** Use "Re-run failed jobs". A version that npmjs already has is skipped.
+- **The tag must match the version.** A release with another tag, such as `v.0.2.0`, publishes nothing.
+- **A version such as `0.3.0-rc.1`** gets the npm tag `next`, so users do not get it by default.

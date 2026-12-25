@@ -1,13 +1,25 @@
 {
   "name": "@bandii/bobbin",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Bobbin for OpenCode V2: runs OpenSpec changes with stricter rules.",
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "openspec",
+    "spec-driven",
+    "worktrees",
+    "verification"
+  ],
   "author": "bandii",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/bandii/bobbin.git",
     "directory": "export/opencode"
+  },
+  "homepage": "https://github.com/bandii/bobbin#readme",
+  "bugs": {
+    "url": "https://github.com/bandii/bobbin/issues"
   },
   "type": "commonjs",
   "exports": {
@@ -22,6 +34,9 @@
     "generated",
     "tested-versions.json"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "prepack": "node scripts/prepack.js"
   },

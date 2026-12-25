@@ -1,10 +1,10 @@
 # Bobbin
 
-**Status: beta (0.1.0).** It works and builds itself, but commands and settings can still change.
+**Status: beta (0.2.0).** It works and builds itself, but commands and settings can still change.
 
 ## What is Bobbin?
 
-**Bobbin is a lightweight, verification-driven orchestration plugin for [Claude Code](https://code.claude.com/docs/en/setup).**
+**Bobbin is a lightweight, verification-driven orchestration plugin for [Claude Code](https://code.claude.com/docs/en/setup) and [OpenCode](https://opencode.ai).**
 
 It turns [OpenSpec](https://openspec.dev/) changes into executable stories, dispatches workers into isolated Git worktrees, and integrates their
 results through a controlled, sequential merge process.
@@ -29,6 +29,8 @@ Bobbin automates implementation without taking ownership of architectural decisi
 
 Before you install, see what Bobbin reads, writes and runs in [Privacy and safety](docs/privacy-and-safety.md).
 
+### Claude Code
+
 You need Claude Code, Git and Node.js 22.20 or newer. In a terminal:
 
 ```text
@@ -36,9 +38,21 @@ claude plugin marketplace add https://github.com/bandii/claude-marketplace.git
 claude plugin install bobbin@bandii
 ```
 
-Then open Claude Code in your repository. The [quick start](docs/quick-start.md) shows each step.
+Then open Claude Code in your repository and run `/bobbin:setup`. The [quick start](docs/quick-start.md) shows each step.
 
-From a clone you can use the optional [installer](docs/quick-start.md#the-installer-from-a-clone) instead. `--host claude` (the default), `--host opencode` or `--host both` selects the host, `--check` only reports, and running it again installs only what is missing.
+### OpenCode
+
+You need [OpenCode](https://opencode.ai) 2.6.7, Git and Node.js 22.20 or newer. In a terminal:
+
+```text
+opencode plugin add @bandii/bobbin
+```
+
+Then open OpenCode in your repository and run `/bobbin:setup`. It helps you choose the models and shows the permission rules to add. The [quick start](docs/quick-start.md#opencode) shows each step. Your default agent and model stay as they are.
+
+### Commands
+
+The commands are the same in both:
 
 | Type | To |
 |---|---|
@@ -47,24 +61,9 @@ From a clone you can use the optional [installer](docs/quick-start.md#the-instal
 | `/bobbin:run add-csv-export` | build, test and merge the stories of a planned change |
 | `/bobbin:report add-csv-export` | see attempts, models, tokens and time |
 
-### OpenCode
+### The installer
 
-Support for [OpenCode](https://opencode.ai) V2 is new. The verify gate, the guards, the reports and setup are implemented and tested with a fake host, not yet proven on a real one, so do not rely on it for real work. The package is not published. To try it, load it from a clone:
-
-```text
-git clone https://github.com/bandii/bobbin.git
-cd bobbin/export/opencode
-npm ci
-node scripts/prepack.js
-```
-
-Then name the folder in your OpenCode configuration; the [quick start](docs/quick-start.md#opencode-from-a-clone) shows how. It registers:
-
-- the commands `/bobbin:setup`, `/bobbin:go`, `/bobbin:run` and `/bobbin:report`;
-- the skills `bobbin:conductor`, `bobbin:planning` and `bobbin:bobbin-scan`;
-- the worker agent `bobbin:bobbin-worker`, a subagent.
-
-Your default agent and model stay as they are.
+From a clone you can use the optional [installer](docs/quick-start.md#the-installer-from-a-clone) instead. `--host claude` (the default), `--host opencode` or `--host both` selects the host, `--check` only reports, and running it again installs only what is missing.
 
 ## Sample reports
 

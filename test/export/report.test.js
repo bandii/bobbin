@@ -13,12 +13,12 @@ const WORKER = 'bobbin:bobbin-worker';
 
 let dir;
 let register;
-let withReport;
+let registerReport;
 let readRuns;
 test.before(() => {
   dir = stage();
   ({register} = require(path.join(dir, 'lib', 'registry.js')));
-  ({withReport, readRuns} = require(path.join(dir, 'lib', 'session-report.js')));
+  ({registerReport, readRuns} = require(path.join(dir, 'lib', 'session-report.js')));
 });
 test.after(() => fs.rmSync(dir, {recursive: true, force: true}));
 
@@ -200,11 +200,18 @@ function fakeHost(repo, {sessions = [], messages = {}} = {}, {pageSize = 2} = {}
   return host;
 }
 
+async function reportTool(host) {
+  const tools = new Map();
+  host.ctx.tool = {transform: async (add) => add({add: (tool) => tools.set(`${tool.options.namespace}.${tool.name}`, tool)})};
+  await registerReport(host.ctx);
+  return tools.get('bobbin.host.report');
+}
+
+// The answer of the tool, as {text}.
 async function run(host, args) {
-  await register(withReport(host.ctx));
-  await host.commands.get('bobbin:report').execute({sessionID: 'ses_report', prompt: {text: args}, delivery: 'queue'});
-  assert.equal(host.sent.length, 1);
-  return host.sent[0];
+  const [change, option] = args.trim().split(' ');
+  const tool = await reportTool(host);
+  return {text: (await tool.execute({change, save: option === '--save'})).content};
 }
 
 test('@add-opencode-support the report pages through the sessions and links attempts to their story', async (t) => {
@@ -255,14 +262,13 @@ test('@add-opencode-support a /bobbin:go session and a typed command count as ru
   assert.deepEqual(other.sessions.map((s) => s.id), ['ses_typed']);
 });
 
-test('@add-opencode-support answers in the session without a prompt to the model', async (t) => {
-  const repo = repository(t);
-  const host = fakeHost(repo, fixture(repo));
-  const sent = await run(host, 'demo');
-  assert.deepEqual(host.prompts, []);
-  assert.equal(sent.sessionID, 'ses_report');
-  assert.equal(sent.resume, false);
-  assert.equal(sent.description, sent.text);
+test('@add-opencode-support the command asks the model for the tool, so every client shows the answer', async (t) => {
+  const host = fakeHost(repository(t));
+  await register(host.ctx);
+  await host.commands.get('bobbin:report').execute({sessionID: 'ses_report', prompt: {text: 'demo --save'}, delivery: 'queue'});
+  assert.equal(host.prompts.length, 1);
+  assert.match(host.prompts[0].text, /`demo --save`[\s\S]*`bobbin_host_report`/);
+  assert.deepEqual(host.sent, []);
 });
 
 test('@add-opencode-support a run whose sessions are gone shows missing and the state of tasks.md', async (t) => {
@@ -321,8 +327,7 @@ test('@add-opencode-support an unknown change lists the known ones and saves not
 test('@add-opencode-support bad arguments and errors of the host are answered, not thrown', async (t) => {
   const repo = repository(t);
   for (const [args, expected] of [
-    ['', /usage: \/bobbin:report <change> \[--save\]/],
-    ['demo --all', /unknown option --all/],
+    ['', /is not a change name/],
     ['../demo', /is not a change name/],
   ]) {
     assert.match((await run(fakeHost(repo), args)).text, expected);
@@ -348,16 +353,18 @@ test('@add-opencode-support a session that cannot be read and a compacted one ar
   assert.match(sent.text, /Sessions that OpenCode could not return: ses_bad\./);
 });
 
-test('@add-opencode-support a host without the session calls keeps the prompt of the command', async (t) => {
+test('@add-opencode-support the tool saves only on request', async (t) => {
   const repo = repository(t);
-  const host = fakeHost(repo);
-  delete host.ctx.session.synthetic;
-  await register(withReport(host.ctx));
-  await host.commands.get('bobbin:report').execute({
-    sessionID: 'ses_report',
-    prompt: {text: 'demo'},
-    delivery: 'queue'
-  });
-  assert.equal(host.prompts.length, 1);
-  assert.doesNotMatch(host.prompts[0].text, /report\.js"/);
+  const host = fakeHost(repo, fixture(repo));
+  const saved = path.join(repo, 'openspec', 'changes', 'demo', 'bobbin-report.md');
+  const {text} = await run(host, 'demo');
+  assert.equal(fs.existsSync(saved), false);
+  await run(host, 'demo --save');
+  assert.ok(fs.readFileSync(saved, 'utf8').includes(text));
+});
+
+test('@add-opencode-support a host without the session calls has no report tool', async (t) => {
+  const host = fakeHost(repository(t));
+  delete host.ctx.session.list;
+  assert.equal(await reportTool(host), undefined);
 });

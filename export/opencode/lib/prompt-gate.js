@@ -2,8 +2,9 @@
 // The archive gate of OpenCode, in the session hook "prompt". OpenCode cannot reject a prompt there, so
 // a blocked archive prompt is replaced with an ordinary instruction before the session admits it. The
 // decision is the shared one of plugin/lib/archive.js. Behavior: the requirement "Archive prompts
-// cannot bypass the gate".
+// cannot bypass the gate". The same hook gives a Bobbin command that arrives as plain text its prompt.
 const {parseArchivePrompt, decideArchive, activeChanges} = require('../generated/lib/archive.js');
+const {expandTyped} = require('./registry.js');
 
 const HOOK = 'prompt';
 const ARCHIVE_SKILL = 'openspec-archive-change';
@@ -69,18 +70,28 @@ const replacement = (reason) => [
 // A mention points at a place in the old text.
 const unmentioned = ({mention, ...attachment}) => attachment;
 
+function replaceText(prompt, text) {
+  prompt.text = text;
+  for (const kind of ['skills', 'files', 'agents']) {
+    if (prompt[kind]) prompt[kind] = prompt[kind].map(unmentioned);
+  }
+}
+
 // OpenCode reads the event back after the hook, so the changes go into the event itself.
 async function onPrompt(ctx, event) {
+  const expanded = expandTyped(event.prompt?.text);
+  if (expanded !== null) {
+    replaceText(event.prompt, expanded);
+    return;
+  }
   const archive = recognize(event.prompt);
   if (!archive) return;
   const reason = await blockReason(ctx, event.sessionID, archive);
   if (!reason) return;
 
   const {prompt} = event;
-  prompt.text = replacement(reason);
-  if (prompt.skills) prompt.skills = prompt.skills.filter((skill) => !isArchiveSkill(skill)).map(unmentioned);
-  if (prompt.files) prompt.files = prompt.files.map(unmentioned);
-  if (prompt.agents) prompt.agents = prompt.agents.map(unmentioned);
+  if (prompt.skills) prompt.skills = prompt.skills.filter((skill) => !isArchiveSkill(skill));
+  replaceText(prompt, replacement(reason));
   event.metadata = {...event.metadata, bobbin: {gate: 'archive-gate', blocked: true}};
 }
 

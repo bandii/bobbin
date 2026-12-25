@@ -116,7 +116,7 @@ test('@add-opencode-support the packed package holds a fresh copy and runs outsi
   t.after(() => fs.rmSync(staged, {recursive: true, force: true}));
   const files = list(unpacked);
   assert.deepEqual(files, list(staged));
-  for (const file of ['package.json', 'LICENSE', 'index.ts', 'tested-versions.json']) {
+  for (const file of ['package.json', 'README.md', 'LICENSE', 'index.ts', 'tested-versions.json']) {
     assert.ok(files.includes(file), `${file} is not packed`);
   }
   const shared = ['lib', 'scripts'].flatMap((d) => list(path.join(PLUGIN, d)).map((f) => `${d}/${f}`));

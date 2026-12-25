@@ -27,6 +27,10 @@ flowchart LR
 
 ## 1. Install
 
+Bobbin runs in [Claude Code](#claude-code) and in [OpenCode](#opencode). Install it for the one you use.
+
+### Claude Code
+
 You need [Claude Code](https://code.claude.com/docs/en/setup), [Git](https://git-scm.com/downloads) and [Node.js](https://nodejs.org/en/download) 22.20 or newer. In a terminal:
 
 ```text
@@ -34,56 +38,15 @@ claude plugin marketplace add bandii/bobbin
 claude plugin install bobbin@bobbin
 ```
 
-### The installer, from a clone
+### OpenCode
 
-Instead of the commands above you can clone the repository and run the installer. It checks Git, Node.js, npm, OpenSpec and, for each host you select, the host, the OpenSpec skills and Bobbin. It shows each command and asks before it runs it.
-
-```text
-git clone https://github.com/bandii/bobbin.git
-cd bobbin
-sh install/install.sh --host claude
-```
-
-On Windows run `powershell -ExecutionPolicy Bypass -File install\install.ps1 --host claude`.
-
-| Option | Does |
-|---|---|
-| `--host claude` | Claude Code. This is the default, so you can leave it out |
-| `--host opencode` | OpenCode |
-| `--host both` | both: the common items are checked once, and each host gets its own result |
-| `--check` | only reports; installs and changes nothing |
-| `--yes` | installs what is missing without asking |
-
-The installer installs no host. When a selected host is missing, it says where to get it and stops. It writes no settings of Claude Code or OpenCode: Bobbin is added with `claude plugin` or with `opencode plugin add @bandii/bobbin@<version>`, where the version is that of your clone.
-
-`@bandii/bobbin` is not published on npm yet, so for OpenCode that command fails and the installer says so. Until then, load Bobbin [from a clone](#opencode-from-a-clone); the installer can report it as missing even when you have done that.
-
-You can run the installer again at any time: what is ready stays as it is, and only missing items are offered. After a `git pull` it offers the new version of the OpenCode package when an older one is installed. It does not update the Claude Code plugin.
-
-### OpenCode from a clone
-
-Support for [OpenCode](https://opencode.ai) V2 is new: the [verify gate](design.md#verify-gate), the worker guard, the [archive gate](design.md#archive-gate), the [report](design.md#session-reports) and setup are tested with a fake host only, not yet proven on a real one. So do not rely on it for real work. The sections from [set up your repository](#2-set-up-your-repository) on are written for Claude Code; [OpenCode setup](#opencode-setup) and [troubleshooting](#troubleshooting) say what differs.
-
-You need OpenCode 2.6.7, Git and Node.js 22.20 or newer. The package is not published yet, so load it from a clone:
+You need [OpenCode](https://opencode.ai) 2.6.7, Git and Node.js 22.20 or newer. In a terminal:
 
 ```text
-git clone https://github.com/bandii/bobbin.git
-cd bobbin/export/opencode
-npm ci
-node scripts/prepack.js
+opencode plugin add @bandii/bobbin
 ```
 
-`npm ci` downloads the OpenCode plugin SDK from the npm registry. `prepack.js` copies the shared code of the plugin into `generated/`. Run both again after each `git pull`.
-
-Then add the folder to `.opencode/opencode.jsonc` in your repository, with its absolute path:
-
-```jsonc
-{
-  "plugins": ["/absolute/path/to/bobbin/export/opencode"]
-}
-```
-
-Start a new OpenCode session. Bobbin registers:
+This installs [the package from npm](https://www.npmjs.com/package/@bandii/bobbin) and adds it to your global OpenCode configuration. Start a new OpenCode session. Bobbin registers:
 
 | Kind | Names |
 |---|---|
@@ -92,6 +55,8 @@ Start a new OpenCode session. Bobbin registers:
 | Agent | `bobbin:bobbin-worker`, a subagent for the stories |
 
 It adds no primary agent. Your default agent and model stay as they are.
+
+Next, do the [OpenCode setup](#opencode-setup). It replaces step 2 below. From [step 3](#3-start-a-change) on, the commands are the same as in Claude Code; [troubleshooting](#troubleshooting) says what differs.
 
 ### OpenCode setup
 
@@ -161,6 +126,55 @@ opencode:
 | an alias has no mapping | Add it under `opencode.models` |
 | OpenCode does not offer a model or variant | Correct the reference, or connect the provider in OpenCode |
 | `bobbin.yaml` is missing or not valid | Run `/bobbin:setup`, or fix the listed lines |
+
+### OpenCode from a clone
+
+Use a clone to try a version that is not released yet:
+
+```text
+git clone https://github.com/bandii/bobbin.git
+cd bobbin/export/opencode
+npm ci
+node scripts/prepack.js
+```
+
+`npm ci` downloads the OpenCode plugin SDK from the npm registry. `prepack.js` copies the shared code of the plugin into `generated/`. Run both again after each `git pull`.
+
+Then add the folder to `.opencode/opencode.jsonc` in your repository, with its absolute path:
+
+```jsonc
+{
+  "plugins": ["/absolute/path/to/bobbin/export/opencode"]
+}
+```
+
+Then start a new OpenCode session.
+
+### The installer, from a clone
+
+Instead of the commands above, for either host, you can clone the repository and run the installer. It checks Git, Node.js, npm, OpenSpec and, for each host you select, the host, the OpenSpec skills and Bobbin. It shows each command and asks before it runs it.
+
+```text
+git clone https://github.com/bandii/bobbin.git
+cd bobbin
+sh install/install.sh --host claude
+```
+
+On Windows run `powershell -ExecutionPolicy Bypass -File install\install.ps1 --host claude`.
+
+| Option | Does |
+|---|---|
+| `--host claude` | Claude Code. This is the default, so you can leave it out |
+| `--host opencode` | OpenCode |
+| `--host both` | both: the common items are checked once, and each host gets its own result |
+| `--check` | only reports; installs and changes nothing |
+| `--yes` | installs what is missing without asking |
+
+The installer installs no host. When a selected host is missing, it says where to get it and stops. It writes no settings of Claude Code or OpenCode: Bobbin is added with `claude plugin` or with `opencode plugin add @bandii/bobbin@<version>`, where the version is that of your clone.
+
+When npm does not offer that version, for example because your clone is newer than the last release, the command fails and the installer says so. Then load Bobbin [from a clone](#opencode-from-a-clone); the installer can report it as missing even when you have done that.
+
+You can run the installer again at any time: what is ready stays as it is, and only missing items are offered. After a `git pull` it offers the new version of the OpenCode package when an older one is installed. It does not update the Claude Code plugin.
 
 ## 2. Set up your repository
 

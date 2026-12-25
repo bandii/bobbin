@@ -41,6 +41,26 @@ test('@add-opencode-support the package is MIT with the license text of the repo
   assert.equal(read(path.join(EXPORT, 'LICENSE')), read(path.join(ROOT, 'LICENSE')));
 });
 
+test('@publish-opencode the manifest has what npmjs needs', () => {
+  const manifest = json(path.join(EXPORT, 'package.json'));
+  // Trusted publishing and provenance need the exact repository.
+  assert.equal(manifest.name, '@bandii/bobbin');
+  assert.equal(manifest.repository.url, 'git+https://github.com/bandii/bobbin.git');
+  assert.equal(manifest.repository.directory, 'export/opencode');
+  // A scoped package is private by default.
+  assert.deepEqual(manifest.publishConfig, {access: 'public'});
+  assert.equal('private' in manifest, false);
+});
+
+test('@publish-opencode the links of the package readme point to files of this repository', () => {
+  const links = [...read(path.join(EXPORT, 'README.md')).matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1]);
+  const own = links.map((l) => l.match(/^https:\/\/github\.com\/bandii\/bobbin\/blob\/master\/([^#]+)/)?.[1]).filter(Boolean);
+  assert.ok(own.length > 0);
+  for (const file of own) assert.ok(fs.existsSync(path.join(ROOT, file)), `missing ${file}`);
+  // npmjs shows the readme outside the repository, where a relative link leads nowhere.
+  assert.deepEqual(links.filter((l) => !l.startsWith('https://')), []);
+});
+
 test('@add-opencode-support the pinned SDK is the only dependency', () => {
   const manifest = json(path.join(EXPORT, 'package.json'));
   const tested = json(path.join(EXPORT, 'tested-versions.json'));

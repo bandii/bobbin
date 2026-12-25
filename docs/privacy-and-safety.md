@@ -94,7 +94,7 @@ Beside these, a worker's own shell commands can reach the network as far as your
 
 ## The OpenCode package
 
-Bobbin for OpenCode V2 is a separate npm package, in `export/opencode/`. The Claude Code plugin does not contain it, and you need no npm install for Claude Code. The package is not published yet.
+Bobbin for OpenCode V2 is a separate npm package, in `export/opencode/`. The Claude Code plugin does not contain it, and you need no npm install for Claude Code. It is published on npm.
 
 - **One dependency.** It uses the official `@opencode/plugin` SDK at a pinned version. The SDK brings its own dependencies, which are third-party code. OpenCode's package manager or a developer installs them; no Bobbin hook or script does.
 - **No connection of its own.** The package's code opens no network connection. Tests in `test/export/package.test.js` search its files for network modules, `fetch`, `WebSocket`, download programs and remote git commands. They do not search the SDK or its dependencies.

@@ -12,8 +12,8 @@ const {copyShared} = require(path.join(EXPORT, 'scripts', 'prepack.js'));
 function stage() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bobbin-stage-'));
   const {files} = JSON.parse(fs.readFileSync(path.join(EXPORT, 'package.json'), 'utf8'));
-  // npm always packs the manifest and the license.
-  for (const name of ['package.json', 'LICENSE', ...files]) {
+  // npm always packs the manifest, the readme and the license.
+  for (const name of ['package.json', 'README.md', 'LICENSE', ...files]) {
     const from = path.join(EXPORT, name);
     if (name !== 'generated' && fs.existsSync(from)) fs.cpSync(from, path.join(dir, name), {recursive: true});
   }

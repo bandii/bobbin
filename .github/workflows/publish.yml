@@ -1,0 +1,66 @@
+name: Publish
+
+# Publishing a release on GitHub publishes the OpenCode package to npmjs. The tag must be v<version>.
+# The Claude Code plugin needs no publication: its marketplace reads this repository.
+# npmjs trusts this file by name (trusted publishing), so do not rename it.
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  # Runs the repository's code, so it gets no right to publish.
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - name: Compare the tag with the version
+        id: version
+        run: |
+          version=$(node -p "require('./export/opencode/package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The release tag is $GITHUB_REF_NAME, but the package needs v$version. Nothing was published."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - run: node --test
+      - run: npm pack --pack-destination "$RUNNER_TEMP"
+        working-directory: export/opencode
+      - run: npm install -g "@opencode/cli@$(node -p "require('./export/opencode/tested-versions.json').opencode")"
+      - run: node .github/scripts/check-opencode-package.js "$RUNNER_TEMP"/bandii-bobbin-*.tgz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: ${{ runner.temp }}/bandii-bobbin-*.tgz
+          if-no-files-found: error
+
+  # Publishes the checked file. A version that npmjs already has is skipped, so a failed run can be repeated.
+  npmjs:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: npm
+    permissions:
+      id-token: write # trusted publishing: npm gets a short-lived identity instead of a stored token
+    env:
+      VERSION: ${{ needs.package.outputs.version }}
+    steps:
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v8
+        with: { name: package }
+      - run: |
+          if npm view "@bandii/bobbin@$VERSION" version 2>/dev/null | grep -q .; then
+            echo "::notice::npmjs already has $VERSION"
+            exit 0
+          fi
+          case "$VERSION" in *-*) tag=next ;; *) tag=latest ;; esac
+          npm publish "./bandii-bobbin-$VERSION.tgz" --access public --tag "$tag"

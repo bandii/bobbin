@@ -13,11 +13,9 @@ const {checkConfig} = require('../generated/lib/validate-config.js');
 const {ALIASES} = require('../generated/lib/models.js');
 
 const ROOT = path.join(__dirname, '..');
-const COMMAND = 'bobbin:report';
 const WORKER = 'bobbin:bobbin-worker';
 const PAGE = 100;
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
-const USAGE = 'usage: /bobbin:report <change> [--save]';
 
 const TEXTS = {
   contextAdvice: 'Turn off plugins and MCP servers that this run does not need in your OpenCode configuration, then start a new session for the next run.',
@@ -413,16 +411,6 @@ async function readRuns(ctx, main, change, {root = ROOT} = {}) {
 
 // --- the command ------------------------------------------------------------------------------
 
-function parseArgs(text) {
-  const args = text.trim().split(/\s+/).filter(Boolean);
-  const unknown = args.find((a) => a.startsWith('--') && a !== '--save');
-  if (unknown) throw new Error(`unknown option ${unknown}; ${USAGE}`);
-  const positional = args.filter((a) => a !== '--save');
-  if (positional.length !== 1) throw new Error(USAGE);
-  if (!NAME.test(positional[0])) throw new Error(`"${positional[0]}" is not a change name`);
-  return {change: positional[0], save: args.includes('--save')};
-}
-
 function today() {
   const d = new Date();
   const p = (n) => String(n).padStart(2, '0');
@@ -431,8 +419,8 @@ function today() {
 
 // The report, or the list of known changes. With --save it writes the file that the Claude Code report
 // script writes. Throws on bad arguments and on any error.
-async function report(ctx, directory, args, options) {
-  const {change, save} = parseArgs(args);
+async function report(ctx, directory, {change, save}, options) {
+  if (!NAME.test(change)) throw new Error(`"${change}" is not a change name`);
   const main = mainCheckout(directory);
   const {sessions, unread} = await readRuns(ctx, main, change, options);
   const data = R.collect(main, change, {
@@ -460,29 +448,37 @@ async function report(ctx, directory, args, options) {
   return `${text}\nSaved to ${file}. Commit that file with the change.\n`;
 }
 
-async function execute(ctx, {sessionID, prompt}, options) {
-  let text;
-  try {
-    const session = await ctx.session.get({sessionID});
-    text = await report(ctx, session.location?.directory ?? ctx.location.directory, prompt?.text ?? '', options);
-  } catch (err) {
-    text = `Bobbin report failed: ${err?.message ?? err}\n`;
-  }
-  // OpenCode shows a synthetic message by its description only. resume: false starts no model step.
-  await ctx.session.synthetic({sessionID, text, description: text, resume: false});
+const REPORT_CALLS = ['list', 'get', 'context'];
+
+// Registers bobbin.host.report; the model sees it as bobbin_host_report. /bobbin:report and /bobbin:go
+// call it. The command does not answer by itself: a synthetic message without a model step stays
+// invisible in clients such as an IDE. On a host without the session calls there is no tool.
+async function registerReport(ctx, options) {
+  if (!ctx.tool?.transform || !REPORT_CALLS.every((call) => typeof ctx.session?.[call] === 'function')) return;
+  await ctx.tool.transform((draft) => {
+    draft.add({
+      name: 'report',
+      options: {namespace: 'bobbin.host', codemode: false},
+      description: 'Bobbin run report of one OpenSpec change: attempts, models, tokens and time. '
+        + 'Call it when a Bobbin command says so. With save it writes bobbin-report.md into the change folder.',
+      input: {
+        type: 'object',
+        properties: {
+          change: {type: 'string', description: 'The name of the change'},
+          save: {type: 'boolean', description: 'Also save the report in the change folder'},
+        },
+        required: ['change'],
+        additionalProperties: false,
+      },
+      execute: async ({change, save}) => {
+        try {
+          return {content: await report(ctx, ctx.location.directory, {change, save}, options)};
+        } catch (err) {
+          return {content: `Bobbin report failed: ${err?.message ?? err}\n`};
+        }
+      },
+    });
+  });
 }
 
-// A copy of `ctx` whose command registrations give /bobbin:report this executor in place of its prompt.
-// On a host without the session calls the command keeps its prompt, which says that there is no report.
-function withReport(ctx, options) {
-  const {list, get, context, synthetic} = ctx.session ?? {};
-  if (![list, get, context, synthetic].every((api) => typeof api === 'function')) return ctx;
-  const transform = (run) => ctx.command.transform((draft) => run({
-    add: (command) => draft.add(command.name === COMMAND
-      ? {...command, execute: (input) => execute(ctx, input, options)}
-      : command),
-  }));
-  return {...ctx, command: {...ctx.command, transform}};
-}
-
-module.exports = {withReport, readRuns, report};
+module.exports = {registerReport, readRuns, report};

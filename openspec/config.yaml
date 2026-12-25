@@ -13,7 +13,8 @@ context: |
     shell scripts in the repo), openspec/ and docs/ (developing Bobbin itself).
   - plugin/ is the baseline and never refers to export/. The export copies shared code from plugin/ when
     packed; fix that code in plugin/. No package.json or node_modules outside export/opencode/. Its only
-    npm dependency is @opencode/plugin, pinned. The human publishes the package; no agent or CI does.
+    npm dependency is @opencode/plugin, pinned. The human publishes the GitHub release, and
+    .github/workflows/publish.yml then publishes the package; no agent publishes a release.
   - The state of a run is the change's tasks.md (checkboxes) and git. Metrics come from Claude Code
     transcripts. Scratch data (worktrees, gate retry counters) lives in .bobbin/, which ignores itself
     through .bobbin/.gitignore; Bobbin never edits the user's .gitignore.

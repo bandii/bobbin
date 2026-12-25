@@ -28,6 +28,10 @@ The OpenCode package SHALL register `/bobbin:setup`, `/bobbin:go`, `/bobbin:run`
 - **WHEN** a user starts an OpenCode session with Bobbin enabled
 - **THEN** the session keeps its selected primary agent and model until the user or a Bobbin command changes them
 
+#### Scenario: Command sent as text
+- **WHEN** a Bobbin command reaches the session as plain text, as with `opencode run "/bobbin:run <change>"`
+- **THEN** the session gets the prompt of that command with its arguments
+
 ### Requirement: Shared orchestration behavior
 OpenCode runs SHALL preserve the story format, worktree layout, dispatch rules, verification tiers, serialized landing, retries, fix stories, lessons and human decisions defined by the existing capabilities. The OpenCode package SHALL take these rules from the shared code and SHALL act only as a host adapter. It SHALL NOT become a separate runner or state store.
 
@@ -154,6 +158,10 @@ OpenCode setup SHALL check the tested host version, the required hook, OpenSpec'
 #### Scenario: Saved report
 - **WHEN** a user runs `/bobbin:report <change> --save` in OpenCode
 - **THEN** the report is written to the same change file as in Claude Code
+
+#### Scenario: Report before the archive
+- **WHEN** `/bobbin:go <change>` reaches the archive step and the user agrees to save the report
+- **THEN** the model gets and saves the report through a Bobbin tool, and the archive follows in the same session
 
 ### Requirement: OpenCode token fields remain accurate
 The OpenCode report SHALL show input, output, reasoning and cache tokens without inventing cache lifetimes. OpenCode's single cache-write count SHALL NOT be labeled as a five-minute or one-hour count.

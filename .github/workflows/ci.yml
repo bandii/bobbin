@@ -45,3 +45,18 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 22.20.0 }
       - run: node --test --test-name-pattern '\[(${{ matrix.marker }}|any-os)\]'
+
+  # The OpenCode package as a user gets it: packed, installed elsewhere and loaded in a real OpenCode. Calls no model.
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: npm ci --ignore-scripts
+        working-directory: export/opencode
+      - run: npm pack --pack-destination "$RUNNER_TEMP"
+        working-directory: export/opencode
+      - run: npm install -g "@opencode/cli@$(node -p "require('./export/opencode/tested-versions.json').opencode")"
+      - run: node .github/scripts/check-opencode-package.js "$RUNNER_TEMP"/bandii-bobbin-*.tgz

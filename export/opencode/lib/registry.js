@@ -22,11 +22,25 @@ function markdown(dir) {
   return fs.readdirSync(dir).filter((name) => name.endsWith('.md')).sort();
 }
 
-function inventory(root) {
-  const commands = markdown(path.join(root, 'commands')).map((file) => {
+function readCommands(root) {
+  return markdown(path.join(root, 'commands')).map((file) => {
     const {meta, body} = readPrompt(root, path.join(root, 'commands', file));
     return {name: `bobbin:${path.basename(file, '.md')}`, description: meta.description, template: body};
   });
+}
+
+const fill = (template, args) => template.replaceAll('$ARGUMENTS', () => args.trim());
+
+// The prompt of a Bobbin command that arrives as plain text, or null. `opencode run "/bobbin:run x"`
+// sends its message as text and does not run the command.
+function expandTyped(text, root = ROOT) {
+  const typed = /^\s*\/(bobbin:[a-z]+)(?:\s+([\s\S]*))?$/.exec(text ?? '');
+  const command = typed && readCommands(root).find(({name}) => name === typed[1]);
+  return command ? fill(command.template, typed[2] ?? '') : null;
+}
+
+function inventory(root) {
+  const commands = readCommands(root);
   const skills = fs.readdirSync(path.join(root, 'skills')).sort().map((folder) => {
     const file = path.join(root, 'skills', folder, 'SKILL.md');
     const {meta, body} = readPrompt(root, file);
@@ -51,7 +65,7 @@ async function register(ctx, root = ROOT) {
         execute: ({sessionID, prompt, delivery}) => ctx.session.prompt({
           ...prompt,
           sessionID,
-          text: template.replaceAll('$ARGUMENTS', () => prompt.text.trim()),
+          text: fill(template, prompt.text),
           delivery,
         }),
       });
@@ -75,4 +89,4 @@ async function register(ctx, root = ROOT) {
   });
 }
 
-module.exports = {register};
+module.exports = {register, expandTyped};
