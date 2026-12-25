@@ -47,7 +47,7 @@ Workers are Claude Code agents. They can run other shell commands as far as your
 
 Nothing goes out through Bobbin's own code: it has no address to send to. What it does run is `git` on your own repository, `node`, `openspec`, and the commands in your `bobbin.yaml`.
 
-This is checked, not only promised. Two tests in `test/packaging/publishing-info.test.js` search every shipped file in `plugin/` and `install/` and fail the build on a network module (`http`, `https`, `http2`, `net`, `tls`, `dgram`, `dns`), a `fetch` or `WebSocket` call, or a call to `curl`, `wget`, `Invoke-WebRequest` or a `git` command that reaches a remote. The bundled `js-yaml` and the skill and command files are checked too. Bobbin has no npm dependencies, so there is no third-party code that could send anything. These are text searches, so they catch an honest mistake, not someone determined to hide a call.
+This is checked, not only promised. Two tests in `test/packaging/publishing-info.test.js` search every shipped file in `plugin/` and `install/` and fail the build on a network module (`http`, `https`, `http2`, `net`, `tls`, `dgram`, `dns`), a `fetch` or `WebSocket` call, or a call to `curl`, `wget`, `Invoke-WebRequest` or a `git` command that reaches a remote. The bundled `js-yaml` and the skill and command files are checked too. The Claude plugin has no npm dependencies, so there is no third-party code in it that could send anything. These are text searches, so they catch an honest mistake, not someone determined to hide a call. The [OpenCode package](#the-opencode-package) has its own boundary.
 
 ### Anthropic
 
@@ -90,7 +90,17 @@ To undo what setup wrote, delete the block between `# bobbin: telemetry opt-out`
 [Environment]::SetEnvironmentVariable('DO_NOT_TRACK', $null, 'User')
 ```
 
-Beside these, a worker's own shell commands can reach the network as far as your Claude Code permission rules allow. Bobbin has no npm dependencies, so no third-party library ships inside it; each third-party tool it does use is checked for the data it collects and for its license, in [the design notes](design.md#third-party-tools). The author gets nothing, ever. The optional plugins the installer mentions (memsearch, Compound Engineering) are named as a hint only; the installer never installs them, and Bobbin works without them.
+Beside these, a worker's own shell commands can reach the network as far as your Claude Code permission rules allow. The Claude plugin has no npm dependencies, so only the bundled `js-yaml` ships inside it; each third-party tool it does use is checked for the data it collects and for its license, in [the design notes](design.md#third-party-tools). The author gets nothing, ever. The optional plugins the installer mentions (memsearch, Compound Engineering) are named as a hint only; the installer never installs them, and Bobbin works without them.
+
+## The OpenCode package
+
+Bobbin for OpenCode V2 is a separate npm package, in `export/opencode/`. The Claude Code plugin does not contain it, and you need no npm install for Claude Code. The package is not published yet.
+
+- **One dependency.** It uses the official `@opencode/plugin` SDK at a pinned version. The SDK brings its own dependencies, which are third-party code. OpenCode's package manager or a developer installs them; no Bobbin hook or script does.
+- **No connection of its own.** The package's code opens no network connection. Tests in `test/export/package.test.js` search its files for network modules, `fetch`, `WebSocket`, download programs and remote git commands. They do not search the SDK or its dependencies.
+- **Network paths that others own.** OpenCode sends your prompts and code to the model provider you chose there. Its own telemetry is your setting. Installing the package or the SDK sends download requests to the npm registry. MCP servers you list receive what a worker passes them.
+
+The data check and the license check of the SDK and the CLI are in [the design notes](design.md#third-party-tools).
 
 ## What Bobbin blocks
 

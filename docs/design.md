@@ -109,6 +109,8 @@ flowchart TB
 
 The scripts in `plugin/scripts/` are helpers for these parts, not a command line for users. Each call prints its result and exits. All plugin code is plain Node.js without npm dependencies, so it runs the same on Windows, macOS and Linux.
 
+These are the parts of the Claude Code plugin, which is the baseline. [OpenCode](#16-the-opencode-package) gets a separate package.
+
 Spec: [plugin-packaging](../openspec/specs/plugin-packaging/spec.md)
 
 ## 3. Where the state lives
@@ -564,7 +566,7 @@ claude plugin validate plugin        check the plugin
 - `plugin/tested-versions.json` names the tested OpenSpec version and the minimum Node.js version.
 - The reasons behind each past change are in its `design.md` under [`openspec/changes/archive/`](../openspec/changes/archive/).
 - **CI.** CI runs on every pull request and on `master`. It runs all tests once on Linux, and on Windows and macOS only the tests that depend on the OS. Mark such a test in its name: `[windows]`, `[posix]` (Linux and macOS) or `[any-os]`; `[windows]` and `[posix]` tests must also skip themselves on the wrong OS.
-- **Release.** To release, raise `version` in `plugin/.claude-plugin/plugin.json`, merge to `master`, wait for CI to pass, then run `claude plugin tag plugin --push`. This creates a draft release on GitHub; publish it there.
+- **Release.** To release, raise `version` in `plugin/.claude-plugin/plugin.json`, and the same version in the [OpenCode package](#publish-the-package). Merge to `master`, wait for CI to pass, then run `claude plugin tag plugin --push`. This creates a draft release on GitHub; publish it there.
 
 ### Third-party tools
 
@@ -575,6 +577,7 @@ Before Bobbin uses, bundles or installs a third-party tool, check two things and
 **License.** The test depends on how the tool arrives:
 
 - **Bundled into `plugin/`**: the license must allow us to ship it under MIT. Keep the license text next to the file.
+- **An npm dependency of the [OpenCode package](#16-the-opencode-package)**: the same test as for a bundled file, for it and for everything it pulls in.
 - **A separate program the user installs**: it must be free to use without constraints. Copyleft passes, because it limits what you redistribute, not your right to run the program. Source-available or field-of-use limited licenses do not pass.
 
 A tool that fails either test does not go in on an agent's judgement. Ask.
@@ -587,8 +590,41 @@ A tool that fails either test does not go in on an agent's judgement. Ask.
 | Node.js | Runs every plugin script | None | MIT |
 | [memsearch](https://github.com/zilliztech/memsearch) | Optional. The installer only names it; Bobbin never installs it | As a Claude Code plugin it stores memories locally (Milvus Lite, local ONNX embeddings) and summarizes with the host model. A remote service (Zilliz Cloud, OpenAI and other embedding APIs, reranking) is used only if the user configures one. No telemetry is stated | MIT |
 | [Compound Engineering](https://github.com/EveryInc/compound-engineering-plugin) | Optional. The installer only names it; Bobbin never installs it | Its PRIVACY.md says the package holds no telemetry or analytics code and uploads nothing by itself. Data leaves through the host tool or an integration the user invokes (Context7, Proof) | MIT |
-| npm registry | Only the download of OpenSpec | A download request | n/a |
+| [`@opencode/plugin`](https://github.com/anomalyco/opencode) 2.6.7 | The only npm dependency of the OpenCode package: its adapter uses the SDK's in-process host APIs | Bobbin adds no analytics or reporting. Installing the package creates npm download requests | MIT. The packages it pulls in, per the lockfile: MIT, Apache-2.0, ISC, BSD, BlueOak-1.0.0, 0BSD, CC0-1.0, CC-BY-3.0 (a data package) and one "AFL-2.1 OR BSD-3-Clause". Check them again before the first publication |
+| [OpenCode CLI](https://github.com/anomalyco/opencode) (`@opencode/cli`) 2.6.7 | The host of the OpenCode package, and the manual loading check | Its telemetry and model traffic are user settings, as with Claude Code. Bobbin does not change them | MIT |
+| npm registry | The download of OpenSpec and of the OpenCode SDK | A download request | n/a |
 
 Claude Code is the host, not a third party: the user chose it when they installed it. Its own telemetry and error reporting are the user's to configure.
 
-Bobbin has no npm dependencies, so nothing but js-yaml ships inside it. Keep it that way: a new dependency is a decision, not a convenience.
+The Claude plugin has no npm dependencies, so nothing but js-yaml ships inside it. The OpenCode package has one, the SDK. Keep it that way: a new dependency is a decision, not a convenience.
+
+## 16. The OpenCode package
+
+`export/opencode/` is the npm package `@bandii/bobbin` for OpenCode V2. The Claude plugin in `plugin/` stays the baseline. The export is built from it, and nothing in `plugin/` refers to the export.
+
+| In `export/opencode/` | Holds |
+|---|---|
+| `package.json`, `package-lock.json` | The manifest, with the same version as the Claude plugin, and the pinned SDK |
+| `index.ts` | The entrypoint, the only file that imports the SDK. It stays thin |
+| `lib/` | The adapter logic, in CommonJS, so `node:test` runs it without an npm install |
+| `commands/`, `skills/`, `agents/` | OpenCode's own prompts |
+| `generated/` | A copy of `plugin/lib/`, `plugin/scripts/` and `plugin/tested-versions.json`, made when packing. Not in git. Never edit it |
+| `tested-versions.json` | The tested `opencode` and SDK versions. OpenSpec and Node.js versions come from the plugin's file |
+
+Its tests are in `test/export/`.
+
+**Why a separate package.** Each host installs only its own parts. `plugin/` needs no `package.json` and no npm install. A change to shared code goes into `plugin/`, and packing copies it.
+
+The tested versions are OpenCode and `@opencode/plugin` 2.6.7. OpenCode V1 is not supported. The package opens no network connection of its own; see [what leaves your machine](privacy-and-safety.md#the-opencode-package).
+
+### Publish the package
+
+The human publishes. No agent and no CI job does, because a publication cannot be fully undone.
+
+1. Raise the version in `plugin/.claude-plugin/plugin.json`, `export/opencode/package.json` and `export/opencode/package-lock.json`. A test fails when they differ.
+2. Run `npm pack` in `export/opencode/` and check the file list.
+3. Run `npm publish --access public` in `export/opencode/`.
+
+Before the first publication, check the licenses of the SDK's dependencies and run `npm audit`.
+
+Until the first publication, OpenCode users load the package from a clone. They run `npm ci` and `node scripts/prepack.js` in `export/opencode/` and name that folder in their OpenCode configuration.
