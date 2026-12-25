@@ -35,6 +35,15 @@ test('@add-opencode-support the docs name the OpenCode idle gate and the headles
   }
 });
 
+test('@add-opencode-support the design says that OpenCode replaces a blocked archive prompt', () => {
+  const design = fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'design.md'), 'utf8');
+  const section = design.split('\n### Archive gate')[1]?.split('\n### ')[0];
+  assert.ok(section, 'docs/design.md has no section on the OpenCode archive gate');
+  for (const name of ['replaces', 'not a native rejection', 'openspec-archive-change', '/opsx/archive', 'openspec archive']) {
+    assert.ok(section.includes(name), `docs/design.md does not name ${name} for the archive gate`);
+  }
+});
+
 test('@add-opencode-support every relative link and anchor in the docs exists', () => {
   const root = path.join(__dirname, '..', '..');
   const text = (file) => fs.readFileSync(file, 'utf8');

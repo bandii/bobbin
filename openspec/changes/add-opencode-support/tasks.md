@@ -81,8 +81,8 @@ Paths: export/opencode/index.ts, export/opencode/lib/prompt-gate.js, test/export
 Depends: native-inventory
 Acceptance: Blocked OpenCode archive prompts become ordinary instructions with no archive skill attachment.
 
-- [ ] 9.1 Map `/opsx/archive` to the shared archive decision and implement prompt replacement with attachment removal and fail-closed errors; add tagged tests for blocked, allowed and alternate prompts; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/archive-gate.test.js`.
-- [ ] 9.2 Document replacement instead of native rejection, including its entry-point limits and visible prompt data; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/packaging/docs.test.js test/packaging/publishing-info.test.js` and check the archive examples by hand.
+- [x] 9.1 Map `/opsx/archive` to the shared archive decision and implement prompt replacement with attachment removal and fail-closed errors; add tagged tests for blocked, allowed and alternate prompts; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/archive-gate.test.js`.
+- [x] 9.2 Document replacement instead of native rejection, including its entry-point limits and visible prompt data; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/packaging/docs.test.js test/packaging/publishing-info.test.js` and check the archive examples by hand.
 
 ## 10. Share host-neutral report fields
 Story: shared-report-fields

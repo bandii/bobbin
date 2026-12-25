@@ -106,6 +106,8 @@ The data check and the license check of the SDK and the CLI are in [the design n
 
 **What the idle hook sees.** OpenCode calls the hook `experimental.idle` before a session goes idle, in every session where the package is loaded. It passes the session ID and the list of background work. Without background work, the hook reads the session record through OpenCode's in-process API to learn the agent and the folder. When the agent is not a Bobbin worker, it stops there. For a worker it asks for the messages of that session and uses only the text of the last assistant message, then runs the story steps of `bobbin.yaml` with your rights. A failed check is stored in `.bobbin/gate/`: the count, the story ID and the reason, which can hold the end of a test's output. The same reason goes back into the worker's session, so your model provider receives it. The hook reads no other session's messages and opens no connection.
 
+**What the prompt hook sees.** OpenCode calls the hook `prompt` for each prompt it is about to admit, in every session where the package is loaded, also for prompts that a command or another agent sends. It passes the session ID, the prompt text, its attached files, agents and skills, and metadata. The hook reads the text and the skill IDs to tell whether the prompt is an archive request. If not, it stops there. For an archive request it reads the session's folder through OpenCode's in-process API, then the changes in `openspec/changes/` and git. It stores nothing and sends nothing. It does not open attached files. A blocked prompt is not rejected but replaced: the session and your model provider receive the reasons instead of your text, the archive skill is removed, and the other attachments stay. The reasons can name changes, stories, branches and error messages with file paths. See [its limits](design.md#archive-gate).
+
 ## What Bobbin blocks
 
 For Bobbin workers only:
@@ -117,7 +119,7 @@ For Bobbin workers only:
 
 In your own session, `archive-gate.js` stops an OpenSpec archive command that you type while the Bobbin run of the change is not finished.
 
-The [OpenCode package](#the-opencode-package) blocks the same git commands, MCP tools and skills, with [a permission hook](design.md#worker-permissions), and the same unverified "done", with [an idle hook](design.md#verify-gate).
+The [OpenCode package](#the-opencode-package) blocks the same git commands, MCP tools and skills, with [a permission hook](design.md#worker-permissions), and the same unverified "done", with [an idle hook](design.md#verify-gate). In your own session, it replaces an archive prompt for an unfinished run with the reasons, with [a prompt hook](design.md#archive-gate).
 
 These guards have gaps. Read [what they do not catch](design.md#13-guards-and-their-limits).
 

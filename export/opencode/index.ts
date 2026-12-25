@@ -7,6 +7,7 @@ const {register} = require("./lib/registry.js");
 const {watchHooks, registerHostCheck} = require("./lib/host-check.js");
 const {registerPermissionGuard} = require("./lib/permission-guard.js");
 const {registerIdleGate} = require("./lib/idle-gate.js");
+const {registerPromptGate} = require("./lib/prompt-gate.js");
 
 export default Plugin.define({
   id: "bobbin",
@@ -18,6 +19,7 @@ export default Plugin.define({
     await registerPermissionGuard(host.ctx);
     await register(host.ctx);
     await registerIdleGate(host.ctx);
+    await registerPromptGate(host.ctx);
     await registerHostCheck(host.ctx, host.hooks);
   },
 });

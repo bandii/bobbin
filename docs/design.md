@@ -531,7 +531,7 @@ flowchart LR
 - **Planning skills:** a hook enforces the `skills.worker` list. No hook enforces `skills.planning`, because planning runs in your own session.
 - **Archive:** `archive-gate` checks only archive prompts that you type. It does not see an archive that the model starts, or `openspec archive` in a terminal. `/bobbin:go` runs the same check itself.
 
-The OpenCode package applies the `worker-guard` rules through [its permission hook](#worker-permissions), with a few limits of its own, and the `verify-gate` rules through [its idle hook](#verify-gate).
+The OpenCode package applies the `worker-guard` rules through [its permission hook](#worker-permissions), with a few limits of its own, and the `verify-gate` rules through [its idle hook](#verify-gate). It takes the `archive-gate` decision in [its prompt hook](#archive-gate), which replaces a blocked prompt instead of rejecting it.
 
 We accept these gaps because workers need a shell and file tools to do their work. The real boundary is your own user account, plus the conductor's check of each story's diff against its `Paths`. Use Bobbin on your own machine.
 
@@ -695,6 +695,28 @@ Two cases end the execution with an error instead, because the gate can neither 
 The hook was chosen over watching session events, which can race the notification of the parent, and over a receipt of verified results, which adds state and a second protocol.
 
 The hook is registered only when OpenCode also offers the session calls `get`, `context` and `prompt`; otherwise the [host check](#models-and-the-host-check) refuses a run. A registration that succeeds does not prove that OpenCode runs the hook, so run the manual gate check after every OpenCode upgrade: a story with a failing test must send the failure back to its worker before your session gets a result.
+
+### Archive gate
+
+The adapter registers the session hook `prompt`, which OpenCode runs before it admits a prompt to a session. The hook has no way to reject a prompt. So the gate takes the shared [archive-gate](../openspec/specs/archive-gate/spec.md) decision and, when it blocks, **replaces** the prompt instead:
+
+- the text becomes an ordinary instruction that lists the reasons and forbids archiving;
+- the attached skill `openspec-archive-change` is removed, so the replacement cannot start the archive;
+- the metadata marks the prompt as blocked by `archive-gate`.
+
+Other attachments stay. An allowed prompt, and any other prompt, passes unchanged. When the check itself fails, the prompt is replaced too.
+
+| The hook receives | For example | The change checked |
+|---|---|---|
+| The typed command | `/openspec-archive-change add-upload`, `/opsx/archive add-upload`, `/opsx:archive` or `/opsx-archive` | As in Claude Code |
+| The text of OpenSpec's command file, which OpenCode puts in place of `/opsx-archive add-upload` | `Archive a completed change in the experimental workflow. …` | The one on its line `**Provided arguments**:` |
+| Any text with the archive skill attached | `archive add-upload`, with `openspec-archive-change` | The active change that the text names; else as for a command without a name |
+
+This is replacement, not a native rejection: your session still runs, and you see the instruction where your prompt was. The limits:
+
+- An edited command file, or another command of your own that archives, is not recognized when its text does not begin like OpenSpec's.
+- The hook sees prompts only. It does not see an archive that the model starts, a skill that it loads itself, or `openspec archive` in a terminal or in OpenCode's shell mode.
+- A registration that succeeds does not prove that OpenCode runs the hook. After every OpenCode upgrade, submit an archive prompt for an unfinished change and check that nothing is archived.
 
 ### Publish the package
 
