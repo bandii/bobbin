@@ -34,7 +34,7 @@ Story: opencode-prompts
 Paths: export/opencode/commands/**, export/opencode/skills/**, export/opencode/agents/**, test/export/prompts.test.js
 Acceptance: OpenCode prompts preserve Bobbin's run rules using native tools, model references and headless behavior.
 
-- [ ] 4.1 Write the four commands, three skills and worker prompt with OpenCode tool names and absolute paths to `generated/scripts/`; add a tagged structural test for the inventory and for unresolved Claude variables; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/prompts.test.js` and compare the run rules with the Claude prompts by hand.
+- [x] 4.1 Write the four commands, three skills and worker prompt with OpenCode tool names and absolute paths to `generated/scripts/`; add a tagged structural test for the inventory and for unresolved Claude variables; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/prompts.test.js` and compare the run rules with the Claude prompts by hand.
 
 ## 5. Register the native inventory
 Story: native-inventory
