@@ -45,6 +45,25 @@ Then open Claude Code in your repository. The [quick start](docs/quick-start.md)
 | `/bobbin:run add-csv-export` | build, test and merge the stories of a planned change |
 | `/bobbin:report add-csv-export` | see attempts, models, tokens and time |
 
+### OpenCode
+
+Support for [OpenCode](https://opencode.ai) V2 is not finished: the verify gate and the guards do not run there yet, so do not rely on it for real work. The package is not published. To try it, load it from a clone:
+
+```text
+git clone https://github.com/bandii/bobbin.git
+cd bobbin/export/opencode
+npm ci
+node scripts/prepack.js
+```
+
+Then name the folder in your OpenCode configuration; the [quick start](docs/quick-start.md#opencode-from-a-clone) shows how. It registers:
+
+- the commands `/bobbin:setup`, `/bobbin:go`, `/bobbin:run` and `/bobbin:report`;
+- the skills `bobbin:conductor`, `bobbin:planning` and `bobbin:bobbin-scan`;
+- the worker agent `bobbin:bobbin-worker`, a subagent.
+
+Your default agent and model stay as they are.
+
 ## Sample reports
 
 Bobbin builds Bobbin. These are saved reports of real runs, newest first:

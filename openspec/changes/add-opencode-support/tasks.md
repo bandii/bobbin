@@ -42,8 +42,8 @@ Paths: export/opencode/index.ts, export/opencode/lib/registry.js, test/export/re
 Depends: export-copy, opencode-prompts
 Acceptance: OpenCode registers every Bobbin command, skill and worker without changing session defaults.
 
-- [ ] 5.1 Implement command, skill and worker registration with fake-context tests for IDs, modes, prompt bodies and unchanged defaults; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/registry.test.js`.
-- [ ] 5.2 Document in the README and quick start how to load the export from a clone, with `npm ci` and `node scripts/prepack.js`, and list the native inventory; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/packaging/docs.test.js` and check the installation links by hand.
+- [x] 5.1 Implement command, skill and worker registration with fake-context tests for IDs, modes, prompt bodies and unchanged defaults; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/registry.test.js`.
+- [x] 5.2 Document in the README and quick start how to load the export from a clone, with `npm ci` and `node scripts/prepack.js`, and list the native inventory; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/packaging/docs.test.js` and check the installation links by hand.
 
 ## 6. Add host and model preflight
 Story: model-preflight

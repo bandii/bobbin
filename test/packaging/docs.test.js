@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 
-test('every relative link and anchor in the docs exists', () => {
+test('@add-opencode-support every relative link and anchor in the docs exists', () => {
   const root = path.join(__dirname, '..', '..');
   const text = (file) => fs.readFileSync(file, 'utf8');
   // GitHub's heading anchors: lower case, no punctuation, spaces to hyphens.

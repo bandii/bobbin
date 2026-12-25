@@ -34,6 +34,39 @@ claude plugin marketplace add bandii/bobbin
 claude plugin install bobbin@bobbin
 ```
 
+### OpenCode from a clone
+
+Support for [OpenCode](https://opencode.ai) V2 is not finished: the verify gate and the guards do not run there yet, so do not rely on it for real work. The steps below this section are for Claude Code.
+
+You need OpenCode 2.6.7, Git and Node.js 22.20 or newer. The package is not published yet, so load it from a clone:
+
+```text
+git clone https://github.com/bandii/bobbin.git
+cd bobbin/export/opencode
+npm ci
+node scripts/prepack.js
+```
+
+`npm ci` downloads the OpenCode plugin SDK from the npm registry. `prepack.js` copies the shared code of the plugin into `generated/`. Run both again after each `git pull`.
+
+Then add the folder to `.opencode/opencode.jsonc` in your repository, with its absolute path:
+
+```jsonc
+{
+  "plugins": ["/absolute/path/to/bobbin/export/opencode"]
+}
+```
+
+Start a new OpenCode session. Bobbin registers:
+
+| Kind | Names |
+|---|---|
+| Commands | `/bobbin:setup`, `/bobbin:go`, `/bobbin:run`, `/bobbin:report` |
+| Skills | `bobbin:conductor`, `bobbin:planning`, `bobbin:bobbin-scan` |
+| Agent | `bobbin:bobbin-worker`, a subagent for the stories |
+
+It adds no primary agent. Your default agent and model stay as they are.
+
 ## 2. Set up your repository
 
 Open Claude Code in the repository and run:
