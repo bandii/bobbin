@@ -22,6 +22,9 @@
     "generated",
     "tested-versions.json"
   ],
+  "scripts": {
+    "prepack": "node scripts/prepack.js"
+  },
   "dependencies": {
     "@opencode/plugin": "2.6.7"
   }

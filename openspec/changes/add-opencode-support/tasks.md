@@ -26,8 +26,8 @@ Paths: export/opencode/package.json, export/opencode/scripts/prepack.js, test/ex
 Depends: export-package
 Acceptance: The packed package holds a fresh copy of the shared code and runs outside the repository.
 
-- [ ] 3.1 Add `scripts/prepack.js` as design decision 2 describes, with its copy function exported for a target folder, and the `prepack` script in the manifest; add tagged tests for changed, removed and missing sources and for different versions; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/copy.test.js`.
-- [ ] 3.2 Add the test helper `test/export/helpers/stage.js` that stages the whole package in a temporary folder; add a tagged test that runs `npm pack` on a temporary clone, checks the file list, unpacks the file outside the repository and starts the copied tier and epic scripts; verify with the command in 3.1.
+- [x] 3.1 Add `scripts/prepack.js` as design decision 2 describes, with its copy function exported for a target folder, and the `prepack` script in the manifest; add tagged tests for changed, removed and missing sources and for different versions; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/copy.test.js`.
+- [x] 3.2 Add the test helper `test/export/helpers/stage.js` that stages the whole package in a temporary folder; add a tagged test that runs `npm pack` on a temporary clone, checks the file list, unpacks the file outside the repository and starts the copied tier and epic scripts; verify with the command in 3.1.
 
 ## 4. Write the OpenCode prompts
 Story: opencode-prompts
