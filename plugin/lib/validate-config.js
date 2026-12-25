@@ -13,7 +13,6 @@ const {matchGlob} = require('./glob.js');
 const {findCycle} = require('./graph.js');
 const modelsLib = require('./models.js');
 const skillsLib = require('./skills.js');
-const {parseOpencode} = require('./opencode-models.js');
 
 const DEFAULTS = Object.freeze({
   retries: {worker: 2, escalator: 1, max_failed_verifications: 3},
@@ -254,10 +253,9 @@ function validateConfig(data, opts = {}) {
   config.models = {...DEFAULTS.models, ...checkModels(data.models, 'models')};
   checkEscalator(config.models, 'models', 'Top-level models');
 
-  // OpenCode references for the aliases; the roles above keep the aliases.
-  const opencode = parseOpencode(data.opencode);
-  errors.push(...opencode.errors);
-  config.opencode = {models: opencode.models};
+  // The top-level `opencode` block is host-owned: TOP_KEYS accepts it, and its contents are never
+  // parsed here. Whatever the host puts in it, Claude's validation and model roles stay the same;
+  // the OpenCode package reads and validates the block with its own config reader.
 
   // --- steps ------------------------------------------------------------------------------
   function checkSteps(list, where, tier) {
@@ -320,10 +318,10 @@ function validateConfig(data, opts = {}) {
         error('bad-component', `Component "${name}" must be a map with at least "paths"`, where);
         continue;
       }
-      for (const key of Object.keys(c)) {
-        if (key === 'opencode') {
-          error('component-opencode', `Component "${name}": OpenCode model references are top-level only; move them to the top-level "opencode.models"`, `${where}.opencode`);
-        } else if (key === 'mcp') {
+      // A component's `opencode` block is host-owned like the top-level one: accepted without
+      // parsing it and without a complaint.
+      for (const key of Object.keys(c).filter((k) => k !== 'opencode')) {
+        if (key === 'mcp') {
           warn('component-mcp', `Component "${name}": mcp is a top-level setting for all workers; the component's list is ignored`, `${where}.mcp`);
         } else if (key === 'skills') {
           warn('component-skills', `Component "${name}": skills is a top-level setting for all workers; the component's list is ignored`, `${where}.skills`);

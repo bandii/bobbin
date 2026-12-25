@@ -91,7 +91,7 @@ async function check(ctx) {
 
 const aliases = (result) => Object.fromEntries(result.models.map((m) => [m.alias, m.ok ? m.ref : m.problem]));
 
-test('@add-opencode-support every effective alias resolves to provider, model and variant', async (t) => {
+test('@add-opencode-support @opencode-model-overrides every effective alias resolves to provider, model and variant', async (t) => {
   const result = await check(fakeHost(repository(t)).ctx);
   assert.deepEqual(result.errors, []);
   assert.equal(result.ok, true);
@@ -117,6 +117,60 @@ opencode:
 
   const mapped = await check(fakeHost(repository(t, config.replace('{ opus:', '{ haiku: acme/tiny, opus:'))).ctx);
   assert.equal(mapped.ok, true);
+});
+
+const entries = (result) => result.models.map((m) => [m.role ?? m.alias, m.ok ? m.ref : m.problem]);
+
+// Components with different worker and fixer aliases; `models` is the opencode.models map.
+const componentsConfig = (models) => `
+models: { worker: sonnet, escalator: opus, fixer: opus }
+components:
+  app: { paths: ["app/**"], tests: none, models: { worker: haiku } }
+  web: { paths: ["web/**"], tests: none, models: { worker: opus, fixer: fable } }
+opencode:
+  models: ${models}
+`;
+
+test('@opencode-model-overrides a direct role wins over the mapping of its alias', async (t) => {
+  const config = `${CONFIG}    worker: acme/tiny\n`;
+  const result = await check(fakeHost(repository(t, config)).ctx);
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.models[0],
+    {role: 'worker', ref: 'acme/tiny', provider: 'acme', model: 'tiny', variant: null, ok: true});
+  // The default worker alias sonnet is not used any more; opus still serves escalator and fixer.
+  assert.deepEqual(entries(result), [['worker', 'acme/tiny'], ['opus', 'acme/large/v2']]);
+});
+
+test('@opencode-model-overrides direct roles cover the aliases of every component', async (t) => {
+  const config = componentsConfig('{ worker: acme/tiny, escalator: acme/large/v2, fixer: "acme/medium#low" }');
+  const result = await check(fakeHost(repository(t, config)).ctx);
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(entries(result),
+    [['worker', 'acme/tiny'], ['escalator', 'acme/large/v2'], ['fixer', 'acme/medium#low']]);
+});
+
+test('@opencode-model-overrides roles without a direct reference still need every alias they use', async (t) => {
+  const result = await check(fakeHost(repository(t, componentsConfig('{ worker: acme/tiny }'))).ctx);
+  assert.equal(result.ok, false);
+  // haiku and sonnet serve only the worker role; opus and fable also serve escalator and fixer.
+  assert.deepEqual(entries(result), [['worker', 'acme/tiny'], ['opus', 'unmapped'], ['fable', 'unmapped']]);
+  assert.match(result.errors.join('\n'), /model alias "fable" has no mapping/);
+
+  const config = componentsConfig('{ worker: acme/tiny, opus: acme/large/v2, fable: acme/medium }');
+  const mapped = await check(fakeHost(repository(t, config)).ctx);
+  assert.equal(mapped.ok, true);
+  assert.deepEqual(entries(mapped), [['worker', 'acme/tiny'], ['opus', 'acme/large/v2'], ['fable', 'acme/medium']]);
+});
+
+test('@opencode-model-overrides an unavailable direct reference names the role, without an alias fallback', async (t) => {
+  const cases = [['acme/gone', 'model-unavailable'], ['acme/off', 'model-unavailable'], ['acme/tiny#high', 'variant-unavailable']];
+  for (const [ref, problem] of cases) {
+    const result = await check(fakeHost(repository(t, `${CONFIG}    escalator: "${ref}"\n`)).ctx);
+    assert.equal(result.ok, false, ref);
+    assert.deepEqual(entries(result)[0], ['escalator', problem], ref);
+    assert.equal(result.errors.length, 1, ref);
+    assert.ok(result.errors[0].startsWith(`model role "escalator" (${ref}): `), result.errors[0]);
+  }
 });
 
 test('@add-opencode-support a missing, disabled or unknown model and variant name the alias and reference', async (t) => {

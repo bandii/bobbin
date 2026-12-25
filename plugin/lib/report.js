@@ -68,8 +68,10 @@ function waitedIn(sessions, a, b) {
 
 const percent = (n, d) => (d > 0 ? Math.round((n / d) * 100) : null);
 
-// A worker record has model (the alias, which ranks attempts) and may have modelRef (the full
-// model reference, which is shown instead of the alias).
+// A worker record has model (the alias) and may have modelRef (the full model reference, which is
+// shown instead of the alias) and modelRank (the numeric rank of its role: worker and fixer 0,
+// escalator 1, recorded by OpenCode briefs). Escalation detection prefers modelRank and falls back
+// to the alias rank for old records without it.
 // data: { change, stories (parsed story groups), commits (Story: trailer values), worktrees (folder
 // names), sessions (findRuns records), known }.
 function compute(data) {
@@ -99,11 +101,17 @@ function compute(data) {
       });
       return r;
     }
-    const aliases = attempts.map((w) => w.model).filter(Boolean);
+    // The rank of an attempt: the recorded role rank when there is one, else the alias rank.
+    // Records with neither (no model and no modelRank) do not count, as before.
+    const rankOf = (w) => {
+      if (typeof w.modelRank === 'number') return w.modelRank;
+      return w.model ? modelsLib.rank(w.model) : null;
+    };
+    const ranks = attempts.map(rankOf).filter((r) => r !== null);
     let escalated = false;
-    if (aliases.length > 1) {
-      const first = modelsLib.rank(aliases[0]);
-      escalated = aliases.slice(1).some((a) => modelsLib.rank(a) > first);
+    if (ranks.length > 1) {
+      const first = ranks[0];
+      escalated = ranks.slice(1).some((r) => r > first);
     }
     const recorded = tierResults.filter((t) => t.story === id);
     const usage = {};

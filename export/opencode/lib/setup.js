@@ -7,8 +7,8 @@ const os = require('os');
 const path = require('path');
 const {spawnSync} = require('child_process');
 const {checkSetup} = require('../generated/lib/setup.js');
-const {checkConfig} = require('../generated/lib/validate-config.js');
 const {topLevel} = require('../generated/lib/git.js');
+const {checkConfig} = require('./config.js');
 const {hostCheck} = require('./host-check.js');
 
 const ROOT = path.join(__dirname, '..');
@@ -117,14 +117,15 @@ async function setupCheck(ctx, hooks, {root = ROOT, home = os.homedir(), env = p
   const check = await hostCheck(ctx, hooks, {root});
   // OpenCode may run the plugin with another runtime than the `node` that Bobbin's scripts start.
   const node = run(['node', '--version']);
-  const loaded = checkConfig(repo);
+  const loaded = checkConfig(repo, {ownership: true});
   const needed = neededRules(loaded.ok ? loaded.config : null, root);
+  const servers = check.mcp?.filter((s) => s.status === 'connected').map((s) => s.name);
   const state = checkSetup(repo, {
     home,
     env,
     run,
     nodeVersion: (node.ok && node.stdout.trim()) || 'missing',
-    servers: check.mcp?.filter((s) => s.status === 'connected').map((s) => s.name),
+    servers,
     host: {
       skillsInstalled: () => hasOpenspecSkills(check.skills),
       skillsFix: INIT_COMMAND,
@@ -136,6 +137,10 @@ async function setupCheck(ctx, hooks, {root = ROOT, home = os.homedir(), env = p
   const configured = configuredRules(repo, {home, env});
   return {
     ...state,
+    // The shared setup does not know the OpenCode settings, so the package's reader decides.
+    config: {exists: state.config.exists, ok: loaded.ok, errors: loaded.errors, warnings: loaded.warnings},
+    // An invalid bobbin.yaml lists no MCP servers.
+    mcp: loaded.ok || !state.mcp ? state.mcp : {...state.mcp, missing: [], unlisted: servers},
     permissions: state.permissions.map(({rule}) => ({rule, present: isAllowed(configured.rules, rule)})),
     host: check.host,
     models: check.models,

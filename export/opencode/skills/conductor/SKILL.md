@@ -46,9 +46,14 @@ Run both `tier.js` forms from the repo root, as a background `shell` call with a
 
 ## Models
 
-The scripts and `bobbin.yaml` name models by alias (for example `sonnet`, `opus`). A worker starts with the full reference of its alias, `provider/model` with an optional `#variant`, from `opencode.models` in `bobbin.yaml` in the main checkout. Use the references of a host check when one ran in this session. The alias order, not the reference, decides which model is stronger.
+The scripts and `bobbin.yaml` name models by alias (for example `sonnet`, `opus`). Every attempt also has a role: `worker`, `escalator` or `fixer`. A worker starts with a full reference, `provider/model` with an optional `#variant`, from `opencode.models` in `bobbin.yaml` in the main checkout. Choose it in this order:
 
-Before `start`, check that every alias that `models` of `bobbin.yaml` uses, at the top level and in the components, has a mapping. When one is missing or OpenCode does not offer its model, name the alias and the reference, and stop before any branch, worktree or worker. Never change the model of your own session. When a dispatch fails on the model later, ask (step 7).
+1. The reference of the attempt's role, when `opencode.models` has one. It covers that role in every component.
+2. Otherwise the reference of the attempt's effective alias, the one that `epic.js prepare` returned for this attempt.
+
+Use the references of a host check when one ran in this session: its `models` entries carry either `role` or `alias`. The alias order, not the reference, decides which alias is stronger.
+
+Before `start`, check every role. A role with a reference in `opencode.models` needs no alias mapping. For a role without one, every alias that `models` of `bobbin.yaml` uses for it, at the top level and in the components, needs a mapping. When a reference is missing or OpenCode does not offer its model, name the role or alias and the reference, and stop before any branch, worktree or worker. Never change the model of your own session. When a dispatch fails on the model later, ask (step 7).
 
 ## Commit messages
 
@@ -114,8 +119,8 @@ When the `question` tool is not available, is rejected or returns no answer, the
    - Then run `tier.js full <change>` (step 4) and wait. Nothing merges and no worker starts before it ends. If it waits (exit 3), handle it as in "A waiting full run" and wait again. If it fails, go to step 6; stories to integrate wait until the epic is unlocked. If it passes, land the stories to integrate first, one at a time, then go to step 3.
 3. **Dispatch.** Do not dispatch while a `land` call or tier 3 runs or the epic is locked, except fix stories.
    - Run `epic.js ready <change> --running <ids with a live worker> --held <held ids> --limit <limit>`. If `done` is true, go to step 9. If `stuck` is true and nothing runs, ask what to do (step 7).
-   - For each id in `dispatch`: run `epic.js prepare <id> --change <change>`. Take the model alias for this attempt: `model.worker` for the first `retries.worker` attempts, then `model.escalator`. Read `retries` from `bobbin.yaml` in the main checkout. Say which story starts and which model you chose.
-   - Start the worker with the `subagent` tool: agent `bobbin:bobbin-worker`, the model set to the full reference of that alias, in the background, and as the prompt the `brief`, followed by the failure notes of earlier attempts of this story, if any. Never wait for a worker in the foreground.
+   - For each id in `dispatch`: run `epic.js prepare <id> --change <change>`. Take the role and the alias for this attempt: role `worker` with `model.worker` for the first `retries.worker` attempts, then role `escalator` with `model.escalator`. A fix story takes its alias as in step 6, and its role is always `fixer`. Read `retries` from `bobbin.yaml` in the main checkout. Choose the reference as described in "Models". Say which story starts and which role and model you chose.
+   - Start the worker with the `subagent` tool: agent `bobbin:bobbin-worker`, the model set to the chosen full reference, in the background, and as the prompt the `brief`, followed by the failure notes of earlier attempts of this story, if any. End the prompt with one more line on its own, with the role of this attempt: `MODEL_ROLE: worker`, `MODEL_ROLE: escalator` or `MODEL_ROLE: fixer`. The report reads it. Never wait for a worker in the foreground.
 4. **Worker returns.** Parse its final message for the three lines `STORY: <id>`, `RESULT: done | blocked | failed` and `REASON: ...`. A missing or invalid block is a failed attempt.
    - `failed`: failed attempt (step 5).
    - `blocked`: hold the story, show the reason and ask (step 7). Do not retry before the human answers.
@@ -138,7 +143,7 @@ When the `question` tool is not available, is rejected or returns no answer, the
    - Attempts used up: hold the story and ask the failed-story question (step 7). The worktree is already removed.
 6. **Lock and fix stories.** A failed tier 3 run locks the epic. Starting the next fix attempt is the only thing that runs on it.
    - Name the fix story `<change>.fix-<n>`. `n` starts at 1 in this session and grows by one for each new fix story.
-   - Call `epic.js prepare <change>.fix-<n> --change <change>` directly. Do not use `ready`: a fix story ignores path overlap and the worker limit. Only one fix story runs at a time. Models: when `model.component` is not `null`, the first attempt uses `model.component` (the component fixer). Then `retries.worker` plus `retries.escalator` attempts follow, all with `model.worker`. Say which model each attempt uses. Start a worker as in step 3, with the brief, the failing full-run output and the notes of earlier fix attempts.
+   - Call `epic.js prepare <change>.fix-<n> --change <change>` directly. Do not use `ready`: a fix story ignores path overlap and the worker limit. Only one fix story runs at a time. Models: when `model.component` is not `null`, the first attempt uses `model.component` (the component fixer). Then `retries.worker` plus `retries.escalator` attempts follow, all with `model.worker`. Every attempt of a fix story, the component fixer included, has the role `fixer`: a `fixer` reference in `opencode.models` wins over both aliases. Say which model each attempt uses. Start a worker as in step 3, with the brief, the failing full-run output and the notes of earlier fix attempts.
    - When it returns `done`, run `tier.js land` for it as in step 4. A green landing unlocks the epic: go to step 3. Stage `full` is a failed fix attempt, so `discard`, then a new attempt with the new output. On exit 3, start `tier.js full <change>` in the background. If it waits (exit 3 again), handle it as in "A waiting full run": it is not a red run and not a failed fix attempt. When it passes, unlock the epic. When it fails, that is a failed fix attempt. Every other stage is handled as in step 4.
    - A fix story gets `retries.worker` plus `retries.escalator` attempts after the first one, with `model.worker`. When `model.component` is `null`, the first of them is the first attempt.
    - Attempts used up, or the diff touches `bobbin.yaml` or the change folder: keep the epic locked and ask (step 7). Say the failing step and its output.

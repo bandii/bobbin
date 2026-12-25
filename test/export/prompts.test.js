@@ -68,6 +68,13 @@ test('@add-opencode-support no prompt keeps a Claude variable or tool name', () 
   }
 });
 
+test('@opencode-model-overrides the conductor names every MODEL_ROLE line', () => {
+  const text = read('skills/conductor/SKILL.md');
+  for (const role of ['worker', 'escalator', 'fixer']) {
+    assert.ok(text.includes(`\`MODEL_ROLE: ${role}\``), role);
+  }
+});
+
 test('@add-opencode-support scripts are called by absolute path in the generated copy', () => {
   let calls = 0;
   for (const file of Object.keys(INVENTORY)) {

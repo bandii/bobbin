@@ -4,9 +4,9 @@
 // and the bobbin.yaml of the main checkout. It never selects a model for the calling session.
 const fs = require('fs');
 const path = require('path');
-const {checkConfig} = require('../generated/lib/validate-config.js');
 const {mainCheckout} = require('../generated/lib/git.js');
 const {ALIASES} = require('../generated/lib/models.js');
+const {checkConfig} = require('./config.js');
 
 const ROOT = path.join(__dirname, '..');
 // The verify gate runs in the first hook and the worker guard in the second, so no run starts without
@@ -88,26 +88,35 @@ function readConfig(directory) {
   return {status, errors: result.errors.map((e) => e.message), config: null};
 }
 
-// The aliases a run can dispatch with: every role at the top level and in each component.
-function effectiveAliases(config) {
-  const used = new Set([config, ...Object.values(config.components)].flatMap((c) => Object.values(c.models)));
-  return ALIASES.filter((alias) => used.has(alias));
+// What a run can dispatch with: the roles with a direct reference, then the aliases of the other roles
+// at the top level and in each component. A direct role covers its aliases in every component.
+function effectiveModels(config) {
+  const roles = Object.keys(config.models);
+  const direct = roles.filter((role) => Object.hasOwn(config.opencode.models, role));
+  const used = new Set([config, ...Object.values(config.components)]
+    .flatMap((c) => roles.filter((role) => !direct.includes(role)).map((role) => c.models[role])));
+  return [
+    ...direct.map((name) => ({kind: 'role', name})),
+    ...ALIASES.filter((alias) => used.has(alias)).map((name) => ({kind: 'alias', name})),
+  ];
 }
 
-function resolveAlias(alias, entry, available) {
+// `kind` is "role" or "alias"; the entry and its messages carry the name under it.
+function resolveModel({kind, name}, entry, available) {
   if (!entry) {
+    // Only an alias can be unmapped: a role without a reference falls back to its aliases.
     return {
-      alias, ref: null, ok: false, problem: 'unmapped',
-      message: `model alias "${alias}" has no mapping; add it under opencode.models in bobbin.yaml as provider/model`
+      [kind]: name, ref: null, ok: false, problem: 'unmapped',
+      message: `model alias "${name}" has no mapping; add it under opencode.models in bobbin.yaml as provider/model`
     };
   }
   const {ref, provider, model, variant} = entry;
-  const result = {alias, ref, provider, model, variant, ok: true};
+  const result = {[kind]: name, ref, provider, model, variant, ok: true};
   const fail = (problem, message) => ({
     ...result,
     ok: false,
     problem,
-    message: `model alias "${alias}" (${ref}): ${message}`
+    message: `model ${kind} "${name}" (${ref}): ${message}`
   });
   const info = available.find((m) => m.providerID === provider && m.id === model && m.enabled !== false);
   if (!info) return fail('model-unavailable', `OpenCode does not offer the model ${provider}/${model}`);
@@ -134,7 +143,8 @@ async function hostCheck(ctx, hooks, {root = ROOT} = {}) {
   if (config) {
     try {
       const available = await list(ctx.model);
-      models = effectiveAliases(config).map((alias) => resolveAlias(alias, config.opencode.models[alias], available));
+      models = effectiveModels(config)
+        .map((use) => resolveModel(use, config.opencode.models[use.name], available));
       errors.push(...models.filter((m) => !m.ok).map((m) => m.message));
     } catch (err) {
       errors.push(`cannot list the models of OpenCode: ${err.message}`);
@@ -169,7 +179,7 @@ async function registerHostCheck(ctx, hooks, options) {
     draft.add({
       name: 'check',
       options: {namespace: 'bobbin.host', codemode: false},
-      description: 'Bobbin preflight. Checks the OpenCode host and resolves the model aliases of bobbin.yaml. '
+      description: 'Bobbin preflight. Checks the OpenCode host and resolves the model roles and aliases of bobbin.yaml. '
         + 'Call it when a Bobbin command says so. It changes nothing.',
       input: {type: 'object', properties: {}, additionalProperties: false},
       execute: async () => ({content: JSON.stringify(await hostCheck(ctx, hooks, options))}),

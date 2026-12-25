@@ -89,10 +89,10 @@ const tool = (name, input, {from, to, output = '', metadata, status = 'completed
 const session = (directory, id, extra = {}) => ({id, agent: 'build', location: {directory}, time: {}, ...extra});
 
 // A worker session: the brief, optionally one gate block, and the result block.
-function attempt(story, {from, to, model, variant, used, result = 'done', blocked = false}) {
+function attempt(story, {from, to, model, variant, used, role, result = 'done', blocked = false}) {
   const block = `STORY: ${story}\nRESULT: ${result}\nREASON: said so`;
   return [
-    user(from, `Story ${story}\nSTORY: ${story}\nRESULT: done | blocked | failed`),
+    user(from, `Story ${story}\nSTORY: ${story}\nRESULT: done | blocked | failed${role ? `\nMODEL_ROLE: ${role}` : ''}`),
     ...(blocked ? [assistant(from + 1, [text(block)], {model, variant}),
       user(from + 1, 'verify-gate (failed check 1 of 3):\nred')] : []),
     assistant(to, [text(block)], {model, variant, used, finish: 'stop'}),
@@ -367,4 +367,57 @@ test('@add-opencode-support a host without the session calls has no report tool'
   const host = fakeHost(repository(t));
   delete host.ctx.session.list;
   assert.equal(await reportTool(host), undefined);
+});
+
+// One run of demo.upload with the given attempts, under direct role references only.
+async function rolesReport(t, attempts) {
+  const repo = repository(t);
+  fs.writeFileSync(path.join(repo, 'bobbin.yaml'), CONFIG.replace('{ sonnet: "acme/medium", opus: "acme/large#high" }',
+    '{ worker: "acme/medium", escalator: "acme/large", fixer: "acme/medium" }'));
+  const sessions = [session(repo, 'ses_conductor')];
+  const messages = {ses_conductor: [user(0, '/bobbin:run demo')]};
+  attempts.forEach((options, i) => {
+    sessions.push(session(repo, `ses_${i}`, {agent: WORKER, parentID: 'ses_conductor'}));
+    messages[`ses_${i}`] = attempt('demo.upload', {from: 2 * i + 1, to: 2 * i + 2, ...options});
+  });
+  const host = fakeHost(repo, {sessions, messages});
+  const found = await readRuns(host.ctx, repo.replace(/\\/g, '/'), 'demo', {root: dir});
+  return {workers: found.sessions[0].workers, text: (await run(host, 'demo')).text};
+}
+
+const row = (models, escalated) => new RegExp(`\\| demo\\.upload \\| done \\| 2 \\| ${models} \\| ${escalated} \\|`);
+
+test('@opencode-model-overrides the role of the brief marks escalation between direct references', async (t) => {
+  const {workers, text} = await rolesReport(t, [
+    {model: 'medium', role: 'worker', result: 'failed'},
+    {model: 'large', role: 'escalator'},
+  ]);
+  assert.deepEqual(workers.map((w) => [w.model, w.modelRank]), [[null, 0], [null, 1]]);
+  assert.match(text, row('acme/medium, acme/large', 'yes'));
+});
+
+test('@opencode-model-overrides two roles with the same reference still show the escalation', async (t) => {
+  const {text} = await rolesReport(t, [
+    {model: 'medium', role: 'worker', result: 'failed'},
+    {model: 'medium', role: 'escalator'},
+  ]);
+  assert.match(text, row('acme/medium, acme/medium', 'yes'));
+});
+
+test('@opencode-model-overrides a fixer attempt ranks like a worker, whatever its model', async (t) => {
+  const {workers, text} = await rolesReport(t, [
+    {model: 'medium', role: 'worker', result: 'failed'},
+    {model: 'large', role: 'fixer'},
+  ]);
+  assert.deepEqual(workers.map((w) => w.modelRank), [0, 0]);
+  assert.match(text, row('acme/medium, acme/large', 'no'));
+});
+
+test('@opencode-model-overrides a session without MODEL_ROLE keeps the alias ranks', async (t) => {
+  const repo = repository(t);
+  const host = fakeHost(repo, fixture(repo));
+  const found = await readRuns(host.ctx, repo.replace(/\\/g, '/'), 'demo', {root: dir});
+  assert.deepEqual(found.sessions[0].workers.map((w) => [w.model, Object.hasOwn(w, 'modelRank')]),
+    [['sonnet', false], ['opus', false]]);
+  assert.match((await run(host, 'demo')).text, row('acme/medium, acme/large#high', 'yes'));
 });
