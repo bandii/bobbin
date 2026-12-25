@@ -15,6 +15,8 @@ const {checkConfig} = require('./config.js');
 const ROOT = path.join(__dirname, '..');
 const WORKER = 'bobbin:bobbin-worker';
 const PAGE = 100;
+// The rank of the role that a worker brief records, for the escalation of the shared report.
+const ROLE_RANKS = {worker: 0, fixer: 0, escalator: 1};
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 const TEXTS = {
@@ -128,6 +130,12 @@ function aliasOf(model, mapped) {
   }) ?? null;
 }
 
+// The rank of the last MODEL_ROLE line of the brief: the conductor appends it. Null in old sessions.
+function roleRank(brief) {
+  const role = [...brief.matchAll(/^MODEL_ROLE: (worker|escalator|fixer)[ \t]*\r?$/gm)].pop()?.[1];
+  return role ? ROLE_RANKS[role] : null;
+}
+
 function workerRecord(info, messages, change, mapped) {
   const brief = messageText(messages.find((m) => m.type === 'user' || m.type === 'synthetic') ?? {});
   const final = messageText(messages.findLast((m) => m.type === 'assistant' && textOf(m.content).trim()) ?? {type: 'none'});
@@ -135,6 +143,7 @@ function workerRecord(info, messages, change, mapped) {
   const story = storyLines(brief).find((s) => ofChange(s, change))
     ?? fromFinal.filter((s) => ofChange(s, change)).pop() ?? fromFinal.pop() ?? null;
   const model = messages.find((m) => m.type === 'assistant' && m.model)?.model ?? info.model;
+  const modelRank = roleRank(brief);
   return {
     id: info.id,
     story,
@@ -142,6 +151,7 @@ function workerRecord(info, messages, change, mapped) {
     gateBlocks: messages.filter((m) => m.type === 'user' && messageText(m).startsWith('verify-gate (failed check')).length,
     model: aliasOf(model, mapped),
     modelRef: reference(model),
+    ...(modelRank === null ? {} : {modelRank}),
     ...summarize(messages),
   };
 }

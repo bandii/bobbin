@@ -24,9 +24,9 @@ Paths: export/opencode/lib/host-check.js, export/opencode/lib/setup.js, export/o
 Depends: opencode-config
 Acceptance: The preflight prefers direct roles and checks remaining aliases only, while reports recognize escalation from the role recorded in new worker briefs.
 
-- [ ] 3.1 Resolve direct role entries before aliases. Skip alias mappings only where a direct role covers every use, including component model overrides. Preserve model and variant availability checks and name the role or alias in failures. Add tagged tests for role precedence, component aliases, mixed fallbacks, unavailable references and unchanged legacy results. Verify with `node --test test/export/host-check.test.js`.
-- [ ] 3.2 Keep setup joined to the expanded host-check result. Add tagged setup coverage for valid role entries and for a failing role reference. Change no host settings. Verify with `node --test test/export/setup.test.js`.
-- [ ] 3.3 Read `MODEL_ROLE` from each new worker brief and pass its numeric rank to the shared report. Keep alias resolution for sessions without the line. Add tagged report tests with direct role references, including equal references for two roles, and a legacy session. Verify with `node --test test/export/report.test.js`.
+- [x] 3.1 Resolve direct role entries before aliases. Skip alias mappings only where a direct role covers every use, including component model overrides. Preserve model and variant availability checks and name the role or alias in failures. Add tagged tests for role precedence, component aliases, mixed fallbacks, unavailable references and unchanged legacy results. Verify with `node --test test/export/host-check.test.js`.
+- [x] 3.2 Keep setup joined to the expanded host-check result. Add tagged setup coverage for valid role entries and for a failing role reference. Change no host settings. Verify with `node --test test/export/setup.test.js`.
+- [x] 3.3 Read `MODEL_ROLE` from each new worker brief and pass its numeric rank to the shared report. Keep alias resolution for sessions without the line. Add tagged report tests with direct role references, including equal references for two roles, and a legacy session. Verify with `node --test test/export/report.test.js`.
 
 ## 4. Dispatch roles and guide configuration
 Story: dispatch-models

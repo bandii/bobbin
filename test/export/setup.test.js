@@ -152,6 +152,30 @@ test('@add-opencode-support the result joins the setup state, the host check, th
   assert.equal((await setup(at, {host})).mcp, null);
 });
 
+const ROLE_CONFIG = CONFIG.replace('{ sonnet: acme/medium }',
+  '{ worker: acme/medium, escalator: acme/medium, fixer: acme/medium }');
+
+test('@opencode-model-overrides setup accepts direct role entries without alias mappings', async (t) => {
+  const at = project(t, ROLE_CONFIG);
+  const result = await setup(at);
+  assert.equal(result.config.ok, true);
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.models.map((m) => [m.role, m.alias, m.ok]),
+    [['worker', undefined, true], ['escalator', undefined, true], ['fixer', undefined, true]]);
+});
+
+test('@opencode-model-overrides setup reports a failing role reference and changes nothing', async (t) => {
+  const at = project(t, ROLE_CONFIG.replace('escalator: acme/medium', 'escalator: acme/gone'));
+  const state = () => [git(at.repo, 'status', '--porcelain', '--untracked-files=all'),
+    fs.readFileSync(path.join(at.repo, 'bobbin.yaml'), 'utf8'), fs.readdirSync(at.home)];
+  const before = state();
+  const result = await setup(at);
+  assert.deepEqual(result.models.filter((m) => !m.ok).map((m) => [m.role, m.problem]),
+    [['escalator', 'model-unavailable']]);
+  assert.match(result.errors.join('\n'), /model role "escalator" \(acme\/gone\)/);
+  assert.deepEqual(state(), before);
+});
+
 test('@add-opencode-support the permission rules are ordered V2 objects, each once', async (t) => {
   const {permissions} = await setup(project(t));
   assert.ok(permissions.every((p) => p.rule.effect === 'allow' && !p.present));
