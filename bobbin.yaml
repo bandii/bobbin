@@ -1,6 +1,6 @@
 # Bobbin's own configuration. Owned by the human; agents propose changes in chat.
 notes: |
-  Plain Node.js, no npm dependencies anywhere: no package.json, no node_modules.
+  Plain Node.js, no npm dependencies: no package.json and no node_modules outside export/opencode/.
   Hook scripts and plugin/lib must run with only Node's standard library (bundle anything else
   under plugin/lib/vendor/). No .sh or .ps1 files inside plugin/. Tests use node:test.
 
@@ -12,27 +12,39 @@ test_tagging: |
 components:
   plugin:
     notes: "The shipped plugin, its packaging tests and the marketplace file."
-    paths: ["plugin/**", ".claude-plugin/**", "test/lib/**", "test/packaging/**", "test/fixtures/**", "openspec/config.yaml", "docs/**", "README.md"]
-    tests: ["test/lib/**", "test/packaging/**"]
+    paths: [ "plugin/**", ".claude-plugin/**", "test/lib/**", "test/packaging/**", "test/fixtures/**", "openspec/config.yaml", "docs/**", "README.md" ]
+    tests: [ "test/lib/**", "test/packaging/**" ]
     story:
-      - { name: test, cmd: ["node", "--test", "--test-name-pattern", "@{change}( |$)", "test/lib/*.test.js", "test/packaging/*.test.js"] }
+      - { name: test, cmd: [ "node", "--test", "--test-name-pattern", "@{change}( |$)", "test/lib/*.test.js", "test/packaging/*.test.js" ] }
     component:
-      - { name: test, cmd: ["node", "--test", "test/lib/*.test.js", "test/packaging/*.test.js"] }
+      - { name: test, cmd: [ "node", "--test", "test/lib/*.test.js", "test/packaging/*.test.js" ] }
+
   install:
     notes: "The installer. install.ps1 and install.sh are the only shell scripts in the repo."
-    paths: ["install/**", "test/install/**", "docs/**"]
-    tests: ["test/install/**"]
-    depends_on: [plugin]          # install.js reads plugin/tested-versions.json
+    paths: [ "install/**", "test/install/**", "docs/**" ]
+    tests: [ "test/install/**" ]
+    depends_on: [ plugin, export ]          # install.js reads plugin/tested-versions.json
     story:
-      - { name: test, cmd: ["node", "--test", "--test-name-pattern", "@{change}( |$)", "test/install/*.test.js"] }
+      - { name: test, cmd: [ "node", "--test", "--test-name-pattern", "@{change}( |$)", "test/install/*.test.js" ] }
     component:
-      - { name: test, cmd: ["node", "--test", "test/install/*.test.js"] }
+      - { name: test, cmd: [ "node", "--test", "test/install/*.test.js" ] }
+
+  export:
+    notes: "The OpenCode npm package. It copies shared code from plugin/ when packed; plugin/ never refers to it."
+    paths: [ "export/**", "test/export/**", "docs/**", "README.md" ]
+    tests: [ "test/export/**" ]
+    depends_on: [ plugin ]          # prepack.js copies plugin/lib and plugin/scripts
+    story:
+      - { name: test, cmd: [ "node", "--test", "--test-name-pattern", "@{change}( |$)", "test/export/*.test.js" ] }
+    component:
+      - { name: test, cmd: [ "node", "--test", "test/export/*.test.js" ] }
+
 # MCP servers every worker may use (top level only; a component cannot set its own list).
 # The name must match the server name in your Claude session.
-mcp: [webstorm, rider, jetbrains_air_ide]
+mcp: [ webstorm, rider, jetbrains_air_ide ]
 
 full:
-  - { name: all, cmd: ["node", "--test"], timeout_minutes: 15 }
+  - { name: all, cmd: [ "node", "--test" ], timeout_minutes: 15 }
 
 # Which Claude model does what (these are the defaults; a component can override them with its own `models`).
 #   worker:    builds each story first
