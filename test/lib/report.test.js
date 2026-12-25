@@ -446,3 +446,42 @@ test('@add-opencode-support compute: an absent count stays absent, Claude record
   assert.deepEqual(r.rows[0].usage, {c: claude, o: {input: 6}});
   assert.deepEqual(r.rows[0].models, ['haiku']);
 });
+
+// --- recorded role ranks (@opencode-model-overrides) --------------------------------------------
+
+test('@opencode-model-overrides compute: recorded role ranks decide escalation on the same reference', () => {
+  const ref = 'zeta/small#high';
+  const attempt = (storyId, modelRank, extra = {}) =>
+    worker(storyId, 'sonnet', {modelRef: ref, modelRank, ...extra});
+  const r = compute(base({
+    stories: [story('a')],
+    sessions: [session([
+      attempt('demo.a', 0),
+      attempt('demo.a', 1, {start: '2026-12-19T10:10:00.000Z'}),
+      attempt('demo.fix-1', 0),
+      attempt('demo.fix-1', 1, {start: '2026-12-19T10:10:00.000Z'}),
+      worker('demo.fix-2', 'sonnet', {modelRef: ref, modelRank: 0}),
+      worker('demo.fix-2', 'opus', {modelRef: ref, modelRank: 0, start: '2026-12-19T10:10:00.000Z'}),
+    ])],
+  }));
+  // Both attempts of the story run the same alias and reference; only the recorded ranks differ.
+  assert.deepEqual(r.rows[0].models, [ref, ref]);
+  assert.equal(r.rows[0].escalated, true);
+  assert.equal(r.fixRows[0].escalated, true);
+  // The fixer (rank 0) after the worker (rank 0) is no escalation, whatever the aliases say.
+  assert.equal(r.fixRows[1].escalated, false);
+});
+
+test('@opencode-model-overrides compute: records without a rank fall back to the alias, a rank beats it', () => {
+  // Old records keep the alias behavior: a stronger second model is an escalation.
+  const up = [worker('demo.a', 'haiku'), worker('demo.a', 'sonnet', {start: '2026-12-19T10:10:00.000Z'})];
+  assert.equal(compute(base({stories: [story('a')], sessions: [session(up)]})).rows[0].escalated, true);
+  const down = [worker('demo.b', 'sonnet'), worker('demo.b', 'haiku', {start: '2026-12-19T10:10:00.000Z'})];
+  assert.equal(compute(base({stories: [story('b')], sessions: [session(down)]})).rows[0].escalated, false);
+  // The alias ranks here say an escalation (sonnet to opus); the recorded ranks win.
+  const mixed = [
+    worker('demo.c', 'sonnet', {modelRank: 1}),
+    worker('demo.c', 'opus', {modelRank: 0, start: '2026-12-19T10:10:00.000Z'}),
+  ];
+  assert.equal(compute(base({stories: [story('c')], sessions: [session(mixed)]})).rows[0].escalated, false);
+});

@@ -325,9 +325,9 @@ test('@component-fixer an inherited or different fixer gives no warning', () => 
   assert.deepEqual(validateConfig(withFixer('sonnet', 'haiku'), opts({trackedFiles: null})).warnings, []);
 });
 
-// --- opencode model map -------------------------------------------------------------------------
+// --- host-owned opencode blocks (@opencode-model-overrides) ------------------------------------
 
-test('@add-opencode-support a partial map is valid and the roles keep their aliases', () => {
+test('@opencode-model-overrides a valid host block is accepted and never parsed', () => {
   const data = minimal({
     models: {worker: 'sonnet'},
     opencode: {models: {sonnet: 'anthropic/claude-sonnet-5-5#high'}},
@@ -337,52 +337,48 @@ test('@add-opencode-support a partial map is valid and the roles keep their alia
   assert.deepEqual(r.warnings, []);
   assert.deepEqual(r.config.models, {worker: 'sonnet', escalator: 'opus', fixer: 'opus'});
   assert.deepEqual(r.config.components.app.models, r.config.models);
-  assert.deepEqual(r.config.opencode.models, {
-    sonnet: {
-      ref: 'anthropic/claude-sonnet-5-5#high',
-      provider: 'anthropic',
-      model: 'claude-sonnet-5-5',
-      variant: 'high'
-    },
-  });
+  assert.ok(!('opencode' in r.config), 'the config has no opencode output');
 });
 
-test('@add-opencode-support a config without the map is valid and keeps the Claude defaults', () => {
+test('@opencode-model-overrides a malformed host block changes neither validation nor model roles', () => {
+  for (const block of [{models: {opus: 'opus', 'gpt-4': 'openai/gpt-4'}, agent: 'x'}, 'x', ['models'], 5]) {
+    const r = validateConfig(minimal({models: {worker: 'haiku'}, opencode: block}), opts({trackedFiles: null}));
+    assert.equal(r.ok, true, JSON.stringify(block));
+    assert.deepEqual(r.errors, [], JSON.stringify(block));
+    assert.deepEqual(r.warnings, [], JSON.stringify(block));
+    assert.deepEqual(r.config.models, {worker: 'haiku', escalator: 'opus', fixer: 'opus'}, JSON.stringify(block));
+    assert.deepEqual(r.config.components.app.models, r.config.models, JSON.stringify(block));
+    assert.ok(!('opencode' in r.config), JSON.stringify(block));
+  }
+});
+
+test('@opencode-model-overrides no host block keeps the Claude defaults', () => {
   const r = validateConfig(minimal(), opts({trackedFiles: null}));
   assert.equal(r.ok, true);
-  assert.deepEqual(r.config.opencode, {models: {}});
   assert.deepEqual(r.config.models, {worker: 'sonnet', escalator: 'opus', fixer: 'opus'});
+  assert.ok(!('opencode' in r.config));
 });
 
-test('@add-opencode-support the example map passes through', () => {
+test('@opencode-model-overrides the example host block is ignored', () => {
   const r = validateConfig(example(), opts());
   assert.deepEqual(r.errors, []);
-  assert.deepEqual(Object.keys(r.config.opencode.models), ['sonnet', 'opus']);
+  // Only the weak escalator of the example warns; its opencode block adds nothing.
+  assert.deepEqual(codes(r.warnings), ['weak-escalator']);
+  assert.ok(!('opencode' in r.config));
 });
 
-test('@add-opencode-support an invalid map fails the config', () => {
-  const r = validateConfig(minimal({
-    opencode: {
-      models: {opus: 'opus', 'gpt-4': 'openai/gpt-4'},
-      agent: 'x'
-    }
-  }), opts({trackedFiles: null}));
-  assert.equal(r.ok, false);
-  assert.deepEqual(codes(r.errors), ['bad-opencode', 'bad-model-ref', 'unknown-model']);
+test('@opencode-model-overrides a component opencode block is ignored without a warning', () => {
+  const data = minimal();
+  data.components.app.opencode = {models: {sonnet: 'a/b'}};
+  const r = validateConfig(data, opts({trackedFiles: null}));
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.warnings, []);
+  assert.ok(!('opencode' in r.config.components.app));
 });
 
 test('@add-opencode-support a full reference is still not a role alias', () => {
   const r = validateConfig(minimal({models: {worker: 'openai/gpt-4'}}), opts({trackedFiles: null}));
   assert.deepEqual(codes(r.errors), ['unknown-model']);
-});
-
-test('@add-opencode-support a component opencode map fails as top-level only', () => {
-  const data = minimal();
-  data.components.app.opencode = {models: {sonnet: 'a/b'}};
-  const r = validateConfig(data, opts({trackedFiles: null}));
-  assert.deepEqual(codes(r.errors), ['component-opencode']);
-  assert.match(r.errors[0].message, /top-level only/);
-  assert.deepEqual(r.warnings, []);
 });
 
 // --- 2.5 notes and checkConfig ---------------------------------------------------------------
