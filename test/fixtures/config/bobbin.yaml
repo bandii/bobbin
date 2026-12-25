@@ -41,4 +41,8 @@ full:                            # tier 3: runs on the epic branch
   - { name: web, cmd: ["npm", "test", "--prefix", "web"], windows: ["npm.cmd", "test", "--prefix", "web"] }
 retries: { worker: 2, escalator: 1, max_failed_verifications: 3 }
 models: { worker: sonnet, escalator: opus, fixer: opus }
+opencode:                        # OpenCode only; Claude Code ignores it
+  models:
+    sonnet: anthropic/claude-sonnet-5-5#high
+    opus: anthropic/claude-opus-5-6
 parallel: { max_workers: 3 }

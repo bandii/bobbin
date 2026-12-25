@@ -8,8 +8,8 @@ Story: model-config
 Paths: plugin/lib/models.js, plugin/lib/validate-config.js, plugin/lib/opencode-models.js, test/lib/models.test.js, test/lib/validate-config.test.js, test/lib/opencode-models.test.js, test/fixtures/config/bobbin.yaml
 Acceptance: `bobbin.yaml` accepts validated alias mappings without changing Claude model selection.
 
-- [ ] 1.1 Add parsing for `opencode.models`, including full references and optional variants; cover valid and invalid shapes with tagged tests in `test/lib/opencode-models.test.js`; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/lib/opencode-models.test.js`.
-- [ ] 1.2 Integrate the map into config validation while preserving alias ranks and Claude defaults; extend the tagged config and model tests; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/lib/models.test.js test/lib/validate-config.test.js test/lib/opencode-models.test.js`.
+- [x] 1.1 Add parsing for `opencode.models`, including full references and optional variants; cover valid and invalid shapes with tagged tests in `test/lib/opencode-models.test.js`; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/lib/opencode-models.test.js`.
+- [x] 1.2 Integrate the map into config validation while preserving alias ranks and Claude defaults; extend the tagged config and model tests; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/lib/models.test.js test/lib/validate-config.test.js test/lib/opencode-models.test.js`.
 
 ## 2. Create the export package
 Story: export-package
