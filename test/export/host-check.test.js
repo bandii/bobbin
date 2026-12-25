@@ -11,6 +11,7 @@ const {pathToFileURL} = require('url');
 const {stage} = require('./helpers/stage.js');
 
 const IDLE = 'experimental.idle';
+const GUARD = 'permission.evaluate';
 
 let dir;
 let lib;
@@ -67,14 +68,22 @@ function fakeHost(directory, {version = '2.6.7', models = MODELS, skills = [], s
         }
       })
     },
+    permission: {
+      hook: async () => ({
+        dispose: async () => {
+        }
+      })
+    },
     tool: {transform: async (run) => run({add: (tool) => tools.push(tool)})},
   };
   return {ctx, tools};
 }
 
-// The check as after a start of the plugin with a verify gate.
+// The check as after a start of the plugin with a worker guard and a verify gate.
 async function check(ctx) {
   const host = lib.watchHooks(ctx);
+  await host.ctx.permission?.hook('evaluate', () => {
+  });
   await host.ctx.session.hook(IDLE, () => {
   });
   return lib.hostCheck(host.ctx, host.hooks);
@@ -183,6 +192,30 @@ test('@add-opencode-support without the idle hook the host is unsupported', asyn
   }), /no hook prompt/);
 });
 
+test('@add-opencode-support without the permission hook the host is unsupported', async (t) => {
+  const repo = repository(t);
+  const without = fakeHost(repo).ctx;
+  delete without.permission;
+  const refusing = fakeHost(repo).ctx;
+  refusing.permission.hook = async () => {
+    throw new Error('no permission hook');
+  };
+  for (const [ctx, why] of [[without, /not registered$/m], [refusing, /not registered: no permission hook/]]) {
+    const result = await check(ctx);
+    assert.equal(result.ok, false);
+    assert.equal(result.host.ok, false);
+    assert.deepEqual(result.host.hooks, {[IDLE]: true, [GUARD]: false});
+    assert.match(result.errors.join('\n'), /permission\.evaluate of the worker guard/);
+    assert.match(result.errors.join('\n'), why);
+  }
+
+  // The API is there, but nothing registered the hook.
+  const host = lib.watchHooks(fakeHost(repo).ctx);
+  await host.ctx.session.hook(IDLE, () => {
+  });
+  assert.equal((await lib.hostCheck(host.ctx, host.hooks)).host.hooks[GUARD], false);
+});
+
 test('@add-opencode-support a missing or invalid bobbin.yaml fails the check but not the host', async (t) => {
   for (const [config, status] of [[null, 'missing'], ['components: {}\n', 'invalid']]) {
     const result = await check(fakeHost(repository(t, config)).ctx);
@@ -231,6 +264,8 @@ test('@add-opencode-support the tool returns the check as text and changes nothi
   const before = state();
   const host = lib.watchHooks(ctx);
   await lib.registerHostCheck(host.ctx, host.hooks);
+  await host.ctx.permission.hook('evaluate', () => {
+  });
   await host.ctx.session.hook(IDLE, () => {
   });
 
@@ -246,7 +281,7 @@ test('@add-opencode-support the tool returns the check as text and changes nothi
   assert.deepEqual(state(), before);
 });
 
-test('@add-opencode-support the entrypoint registers the check, which needs a registered idle hook', async (t) => {
+test('@add-opencode-support the entrypoint registers the check, which needs both registered hooks', async (t) => {
   const sdk = path.join(dir, 'node_modules', '@opencode', 'plugin');
   fs.mkdirSync(sdk, {recursive: true});
   fs.writeFileSync(path.join(sdk, 'package.json'), JSON.stringify({name: '@opencode/plugin', main: 'index.js'}));
@@ -261,10 +296,10 @@ test('@add-opencode-support the entrypoint registers the check, which needs a re
     }
   };
   await plugin.setup({...ctx, command: nothing, agent: nothing, skill: {...ctx.skill, ...nothing}});
-  assert.equal(tools.length, 1);
-  const result = JSON.parse((await tools[0].execute({})).content);
-  // No verify gate is registered yet, so no run may start.
-  assert.equal(result.host.hooks[IDLE], false);
+  assert.deepEqual(tools.map((tool) => tool.name), ['setup', 'check']);
+  const result = JSON.parse((await tools[1].execute({})).content);
+  // This host lacks the session calls of the verify gate, so no run may start.
+  assert.deepEqual(result.host.hooks, {[IDLE]: false, [GUARD]: true});
   assert.equal(result.ok, false);
 });
 
@@ -280,7 +315,8 @@ test('@add-opencode-support setup, run and the go run step call the preflight be
   assert.ok(step.includes(tool));
   assert.ok(step.indexOf(tool) < step.indexOf('bobbin:conductor'));
 
+  // Setup has its own tool, which includes the host check.
   const setup = read('setup');
-  assert.ok(setup.includes(tool));
-  assert.ok(setup.indexOf(tool) < setup.indexOf('setup.js" check'));
+  assert.ok(setup.includes('bobbin_host_setup'));
+  assert.ok(setup.indexOf('bobbin_host_setup') < setup.indexOf('setup.js"'));
 });

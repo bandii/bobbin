@@ -1,6 +1,6 @@
 'use strict';
 // The preflight of /bobbin:setup, /bobbin:run and the run step of /bobbin:go: the tool
-// bobbin.host.check. It only reads: the host version, the required hook, skills, MCP servers, models
+// bobbin.host.check. It only reads: the host version, the required hooks, skills, MCP servers, models
 // and the bobbin.yaml of the main checkout. It never selects a model for the calling session.
 const fs = require('fs');
 const path = require('path');
@@ -9,29 +9,36 @@ const {mainCheckout} = require('../generated/lib/git.js');
 const {ALIASES} = require('../generated/lib/models.js');
 
 const ROOT = path.join(__dirname, '..');
-// The verify gate runs in this hook, so no run starts without it.
-const REQUIRED_HOOK = 'experimental.idle';
+// The verify gate runs in the first hook and the worker guard in the second, so no run starts without
+// them.
+const IDLE_HOOK = 'experimental.idle';
+const GUARD_HOOK = 'permission.evaluate';
+const REQUIRED_HOOKS = {[IDLE_HOOK]: 'verify gate', [GUARD_HOOK]: 'worker guard'};
 
-// A copy of `ctx` that records which session hooks were registered through it. A failure of the
-// required hook is recorded instead of thrown, so the check can still report it.
+// A copy of `ctx` that records which session and permission hooks were registered through it. A
+// failure of a required hook is recorded instead of thrown, so the check can still report it.
 function watchHooks(ctx) {
-  const hooks = {registered: new Set(), failure: null};
-  const hook = async (name, ...rest) => {
+  const hooks = {registered: new Set(), failures: new Map()};
+  const watch = (api, prefix) => async (name, ...rest) => {
+    const key = `${prefix}${name}`;
     let registration;
     try {
-      registration = await ctx.session.hook(name, ...rest);
+      registration = await api.hook(name, ...rest);
     } catch (err) {
-      if (name !== REQUIRED_HOOK) throw err;
-      hooks.failure = err.message;
+      if (!Object.hasOwn(REQUIRED_HOOKS, key)) throw err;
+      hooks.failures.set(key, err.message);
       return {
         dispose: async () => {
         }
       };
     }
-    hooks.registered.add(name);
+    hooks.registered.add(key);
     return registration;
   };
-  return {ctx: {...ctx, session: {...ctx.session, hook}}, hooks};
+  const watched = {...ctx, session: {...ctx.session, hook: watch(ctx.session, '')}};
+  // Without the permission API the guard registers nothing, so the copy must lack it too.
+  if (ctx.permission?.hook) watched.permission = {...ctx.permission, hook: watch(ctx.permission, 'permission.')};
+  return {ctx: watched, hooks};
 }
 
 // [major, minor, patch, release], where a pre-release sorts before its release. Null when unreadable.
@@ -57,12 +64,14 @@ function checkHost(ctx, hooks, root) {
   } else if (order > 0) {
     warnings.push(`OpenCode ${version} is newer than the tested ${tested}`);
   }
-  const hook = hooks.registered.has(REQUIRED_HOOK);
-  if (!hook) {
-    const why = hooks.failure ? `: ${hooks.failure}` : '';
-    errors.push(`unsupported host: the hook ${REQUIRED_HOOK} of the verify gate is not registered${why}`);
+  const required = {};
+  for (const [name, gate] of Object.entries(REQUIRED_HOOKS)) {
+    required[name] = hooks.registered.has(name);
+    if (required[name]) continue;
+    const why = hooks.failures.has(name) ? `: ${hooks.failures.get(name)}` : '';
+    errors.push(`unsupported host: the hook ${name} of the ${gate} is not registered${why}`);
   }
-  return {ok: errors.length === 0, version, tested, hooks: {[REQUIRED_HOOK]: hook}, errors, warnings};
+  return {ok: errors.length === 0, version, tested, hooks: required, errors, warnings};
 }
 
 // The bobbin.yaml of the main checkout, also when the session works in a subfolder or a worktree.

@@ -116,10 +116,10 @@ Paths: export/opencode/index.ts, export/opencode/lib/setup.js, export/opencode/c
 Depends: model-preflight, worker-permissions, setup-host-option
 Acceptance: OpenCode setup initializes OpenSpec and shows native rules without writing host settings or reading Claude settings.
 
-- [ ] 13.1 Implement OpenSpec skill detection and the initialization command for OpenCode, and pass them to the shared `checkSetup`; add tagged tests; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/setup.test.js`.
-- [ ] 13.2 Combine the shared setup result with host preflight, available MCP servers and model mappings; generate ordered V2 permission objects without writing settings; extend the tagged tests; verify with the command in 13.1.
-- [ ] 13.3 Document OpenCode setup, model selection, permissions, MCP hints and update commands; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/packaging/docs.test.js` and follow the quick-start links by hand.
-- [ ] 13.4 Make `bobbin.host.check` refuse a run when the permission hook is missing or not registered, as it does for the idle hook; correct the outdated idle-gate comment in `test/export/host-check.test.js`; add tagged tests; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/host-check.test.js test/export/verify-gate.test.js`.
+- [x] 13.1 Implement OpenSpec skill detection and the initialization command for OpenCode, and pass them to the shared `checkSetup`; add tagged tests; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/setup.test.js`.
+- [x] 13.2 Combine the shared setup result with host preflight, available MCP servers and model mappings; generate ordered V2 permission objects without writing settings; extend the tagged tests; verify with the command in 13.1.
+- [x] 13.3 Document OpenCode setup, model selection, permissions, MCP hints and update commands; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/packaging/docs.test.js` and follow the quick-start links by hand.
+- [x] 13.4 Make `bobbin.host.check` refuse a run when the permission hook is missing or not registered, as it does for the idle hook; correct the outdated idle-gate comment in `test/export/host-check.test.js`; add tagged tests; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/host-check.test.js test/export/verify-gate.test.js`.
 
 ## 14. Add installer host selection
 Story: installer-hosts

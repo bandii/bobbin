@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const {stage} = require('../export/helpers/stage.js');
 
 test('@add-opencode-support the documented opencode.models examples are valid', () => {
   const root = path.join(__dirname, '..', '..');
@@ -20,6 +21,21 @@ test('@add-opencode-support the documented opencode.models examples are valid', 
       assert.deepEqual(errors, [], rel);
       assert.deepEqual(Object.keys(models).sort(), ['opus', 'sonnet'], rel);
     }
+  }
+});
+
+test('@add-opencode-support the documented OpenCode permissions satisfy the setup check', (t) => {
+  const dir = stage();
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  const {neededRules, parseJsonc, isAllowed} = require(path.join(dir, 'lib', 'setup.js'));
+  const quickStart = fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'quick-start.md'), 'utf8')
+    .replace(/\r\n/g, '\n');
+  const examples = [...quickStart.matchAll(/^```jsonc\n([\s\S]*?)^```/gm)]
+    .map(([, block]) => parseJsonc(block))
+    .filter((data) => data.permissions);
+  assert.equal(examples.length, 1);
+  for (const rule of neededRules(null, '/absolute/path/to/bobbin/export/opencode')) {
+    assert.ok(isAllowed(examples[0].permissions, rule), `${rule.action} ${rule.resource}`);
   }
 });
 

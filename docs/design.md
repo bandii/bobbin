@@ -632,13 +632,14 @@ opencode:
 
 A reference is `provider/model#variant`, split at the first `/` and the last `#`; the variant is optional. Components cannot have their own map. Claude Code never resolves it. Matching aliases against model names was rejected, because names differ between providers.
 
-The tool `bobbin.host.check` (the model calls it `bobbin_host_check`) is the preflight of `/bobbin:setup`, `/bobbin:run` and the run step of `/bobbin:go`. It reads the host version, the hook, skills, MCP servers and models through the plugin API, and `bobbin.yaml` from the main checkout. It changes nothing, and it never switches the model of your session.
+The tool `bobbin.host.check` (the model calls it `bobbin_host_check`) is the preflight of `/bobbin:setup`, `/bobbin:run` and the run step of `/bobbin:go`. It reads the host version, the two hooks, skills, MCP servers and models through the plugin API, and `bobbin.yaml` from the main checkout. It changes nothing, and it never switches the model of your session.
 
 | Finding | Result |
 |---|---|
 | OpenCode older than the tested version, or the version is unreadable | The run stops |
 | OpenCode newer than the tested version | A warning |
 | The hook `experimental.idle` is not registered | The run stops |
+| The permission hook `evaluate` is missing or not registered | The run stops |
 | `bobbin.yaml` missing or not valid | The run stops |
 | An alias of `models`, at the top level or in a component, has no mapping | The run stops |
 | The mapped model or variant is not offered | The run stops |
@@ -675,7 +676,21 @@ Known limits, beside those of [section 13](#13-guards-and-their-limits):
 - **MCP resources:** OpenCode's own tools that list and read MCP resources are not MCP tools, so the `mcp` list does not limit them.
 - **Shell:** the guard sees the commands that OpenCode's parser reports. A command that the parser does not report is not checked.
 - **A failed server list:** when OpenCode cannot list its MCP servers, every action with `_` in its name is denied, except `external_directory`.
-- **The host check** does not test this hook.
+- **The host check** refuses a run when this hook is not registered. It cannot tell whether OpenCode runs it.
+
+### Setup
+
+`/bobbin:setup` calls the tool `bobbin.host.setup` (`bobbin_host_setup`). It runs the shared `checkSetup` of the plugin and passes it OpenCode's own skill check, init command and permission rules, so no Claude Code folder or setting is read. The result adds the host check, the model mappings and the MCP servers. The tool changes nothing. It is an in-process tool, not a script, because skills, MCP servers and models come from the plugin API.
+
+| Check | OpenCode |
+|---|---|
+| OpenSpec skills | OpenCode lists both `openspec-propose` and `openspec-archive-change` |
+| Init command | `openspec init --tools opencode --scope global --no-animation --no-copilot-cloud` |
+| Node.js | The version of the `node` command, not of the runtime that runs the plugin |
+| MCP servers | The connected servers of OpenCode's registry |
+| Permission rules | Ordered V2 objects: `edit` in `.bobbin/worktrees/`, `shell` for `cd`, `node`, `git` and the test programs, `external_directory` for the package folder, then the `mcp` and `skills` entries |
+
+A rule counts as present when the last rule that matches it, in these files and in this order, allows it: `opencode.json` and `opencode.jsonc` in `$XDG_CONFIG_HOME/opencode` (or `~/.config/opencode`), then in the repository root, then in its `.opencode/`. Only their top-level `permissions` list is read. So rules under an agent, rules from other sources and OpenCode's built-in defaults are not counted, and a rule can show as missing although OpenCode allows the call. Setup writes none of these files.
 
 ### Verify gate
 

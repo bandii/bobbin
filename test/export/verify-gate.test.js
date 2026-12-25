@@ -18,10 +18,12 @@ const SESSION = 'ses_worker';
 
 let dir;
 let registerIdleGate;
+let registerPermissionGuard;
 let hostCheck;
 test.before(() => {
   dir = stage();
   ({registerIdleGate} = require(path.join(dir, 'lib', 'idle-gate.js')));
+  ({registerPermissionGuard} = require(path.join(dir, 'lib', 'permission-guard.js')));
   hostCheck = require(path.join(dir, 'lib', 'host-check.js'));
 });
 test.after(() => fs.rmSync(dir, {recursive: true, force: true}));
@@ -77,10 +79,11 @@ function fakeHost(directory, {agent = WORKER} = {}) {
     tool: {
       transform: async (run) => run({
         add: (tool) => {
-          host.tool = tool;
+          if (tool.name === 'check') host.tool = tool;
         }
       })
     },
+    permission: {hook: none},
     session: {
       hook: async (name, run) => hooks.set(name, run),
       get: async ({sessionID}) => {
@@ -120,6 +123,7 @@ test('@add-opencode-support the gate registers the idle hook and the host check 
   const {repo} = repository(t);
   const host = fakeHost(repo);
   const watched = hostCheck.watchHooks(host.ctx);
+  await registerPermissionGuard(watched.ctx);
   await registerIdleGate(watched.ctx);
   assert.deepEqual([...host.hooks.keys()], [IDLE]);
   const check = await hostCheck.hostCheck(watched.ctx, watched.hooks);

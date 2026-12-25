@@ -36,7 +36,7 @@ claude plugin install bobbin@bobbin
 
 ### OpenCode from a clone
 
-Support for [OpenCode](https://opencode.ai) V2 is not finished: the [verify gate](design.md#verify-gate), the [archive gate](design.md#archive-gate) and the [report](design.md#session-reports) are not yet proven on a real host. So do not rely on it for real work. The steps below this section are for Claude Code, except where [troubleshooting](#troubleshooting) names OpenCode.
+Support for [OpenCode](https://opencode.ai) V2 is not finished: the [verify gate](design.md#verify-gate), the [archive gate](design.md#archive-gate) and the [report](design.md#session-reports) are not yet proven on a real host. So do not rely on it for real work. The sections from [set up your repository](#2-set-up-your-repository) on are written for Claude Code; [OpenCode setup](#opencode-setup) and [troubleshooting](#troubleshooting) say what differs.
 
 You need OpenCode 2.6.7, Git and Node.js 22.20 or newer. The package is not published yet, so load it from a clone:
 
@@ -67,6 +67,47 @@ Start a new OpenCode session. Bobbin registers:
 
 It adds no primary agent. Your default agent and model stay as they are.
 
+### OpenCode setup
+
+Start OpenCode in the root of your repository and run:
+
+```text
+/bobbin:setup
+```
+
+It checks OpenCode, Git, Node.js, OpenSpec and its skills, `bobbin.yaml`, the models, the MCP servers and the permission rules. On a host that Bobbin does not support it stops and changes nothing. Otherwise it asks before each change:
+
+1. **OpenSpec.** It offers to install the CLI when it is missing. When the repository has no `openspec/` folder, or OpenCode lacks the skills `openspec-propose` or `openspec-archive-change`, it offers `openspec init --tools opencode --scope global --no-animation --no-copilot-cloud`. The skills go on your machine, not into the repository. If OpenCode does not show them yet, start a new session.
+2. **`bobbin.yaml`.** It proposes the file and, in chat, a model for each alias; see [OpenCode models](#opencode-models). Models go into the file only after you approve them.
+3. **Permissions.** It shows the rules that are missing. It never writes OpenCode settings; see [OpenCode permissions](#opencode-permissions).
+4. **Telemetry.** As in Claude Code, it offers to switch off the usage data of OpenSpec.
+
+Commit `bobbin.yaml` and the `openspec/` folder.
+
+### OpenCode permissions
+
+Add the rules that setup shows to the `permissions` list in `opencode.json` or `opencode.jsonc`, in your repository or in your own OpenCode configuration. Keep their order and put them after your other rules: the last matching rule wins. They look like this, with one more `shell` rule for each program of your test commands:
+
+```jsonc
+{
+  "permissions": [
+    { "action": "edit", "resource": ".bobbin/worktrees/*", "effect": "allow" },
+    { "action": "shell", "resource": "cd *", "effect": "allow" },
+    { "action": "shell", "resource": "node *", "effect": "allow" },
+    { "action": "shell", "resource": "git *", "effect": "allow" },
+    { "action": "external_directory", "resource": "/absolute/path/to/bobbin/export/opencode/*", "effect": "allow" }
+  ]
+}
+```
+
+- `git *` does not let a worker commit: the [worker guard](design.md#worker-permissions) still denies git commands that write.
+- For each entry of `mcp` in `bobbin.yaml` there is one rule, with the action `<server>_*` for a server or `<server>_<tool>` for one tool, and the resource `*`.
+- For each skill of `skills` there is a rule with the action `skill` and the skill as resource. Add one yourself for each skill that your `notes` name.
+
+**MCP servers.** Setup compares the `mcp` list with the servers that are connected in OpenCode. It warns about a listed server that is not connected, and names connected servers that workers may not use yet. An editor's own MCP server (JetBrains, VS Code and others) gives workers editing and refactoring tools: enable it in the editor, then add it with `opencode mcp add`.
+
+**Updates.** Setup looks for no new Bobbin version. For an installed package run `opencode plugin check` and `opencode plugin update`. A clone you update with `git pull`, `npm ci` and `node scripts/prepack.js`.
+
 ### OpenCode models
 
 `bobbin.yaml` names models by alias: `haiku`, `sonnet`, `opus` or `fable`, from weakest to strongest. OpenCode needs to know which model each alias means. Add the map to `bobbin.yaml`:
@@ -90,6 +131,7 @@ opencode:
 |---|---|
 | OpenCode is older than 2.6.7 | Update OpenCode. A newer, untested version only warns |
 | the hook `experimental.idle` is not registered | The verify gate cannot run on this host, so Bobbin does not start |
+| the hook `permission.evaluate` is not registered | The worker guard cannot run on this host, so Bobbin does not start |
 | an alias has no mapping | Add it under `opencode.models` |
 | OpenCode does not offer a model or variant | Correct the reference, or connect the provider in OpenCode |
 | `bobbin.yaml` is missing or not valid | Run `/bobbin:setup`, or fix the listed lines |
