@@ -621,16 +621,23 @@ The tested versions are OpenCode and `@opencode/plugin` 2.6.7. OpenCode V1 is no
 
 ### Models and the host check
 
-`bobbin.yaml` keeps its aliases, and the order `haiku`, `sonnet`, `opus`, `fable` still decides which is stronger. A top-level `opencode.models` map gives each alias its OpenCode model:
+`bobbin.yaml` keeps its aliases, and the order `haiku`, `sonnet`, `opus`, `fable` still decides which is stronger. A top-level `opencode.models` map names the OpenCode models, directly by role:
 
 ```yaml
 opencode:
   models:
-    sonnet: anthropic/claude-sonnet-5-5#high
-    opus: anthropic/claude-opus-5-6#high
+    worker: anthropic/claude-sonnet-5-5#high
+    escalator: anthropic/claude-opus-5-6#high
+    fixer: anthropic/claude-opus-5-6#high
 ```
 
-A reference is `provider/model#variant`, split at the first `/` and the last `#`; the variant is optional. Components cannot have their own map. Claude Code never resolves it. Matching aliases against model names was rejected, because names differ between providers.
+The keys may also be aliases, such as `sonnet` or `opus`. Each attempt takes the reference of its role (`worker`, `escalator` or `fixer`) first, and only without one the reference of its effective alias. So a role reference is global: it covers that role in every component, and the aliases that only this role uses need no mapping. Components cannot have their own map. A second selection per component was rejected as too much for what it gives.
+
+A reference is `provider/model#variant`, split at the first `/` and the last `#`; the variant is optional. Matching aliases against model names was rejected, because names differ between providers.
+
+**The host boundary.** `opencode` blocks belong to the OpenCode package. The shared validator of the plugin accepts the key, at the top level and in components, and ignores its contents, so Claude Code neither parses nor checks it. The package has its own config reader, `lib/config.js`, which runs the shared checks and then validates the block. The plugin holds no OpenCode model parser.
+
+The conductor appends one line to each worker brief, `MODEL_ROLE: worker`, `MODEL_ROLE: escalator` or `MODEL_ROLE: fixer`. The [session report](#session-reports) reads it.
 
 The tool `bobbin.host.check` (the model calls it `bobbin_host_check`) is the preflight of `/bobbin:setup`, `/bobbin:run` and the run step of `/bobbin:go`. It reads the host version, the two hooks, skills, MCP servers and models through the plugin API, and `bobbin.yaml` from the main checkout. It changes nothing, and it never switches the model of your session.
 
@@ -641,13 +648,13 @@ The tool `bobbin.host.check` (the model calls it `bobbin_host_check`) is the pre
 | The hook `experimental.idle` is not registered | The run stops |
 | The permission hook `evaluate` is missing or not registered | The run stops |
 | `bobbin.yaml` missing or not valid | The run stops |
-| An alias of `models`, at the top level or in a component, has no mapping | The run stops |
-| The mapped model or variant is not offered | The run stops |
+| A role has no reference, and an alias that `models` gives it, at the top level or in a component, has no mapping | The run stops |
+| The model or variant of a role or alias is not offered | The run stops |
 | An MCP server of `mcp` is not connected | A warning |
 
-A stop comes before any branch, worktree or worker. An alias that no role uses needs no mapping. When a model fails later, at dispatch, the run asks you as for [any failure](#10-failures-and-questions).
+A stop comes before any branch, worktree or worker. An alias needs no mapping when no role without a reference uses it. When a model fails later, at dispatch, the run asks you as for [any failure](#10-failures-and-questions).
 
-The commands tell the model to call the check; no hook forces it. The conductor skill also checks the mappings before it starts.
+The commands tell the model to call the check; no hook forces it. The conductor skill also checks the references and mappings before it starts. Whether OpenCode really starts each worker with the chosen model shows only live, so after every OpenCode upgrade run a story that escalates once and check the models of both child sessions.
 
 ### Worker permissions
 
@@ -748,7 +755,8 @@ The data comes from OpenCode's in-process session API. The adapter pages through
 | Conductor sessions | A session with `/bobbin:run <change>`, with `epic.js start <change>`, or with `/bobbin:go <change>` and the conductor skill loaded |
 | Workers and attempts | Child sessions of a conductor with the agent `bobbin:bobbin-worker`, and their `STORY:` and `RESULT:` lines |
 | Failed verifications | The messages of the verify gate in the worker's session |
-| Models | The full reference of each attempt. The alias behind it, from `opencode.models`, decides what counts as escalation |
+| Models | The full reference of each attempt |
+| Escalation | The `MODEL_ROLE` line of the worker brief: `escalator` ranks above `worker` and `fixer`, also when they use the same model. A session without the line falls back to the alias behind the reference, from `opencode.models` |
 | Test runs, fix stories, questions | The `shell` calls of the scripts, the background notifications and the `question` calls |
 | Times | The times of the messages and tool calls |
 
@@ -759,7 +767,7 @@ The token columns are input, output, reasoning, cache write and cache read, as O
 Known limits:
 
 - A run in Claude Code does not show in an OpenCode report, and the reverse.
-- When two aliases map to the same model, an attempt counts as the weaker one, so that escalation does not show.
+- In a session without `MODEL_ROLE` lines, two aliases that map to the same model count as the weaker one, so that escalation does not show. A model that only a role names has no alias there.
 - The fixtures of the tests follow the message forms of OpenCode 2.6.7. Check a saved report against the host sessions after every OpenCode upgrade.
 
 ### Publish the package

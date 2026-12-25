@@ -69,7 +69,7 @@ Start OpenCode in the root of your repository and run:
 It checks OpenCode, Git, Node.js, OpenSpec and its skills, `bobbin.yaml`, the models, the MCP servers and the permission rules. On a host that Bobbin does not support it stops and changes nothing. Otherwise it asks before each change:
 
 1. **OpenSpec.** It offers to install the CLI when it is missing. When the repository has no `openspec/` folder, or OpenCode lacks the skills `openspec-propose` or `openspec-archive-change`, it offers `openspec init --tools opencode --scope global --no-animation --no-copilot-cloud`. The skills go on your machine, not into the repository. If OpenCode does not show them yet, start a new session.
-2. **`bobbin.yaml`.** It proposes the file and, in chat, a model for each alias; see [OpenCode models](#opencode-models). Models go into the file only after you approve them.
+2. **`bobbin.yaml`.** It proposes the file and, in chat, a model for each role; see [OpenCode models](#opencode-models). Models go into the file only after you approve them.
 3. **Permissions.** It shows the rules that are missing. It never writes OpenCode settings; see [OpenCode permissions](#opencode-permissions).
 4. **Telemetry.** As in Claude Code, it offers to switch off the usage data of OpenSpec.
 
@@ -101,7 +101,21 @@ Add the rules that setup shows to the `permissions` list in `opencode.json` or `
 
 ### OpenCode models
 
-`bobbin.yaml` names models by alias: `haiku`, `sonnet`, `opus` or `fable`, from weakest to strongest. OpenCode needs to know which model each alias means. Add the map to `bobbin.yaml`:
+Each attempt of a story has a role: `worker`, `escalator` (the stronger retry) or `fixer` (repairs a red branch). Name the OpenCode model of each role in `bobbin.yaml`:
+
+```yaml
+opencode:
+  models:
+    worker: anthropic/claude-sonnet-5-5#high
+    escalator: anthropic/claude-opus-5-6#high
+    fixer: anthropic/claude-opus-5-6#high
+```
+
+- A value is `provider/model`, with an optional `#variant`. Use models that your OpenCode offers; `opencode models` lists them.
+- A role reference is global. It covers that role in every component, whatever alias a component sets under `models`. A component cannot have its own `opencode` block.
+- The `models` map of `bobbin.yaml` stays what it is: the aliases `haiku`, `sonnet`, `opus` or `fable`, from weakest to strongest, that Claude Code uses.
+
+**Alias fallback.** A role without a reference uses the model of its alias. So a map of aliases works too, and you can mix both:
 
 ```yaml
 models: { worker: sonnet, escalator: opus, fixer: opus }   # the defaults
@@ -111,19 +125,25 @@ opencode:
     opus: anthropic/claude-opus-5-6#high
 ```
 
-- A value is `provider/model`, with an optional `#variant`. Use models that your OpenCode offers; `opencode models` lists them.
-- Map only the aliases that `models` uses, at the top level and in the components. With the defaults these are `sonnet` and `opus`.
-- The alias decides the strength, not the model behind it. So map `opus` to a stronger model than `sonnet`.
-- Claude Code ignores the map.
+For each attempt Bobbin takes, in this order:
 
-`/bobbin:setup`, `/bobbin:run` and the run step of `/bobbin:go` check the host and the map first. A run stops before it creates a branch, worktree or worker when:
+1. the reference of the attempt's role;
+2. otherwise the reference of the attempt's effective alias, the one that `models` and the components give this attempt.
+
+Map only the aliases of the roles that have no reference, at the top level and in the components. The alias decides the strength, not the model behind it, so map `opus` to a stronger model than `sonnet`.
+
+**Role lines.** Each worker brief ends with a line such as `MODEL_ROLE: escalator`. `/bobbin:report` reads it and marks a story as escalated when an `escalator` attempt follows a `worker` attempt, even when both use the same model. Sessions of older runs have no such line; there the report compares the aliases.
+
+**Each host reads its own part.** Claude Code ignores the `opencode` blocks and does not check them. OpenCode checks them before a run.
+
+`/bobbin:setup`, `/bobbin:run` and the run step of `/bobbin:go` check the host and the models first. A run stops before it creates a branch, worktree or worker when:
 
 | The check says | Do |
 |---|---|
 | OpenCode is older than 2.6.7 | Update OpenCode. A newer, untested version only warns |
 | the hook `experimental.idle` is not registered | The verify gate cannot run on this host, so Bobbin does not start |
 | the hook `permission.evaluate` is not registered | The worker guard cannot run on this host, so Bobbin does not start |
-| an alias has no mapping | Add it under `opencode.models` |
+| a role has no reference and its alias has no mapping | Add the role or the alias under `opencode.models` |
 | OpenCode does not offer a model or variant | Correct the reference, or connect the provider in OpenCode |
 | `bobbin.yaml` is missing or not valid | Run `/bobbin:setup`, or fix the listed lines |
 
