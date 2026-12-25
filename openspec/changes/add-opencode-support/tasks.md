@@ -94,13 +94,14 @@ Acceptance: Report calculations accept full model references and OpenCode token 
 
 ## 11. Read OpenCode session reports
 Story: opencode-reports
-Paths: export/opencode/index.ts, export/opencode/lib/session-report.js, export/opencode/commands/report.md, test/export/report.test.js, test/packaging/docs.test.js, docs/design.md, docs/privacy-and-safety.md, docs/quick-start.md
+Paths: export/opencode/index.ts, export/opencode/lib/session-report.js, export/opencode/commands/report.md, plugin/lib/report-markdown.js, test/lib/report-markdown.test.js, test/export/report.test.js, test/packaging/docs.test.js, docs/design.md, docs/privacy-and-safety.md, docs/quick-start.md
 Depends: native-inventory, shared-report-fields
 Acceptance: OpenCode reports use session APIs and shared calculations without reading transcripts or the database.
 
 - [ ] 11.1 Implement paginated session discovery and conversion for conductors, workers, tools, forms, model references and usage, and pass the result to the shared `collect` through its replaceable session functions; add tagged fixtures for attempts, missing sessions and time splits; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/report.test.js`.
 - [ ] 11.2 Return reports through `ctx.session.synthetic` and implement `--save`, unknown-change and error behavior; add a tagged test that the saved file has the same form as the Claude report script's file; verify with the command in 11.1.
 - [ ] 11.3 Document session data, token fields, missing history and the no-database boundary; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/packaging/docs.test.js` and check the report troubleshooting links by hand.
+- [ ] 11.4 Let the caller of the shared `render` replace the two Claude-only texts (the context tip that names `/plugin` and `/mcp`, and the note that Claude Code deletes transcripts), and pass OpenCode wording from the export; `plugin/` names no other host and the Claude output is unchanged; add tagged tests for both; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/lib/report-markdown.test.js test/export/report.test.js`.
 
 ## 12. Let a host replace the setup checks
 Story: setup-host-option
@@ -111,13 +112,14 @@ Acceptance: `checkSetup` accepts replacements for the Claude-specific checks and
 
 ## 13. Add OpenCode setup
 Story: opencode-setup
-Paths: export/opencode/index.ts, export/opencode/lib/setup.js, export/opencode/commands/setup.md, export/opencode/skills/bobbin-scan/SKILL.md, test/export/setup.test.js, test/packaging/docs.test.js, docs/design.md, docs/privacy-and-safety.md, docs/quick-start.md
+Paths: export/opencode/index.ts, export/opencode/lib/setup.js, export/opencode/commands/setup.md, export/opencode/skills/bobbin-scan/SKILL.md, export/opencode/lib/host-check.js, test/export/host-check.test.js, test/export/verify-gate.test.js, test/export/setup.test.js, test/packaging/docs.test.js, docs/design.md, docs/privacy-and-safety.md, docs/quick-start.md
 Depends: model-preflight, worker-permissions, setup-host-option
 Acceptance: OpenCode setup initializes OpenSpec and shows native rules without writing host settings or reading Claude settings.
 
 - [ ] 13.1 Implement OpenSpec skill detection and the initialization command for OpenCode, and pass them to the shared `checkSetup`; add tagged tests; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/setup.test.js`.
 - [ ] 13.2 Combine the shared setup result with host preflight, available MCP servers and model mappings; generate ordered V2 permission objects without writing settings; extend the tagged tests; verify with the command in 13.1.
 - [ ] 13.3 Document OpenCode setup, model selection, permissions, MCP hints and update commands; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/packaging/docs.test.js` and follow the quick-start links by hand.
+- [ ] 13.4 Make `bobbin.host.check` refuse a run when the permission hook is missing or not registered, as it does for the idle hook; correct the outdated idle-gate comment in `test/export/host-check.test.js`; add tagged tests; verify with `node --test --test-name-pattern "@add-opencode-support( |$)" test/export/host-check.test.js test/export/verify-gate.test.js`.
 
 ## 14. Add installer host selection
 Story: installer-hosts
