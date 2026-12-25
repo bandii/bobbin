@@ -10,11 +10,11 @@ Acceptance: The OpenCode package owns all model-reference parsing, and existing 
 
 ## 2. Keep Claude config host-neutral
 Story: config-models
-Paths: plugin/lib/opencode-models.js, plugin/lib/validate-config.js, plugin/lib/report.js, test/lib/opencode-models.test.js, test/lib/validate-config.test.js, test/lib/report.test.js, test/packaging/docs.test.js, test/export/package.test.js
+Paths: plugin/lib/opencode-models.js, plugin/lib/validate-config.js, plugin/lib/report.js, test/lib/opencode-models.test.js, test/lib/validate-config.test.js, test/lib/report.test.js, test/packaging/docs.test.js
 Depends: opencode-config
 Acceptance: Claude ignores host-owned config blocks, keeps its existing model behavior, and can rank an OpenCode worker attempt by its recorded role.
 
-- [ ] 2.1 Remove the OpenCode parser import, parsed `config.opencode` output and OpenCode errors from the shared validator. Accept host-owned `opencode` blocks without parsing their contents. Delete `plugin/lib/opencode-models.js` and `test/lib/opencode-models.test.js`; the OpenCode story has already added their replacements. Add a tagged test to `test/export/package.test.js` that the plugin has no OpenCode model parser. Update shared tests to prove that malformed host blocks do not affect Claude validation or model roles. Verify with `node --test test/lib/validate-config.test.js`.
+- [ ] 2.1 Remove the OpenCode parser import, parsed `config.opencode` output and OpenCode errors from the shared validator. Accept host-owned `opencode` blocks without parsing their contents. Delete `plugin/lib/opencode-models.js` and `test/lib/opencode-models.test.js`; the OpenCode story has already added their replacements. Update shared tests to prove that malformed host blocks do not affect Claude validation or model roles. Verify with `node --test test/lib/validate-config.test.js`.
 - [ ] 2.2 Let a worker record carry an optional numeric `modelRank`. Prefer it over the alias rank when the report detects escalation, with worker and fixer at rank 0 and escalator at rank 1. Keep the alias fallback for old records. Add tagged tests for role-ranked and legacy attempts. Verify with `node --test test/lib/report.test.js`.
 - [ ] 2.3 Delete the obsolete test `@add-opencode-support the documented opencode.models examples are valid` from `test/packaging/docs.test.js`, which requires the deleted plugin parser, so the whole plugin component suite passes after this story; the docs story re-adds the documented-example coverage against the staged OpenCode parser. Keep the other tests in the file. Verify with `node --test test/packaging/docs.test.js`.
 
@@ -43,5 +43,5 @@ Paths: docs/quick-start.md, docs/design.md, test/packaging/docs.test.js
 Depends: dispatch-models
 Acceptance: Users can configure role overrides without alias remapping and understand the host boundary, legacy fallback and escalation information in reports.
 
-- [ ] 5.1 Replace the primary model example with `worker`, `escalator` and `fixer` references. Document precedence, global coverage of component roles, alias fallback and role lines in reports. Explain that Claude ignores host-owned blocks and that OpenCode validates them. Re-add the documented-example test against the staged OpenCode parser with the new change tag. Verify with `node --test test/packaging/docs.test.js` and review the rendered diff.
+- [ ] 5.1 Replace the primary model example with `worker`, `escalator` and `fixer` references. Document precedence, global coverage of component roles, alias fallback and role lines in reports. Explain that Claude ignores host-owned blocks and that OpenCode validates them. Re-add the documented-example test against the staged OpenCode parser with the new change tag. Also add a tagged test there that the plugin has no OpenCode model parser. Verify with `node --test test/packaging/docs.test.js` and review the rendered diff.
 - [ ] 5.2 Run the complete automated suite and strict change validation. Confirm that the live model-dispatch checks remain listed in `design.md`, not as completed tasks. Verify with `node --test` and `openspec validate opencode-model-overrides --strict`.
