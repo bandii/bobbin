@@ -9,8 +9,8 @@ const R = require('../generated/lib/report.js');
 const {render} = require('../generated/lib/report-markdown.js');
 const {mainCheckout} = require('../generated/lib/git.js');
 const {normalizePath} = require('../generated/lib/paths.js');
-const {checkConfig} = require('../generated/lib/validate-config.js');
 const {ALIASES} = require('../generated/lib/models.js');
+const {checkConfig} = require('./config.js');
 
 const ROOT = path.join(__dirname, '..');
 const WORKER = 'bobbin:bobbin-worker';

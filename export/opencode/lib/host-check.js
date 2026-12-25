@@ -4,9 +4,9 @@
 // and the bobbin.yaml of the main checkout. It never selects a model for the calling session.
 const fs = require('fs');
 const path = require('path');
-const {checkConfig} = require('../generated/lib/validate-config.js');
 const {mainCheckout} = require('../generated/lib/git.js');
 const {ALIASES} = require('../generated/lib/models.js');
+const {checkConfig} = require('./config.js');
 
 const ROOT = path.join(__dirname, '..');
 // The verify gate runs in the first hook and the worker guard in the second, so no run starts without

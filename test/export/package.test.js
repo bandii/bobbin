@@ -100,6 +100,24 @@ test('@add-opencode-support only index.ts loads the SDK', () => {
   assert.deepEqual(bad, []);
 });
 
+test('@opencode-model-overrides only the config reader of the package reads the shared config checks', () => {
+  const reader = path.join('lib', 'config.js');
+  const bad = [];
+  for (const file of code()) {
+    const name = path.relative(EXPORT, file);
+    const text = read(file);
+    // The model parser belongs to this package, not to the shared copy.
+    if (specifiers(text).some((spec) => /generated\/lib\/opencode-models/.test(spec))) bad.push(name);
+    if (name === reader || !specifiers(text).some((spec) => /validate-config/.test(spec))) continue;
+    // The limits of the verify gate are the only other thing a file may take from the validator.
+    const rest = text.replace(/\{\s*DEFAULTS\s*\}\s*=\s*require\(\s*'[^']*validate-config\.js'\s*\)/g, '');
+    if (specifiers(rest).some((spec) => /validate-config/.test(spec))) bad.push(name);
+  }
+  assert.ok(fs.existsSync(path.join(EXPORT, reader)));
+  assert.ok(fs.existsSync(path.join(EXPORT, 'lib', 'opencode-models.js')));
+  assert.deepEqual(bad, []);
+});
+
 test('@add-opencode-support the export opens no network connection', () => {
   const loads = /(?:\brequire\s*\(|\bimport\s*\(|\bfrom\s|\bimport\s)\s*["'`](?:node:)?(?:https?|http2|net|tls|dgram|dns)(?:\/[^"'`]*)?["'`]/;
   const callsOut = /\b(?:curl|wget|Invoke-WebRequest|Invoke-RestMethod|Start-BitsTransfer)\b/;
