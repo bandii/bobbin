@@ -14,9 +14,9 @@ Story: context-use
 Paths: plugin/lib/context-use.js, test/lib/context-use.test.js
 Acceptance: plain records give the rows of the table with their uses, failures, sizes and shares
 
-- [ ] 2.1 Add `plugin/lib/context-use.js` with the path rules and the program of a shell command, as in design.md. Verify in `test/lib/context-use.test.js` with `@report-worker-effort paths of worktrees and changes are joined`, `@report-worker-effort a file outside the repository has no row` and `@report-worker-effort a shell command shows only its program`. Cover Windows and POSIX paths, a leading `cd`, a variable assignment and a quoted program.
-- [ ] 2.2 Add `contextUse` with the shares. Verify with `@report-worker-effort the starting context counts for every call`, `@report-worker-effort an early result weighs more than a late one` and `@report-worker-effort a compaction ends the share of a result`, with the numbers of the spec scenarios.
-- [ ] 2.3 Add the failures, the limits and the order. Verify with `@report-worker-effort small rows appear only when they fail`, `@report-worker-effort shell failures are not counted` and `@report-worker-effort at most five tools and five files per role`. Then run `node --test test/lib/*.test.js test/packaging/*.test.js`.
+- [x] 2.1 Add `plugin/lib/context-use.js` with the path rules and the program of a shell command, as in design.md. Verify in `test/lib/context-use.test.js` with `@report-worker-effort paths of worktrees and changes are joined`, `@report-worker-effort a file outside the repository has no row` and `@report-worker-effort a shell command shows only its program`. Cover Windows and POSIX paths, a leading `cd`, a variable assignment and a quoted program.
+- [x] 2.2 Add `contextUse` with the shares. Verify with `@report-worker-effort the starting context counts for every call`, `@report-worker-effort an early result weighs more than a late one` and `@report-worker-effort a compaction ends the share of a result`, with the numbers of the spec scenarios.
+- [x] 2.3 Add the failures, the limits and the order. Verify with `@report-worker-effort small rows appear only when they fail`, `@report-worker-effort shell failures are not counted` and `@report-worker-effort at most five tools and five files per role`. Then run `node --test test/lib/*.test.js test/packaging/*.test.js`.
 
 ## 3. Read the data from Claude Code
 
