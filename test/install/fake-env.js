@@ -11,8 +11,8 @@ function fakeEnv(overrides = {}) {
     node: '24.1.0',
     tools: { git: 'git version 2.45.1', npm: '10.9.0', claude: '2.1.329 (Claude Code)', openspec: '2.4.1', opencode: '2.6.7' },
     skills: true,
-    plugins: [{ id: 'bobbin@bobbin', version: '0.1.0', enabled: true }],
-    marketplaces: [{ name: 'bobbin' }],
+    plugins: [{ id: 'bobbin@bandii', version: '0.1.0', enabled: true }],
+    marketplaces: [{ name: 'bandii' }],
     // OpenCode: its OpenSpec skills, the lines of `opencode plugin list` (made up, not captured from a
     // real host) and the package versions that npm offers.
     opencodeSkills: true,
@@ -26,7 +26,11 @@ function fakeEnv(overrides = {}) {
   const lines = [];
   const prompts = [];
   const tempDirs = [];
-  const skillFile = path.join(state.homedir, '.claude', 'skills', 'openspec-propose', 'SKILL.md');
+  const claudeHome = state.envVars.CLAUDE_CONFIG_DIR || path.join(state.homedir, '.claude');
+  // `skills` is true for both OpenSpec skills, or a list of the installed ones.
+  const hasClaudeSkill = (p) => ['openspec-propose', 'openspec-archive-change']
+    .some((skill) => p === path.join(claudeHome, 'skills', skill, 'SKILL.md')
+      && (Array.isArray(state.skills) ? state.skills.includes(skill) : state.skills));
   const configHome = state.envVars.XDG_CONFIG_HOME || path.join(state.homedir, '.config');
   const opencodeSkillFiles = ['openspec-propose', 'openspec-archive-change']
     .map((skill) => path.join(configHome, 'opencode', 'skills', skill, 'SKILL.md'));
@@ -65,17 +69,17 @@ function fakeEnv(overrides = {}) {
       const sub = args.slice(1).join(' ');
       if (sub === 'list --json') return ok(JSON.stringify(state.plugins));
       if (sub === 'marketplace list --json') return ok(JSON.stringify(state.marketplaces));
-      if (sub.startsWith('marketplace add')) {
-        state.marketplaces.push({ name: 'bobbin' });
-        return ok('Added marketplace: bobbin\n');
+      if (sub === 'marketplace add https://github.com/bandii/claude-marketplace.git') {
+        state.marketplaces.push({ name: 'bandii' });
+        return ok('Added marketplace: bandii\n');
       }
-      if (sub === 'install bobbin@bobbin') {
-        if (!state.marketplaces.some((m) => m.name === 'bobbin')) return { ok: false, status: 1, stdout: '', stderr: 'marketplace not found' };
-        state.plugins.push({ id: 'bobbin@bobbin', version: '0.1.0', enabled: true });
-        return ok('Installed plugin: bobbin@bobbin\n');
+      if (sub === 'install bobbin@bandii') {
+        if (!state.marketplaces.some((m) => m.name === 'bandii')) return { ok: false, status: 1, stdout: '', stderr: 'marketplace not found' };
+        state.plugins.push({ id: 'bobbin@bandii', version: '0.1.0', enabled: true });
+        return ok('Installed plugin: bobbin@bandii\n');
       }
-      if (sub === 'enable bobbin@bobbin') {
-        state.plugins.find((p) => p.id === 'bobbin@bobbin').enabled = true;
+      if (args[1] === 'enable' && state.plugins.some((p) => p.id === args[2])) {
+        state.plugins.find((p) => p.id === args[2]).enabled = true;
         return ok('Enabled\n');
       }
     }
@@ -90,7 +94,7 @@ function fakeEnv(overrides = {}) {
     homedir: state.homedir,
     envVars: state.envVars,
     run,
-    exists: (p) => (p === skillFile && state.skills) || (opencodeSkillFiles.includes(p) && state.opencodeSkills),
+    exists: (p) => hasClaudeSkill(p) || (opencodeSkillFiles.includes(p) && state.opencodeSkills),
     prompt: async (q) => {
       prompts.push(q);
       return state.answers.length ? state.answers.shift() : false;

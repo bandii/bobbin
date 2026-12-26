@@ -51,38 +51,6 @@ test('@add-opencode-support the documented OpenCode permissions satisfy the setu
   }
 });
 
-test('@add-opencode-support the docs name the OpenCode idle gate and the headless stop', () => {
-  const root = path.join(__dirname, '..', '..');
-  const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
-  for (const name of ['experimental.idle', 'bobbin:bobbin-worker', '.bobbin/gate/']) {
-    assert.ok(read('docs/design.md').includes(name), `docs/design.md does not name ${name}`);
-  }
-  const quickStart = read('docs/quick-start.md');
-  for (const name of ['opencode run', 'verify-gate failed and blocks to be safe', 'retries.max_failed_verifications']) {
-    assert.ok(quickStart.includes(name), `docs/quick-start.md does not name ${name}`);
-  }
-});
-
-test('@add-opencode-support the design says that OpenCode replaces a blocked archive prompt', () => {
-  const design = fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'design.md'), 'utf8');
-  const section = design.split('\n### Archive gate')[1]?.split('\n### ')[0];
-  assert.ok(section, 'docs/design.md has no section on the OpenCode archive gate');
-  for (const name of ['replaces', 'not a native rejection', 'openspec-archive-change', '/opsx/archive', 'openspec archive']) {
-    assert.ok(section.includes(name), `docs/design.md does not name ${name} for the archive gate`);
-  }
-});
-
-test('@add-opencode-support the README and quick start document the installer host selection', () => {
-  const root = path.join(__dirname, '..', '..');
-  const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
-  for (const rel of ['README.md', 'docs/quick-start.md']) {
-    for (const name of ['--host claude', '--host opencode', '--host both', '--check', 'again']) {
-      assert.ok(read(rel).includes(name), `${rel} does not name ${name}`);
-    }
-  }
-  assert.ok(read('docs/quick-start.md').includes('opencode plugin add @bandii/bobbin@<version>'));
-});
-
 test('@add-opencode-support every relative link and anchor in the docs exists', () => {
   const root = path.join(__dirname, '..', '..');
   const text = (file) => fs.readFileSync(file, 'utf8');

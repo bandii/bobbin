@@ -34,8 +34,8 @@ Bobbin runs in [Claude Code](#claude-code) and in [OpenCode](#opencode). Install
 You need [Claude Code](https://code.claude.com/docs/en/setup), [Git](https://git-scm.com/downloads) and [Node.js](https://nodejs.org/en/download) 22.20 or newer. In a terminal:
 
 ```text
-claude plugin marketplace add bandii/bobbin
-claude plugin install bobbin@bobbin
+claude plugin marketplace add https://github.com/bandii/claude-marketplace.git
+claude plugin install bobbin@bandii
 ```
 
 ### OpenCode
@@ -352,7 +352,7 @@ Do: nothing can restore them. Claude Code deletes old session files, after 30 da
 In OpenCode the report reads only the sessions that OpenCode still returns, and only of the host where you ask: a run in Claude Code does not show in an OpenCode report, and the reverse. A count that reads `missing` in a token table was not recorded by the model provider. See [session reports](design.md#session-reports).
 
 **An OpenCode worker goes on after it said it is done.**
-Sign: the worker's session receives `verify-gate (failed check 1 of 4)` with a failing step or a missing test tag.
+Sign: the worker's session receives `verify-gate (failed check 1 of 3)` with a failing step or a missing test tag.
 Do: nothing. The worker fixes it, or the gate tells it after the last check to finish with `RESULT: failed`, and the run counts the attempt as failed. `retries.max_failed_verifications` in `bobbin.yaml` sets the number of checks.
 
 **The OpenCode verify gate itself fails.**

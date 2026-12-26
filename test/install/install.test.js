@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {main, REPO_ROOT} = require('../../install/install.js');
+const {main} = require('../../install/install.js');
 const {fakeEnv} = require('./fake-env.js');
 
 test('approved openspec install runs the exact command and re-checks', async () => {
@@ -35,8 +35,8 @@ test('--yes installs without asking: openspec, skills in a temp dir, plugin', as
   assert.deepEqual(f.installCalls(), [
     'npm install -g @fission-ai/openspec@2.4.1',
     'openspec init --tools claude --scope global --no-animation --no-copilot-cloud',
-    `claude plugin marketplace add ${REPO_ROOT}`,
-    'claude plugin install bobbin@bobbin',
+    'claude plugin marketplace add https://github.com/bandii/claude-marketplace.git',
+    'claude plugin install bobbin@bandii',
   ]);
   const init = f.calls.find((c) => c.argv[1] === 'init');
   assert.equal(init.cwd, f.tempDirs[0]);
@@ -89,15 +89,15 @@ test('a second run on a ready machine installs nothing', async () => {
 });
 
 test('existing marketplace is not added again; disabled plugin is enabled', async () => {
-  const installed = fakeEnv({plugins: [], marketplaces: [{name: 'bobbin'}]});
+  const installed = fakeEnv({plugins: [], marketplaces: [{name: 'bandii'}]});
   assert.equal(await main(['--yes'], installed.env), 0);
-  assert.deepEqual(installed.installCalls(), ['claude plugin install bobbin@bobbin']);
+  assert.deepEqual(installed.installCalls(), ['claude plugin install bobbin@bandii']);
 
-  const disabled = fakeEnv({plugins: [{id: 'bobbin@bobbin', version: '0.1.0', enabled: false}]});
+  const disabled = fakeEnv({plugins: [{id: 'bobbin@bandii', version: '0.1.0', enabled: false}]});
   assert.match((await main(['--check'], disabled.env), disabled.output()), /DISABLED/);
-  const enable = fakeEnv({plugins: [{id: 'bobbin@bobbin', version: '0.1.0', enabled: false}]});
+  const enable = fakeEnv({plugins: [{id: 'bobbin@bandii', version: '0.1.0', enabled: false}]});
   assert.equal(await main(['--yes'], enable.env), 0);
-  assert.deepEqual(enable.installCalls(), ['claude plugin enable bobbin@bobbin']);
+  assert.deepEqual(enable.installCalls(), ['claude plugin enable bobbin@bandii']);
 });
 
 test('@installer-keeps-newer-openspec openspec at another version is reported and offered, but does not fail', async () => {
@@ -127,4 +127,27 @@ test('@installer-keeps-newer-openspec older openspec is still upgraded with --ye
   const f = fakeEnv({tools: {git: 'g 2.0.0', npm: '10.0.0', claude: '2.1.0', openspec: '2.3.0'}});
   await main(['--yes'], f.env);
   assert.deepEqual(f.installCalls(), ['npm install -g @fission-ai/openspec@2.4.1']);
+});
+
+test('one OpenSpec skill alone is not enough for Claude Code', async () => {
+  const f = fakeEnv({skills: ['openspec-propose']});
+  assert.equal(await main(['--check'], f.env), 1);
+  assert.match(f.output(), /x OpenSpec skills for Claude Code: MISSING/);
+});
+
+test('CLAUDE_CONFIG_DIR moves the folder of the OpenSpec skills', async () => {
+  const f = fakeEnv({envVars: {CLAUDE_CONFIG_DIR: '/data/claude'}});
+  assert.equal(await main(['--yes'], f.env), 0);
+  assert.deepEqual(f.installCalls(), []);
+});
+
+test('Bobbin from a clone counts as installed and is enabled under its own id', async () => {
+  const plugin = (enabled) => ({plugins: [{id: 'bobbin@bobbin', version: '0.1.0', enabled}], marketplaces: [{name: 'bobbin'}]});
+  const ready = fakeEnv(plugin(true));
+  assert.equal(await main(['--yes'], ready.env), 0);
+  assert.deepEqual(ready.installCalls(), []);
+
+  const disabled = fakeEnv(plugin(false));
+  assert.equal(await main(['--yes'], disabled.env), 0);
+  assert.deepEqual(disabled.installCalls(), ['claude plugin enable bobbin@bobbin']);
 });

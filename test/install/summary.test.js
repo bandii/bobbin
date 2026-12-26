@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {main, REPO_ROOT} = require('../../install/install.js');
+const {main} = require('../../install/install.js');
 const {fakeEnv} = require('./fake-env.js');
 
 test('plugin missing: summary shows both claude plugin commands, exit non-zero', async () => {
@@ -10,8 +10,8 @@ test('plugin missing: summary shows both claude plugin commands, exit non-zero',
   const out = f.output();
   assert.match(out, /!!! MISSING OR WRONG - Bobbin is NOT ready !!!/);
   assert.match(out, /x Bobbin plugin in Claude Code: MISSING/);
-  assert.ok(out.includes(`fix: claude plugin marketplace add ${REPO_ROOT.includes(' ') ? `"${REPO_ROOT}"` : REPO_ROOT}`), out);
-  assert.match(out, /then: claude plugin install bobbin@bobbin/);
+  assert.ok(out.includes('fix: claude plugin marketplace add https://github.com/bandii/claude-marketplace.git'), out);
+  assert.match(out, /then: claude plugin install bobbin@bandii/);
 });
 
 test('missing Claude Code: link shown, nothing installed, exit non-zero', async () => {
@@ -46,7 +46,7 @@ test('@ce-companion Compound Engineering is an optional companion and is never i
 test('@ce-companion Compound Engineering shows ready when installed and enabled', async () => {
   const f = fakeEnv({
     plugins: [
-      {id: 'bobbin@bobbin', version: '0.1.0', enabled: true},
+      {id: 'bobbin@bandii', version: '0.1.0', enabled: true},
       {id: 'compound-engineering@compound-engineering-plugin', version: '3.32.2', enabled: true},
     ],
   });

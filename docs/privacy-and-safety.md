@@ -66,7 +66,7 @@ This is the short list, and Bobbin keeps it short on purpose.
 | **OpenSpec** (Fission AI), which Bobbin drives | Anonymous usage data. Per [its README](https://github.com/Fission-AI/OpenSpec): command names and version, no arguments, paths or file content, and off in CI | `OPENSPEC_TELEMETRY=0` or `DO_NOT_TRACK=1`. `/bobbin:setup` offers to set both for you: see [switch telemetry off](#switch-telemetry-off) |
 | **MCP servers you list** under `mcp:` in `bobbin.yaml` | Whatever a worker passes them: code, file content, tool calls. This is the one third-party channel Bobbin opens on purpose | Remove them from the list; a worker may call no server that is not listed. The same goes for skills you allow under `skills.worker` |
 | **npm registry**, when you install OpenSpec | A download request, as with any `npm install -g` | Nothing to stop: this is only how OpenSpec arrives |
-| **GitHub**, when `claude plugin marketplace add bandii/bobbin` fetches Bobbin | A download request. Claude Code does this, not Bobbin. The installer script only points `claude plugin` at the clone you already have | Nothing to stop: this is only how Bobbin arrives |
+| **GitHub**, when `claude plugin` fetches [the marketplace](https://github.com/bandii/claude-marketplace) and Bobbin | A download request. Claude Code does this, not Bobbin. The installer script runs the same `claude plugin` commands as the quick start | Nothing to stop: this is only how Bobbin arrives |
 | **Your own test commands** and git hooks, which Bobbin runs | Whatever they do. Bobbin does not inspect them | You own these commands and `bobbin.yaml` |
 
 #### Switch telemetry off
@@ -139,7 +139,7 @@ These guards have gaps. Read [what they do not catch](design.md#13-guards-and-th
 
 ## Remove Bobbin
 
-Run `claude plugin uninstall bobbin@bobbin`, then delete the folder `.bobbin/` and run `git worktree prune`. Your branches, `bobbin.yaml`, `openspec/`, permission rules and OpenSpec stay until you remove them. The telemetry opt-out stays too: see [how to undo it](#switch-telemetry-off).
+Run `claude plugin uninstall bobbin@bandii` (`bobbin@bobbin` when you installed it from a clone), then delete the folder `.bobbin/` and run `git worktree prune`. Your branches, `bobbin.yaml`, `openspec/`, permission rules and OpenSpec stay until you remove them. The telemetry opt-out stays too: see [how to undo it](#switch-telemetry-off).
 
 ## Report a problem
 

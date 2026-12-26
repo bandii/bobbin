@@ -11,11 +11,15 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const {spawnSync} = require('child_process');
+const {claudeDir} = require('../plugin/lib/claude-dir.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const TESTED_VERSIONS_FILE = path.join(REPO_ROOT, 'plugin', 'tested-versions.json');
-const MARKETPLACE = 'bobbin';
+const MARKETPLACE = 'bandii';
+const MARKETPLACE_URL = 'https://github.com/bandii/claude-marketplace.git';
 const PLUGIN_ID = `bobbin@${MARKETPLACE}`;
+// Bobbin loaded from a clone, for development. Recognized, never installed.
+const CLONE_PLUGIN_ID = 'bobbin@bobbin';
 const CLAUDE_CODE_URL = 'https://code.claude.com/docs/en/setup';
 const NODE_URL = 'https://nodejs.org/en/download';
 const GIT_URL = 'https://git-scm.com/downloads';
@@ -226,7 +230,14 @@ function findOpencodePackage(listText, name) {
 // while it is missing, nothing is installed.
 function buildItems(env, tested, {hosts = ['claude'], opencode} = {}) {
   const win = env.platform === 'win32';
-  const skillFile = path.join(env.homedir, '.claude', 'skills', 'openspec-propose', 'SKILL.md');
+  const claudeSkills = path.join(claudeDir({env: env.envVars, home: env.homedir}), 'skills');
+  // Bobbin from this clone or from the public marketplace; an enabled one comes first.
+  const installedPlugin = () => {
+    const r = env.run(['claude', 'plugin', 'list', '--json']);
+    if (!r.ok) return null;
+    const found = [PLUGIN_ID, CLONE_PLUGIN_ID].map((id) => findPlugin(r.stdout, id)).filter(Boolean);
+    return found.find((p) => p.enabled !== false) || found[0] || null;
+  };
 
   const items = [
     {
@@ -298,7 +309,10 @@ function buildItems(env, tested, {hosts = ['claude'], opencode} = {}) {
       label: 'OpenSpec skills for Claude Code',
       required: true,
       check() {
-        return env.exists(skillFile) ? {state: 'ready', found: 'installed'} : {state: 'missing'};
+        // Bobbin calls both skills.
+        const found = ['openspec-propose', 'openspec-archive-change']
+          .every((skill) => env.exists(path.join(claudeSkills, skill, 'SKILL.md')));
+        return found ? {state: 'ready', found: 'installed'} : {state: 'missing'};
       },
       // Run in a fresh temp directory, so no project files are touched.
       fix: {kind: 'command', inTempDir: true, steps: [['openspec', 'init', '--tools', 'claude', '--scope', 'global', '--no-animation', '--no-copilot-cloud']]},
@@ -309,8 +323,7 @@ function buildItems(env, tested, {hosts = ['claude'], opencode} = {}) {
       label: 'Bobbin plugin in Claude Code',
       required: true,
       check() {
-        const r = env.run(['claude', 'plugin', 'list', '--json']);
-        const p = r.ok ? findPlugin(r.stdout, PLUGIN_ID) : null;
+        const p = installedPlugin();
         if (!p) return {state: 'missing'};
         if (p.enabled === false) return {state: 'disabled', found: p.version || 'installed'};
         return {state: 'ready', found: p.version || 'installed'};
@@ -318,15 +331,15 @@ function buildItems(env, tested, {hosts = ['claude'], opencode} = {}) {
       fix: {
         kind: 'command',
         steps: (state) => {
-          if (state === 'disabled') return [['claude', 'plugin', 'enable', PLUGIN_ID]];
+          if (state === 'disabled') return [['claude', 'plugin', 'enable', (installedPlugin() || {id: PLUGIN_ID}).id]];
           const r = env.run(['claude', 'plugin', 'marketplace', 'list', '--json']);
           const steps = [];
-          if (!(r.ok && hasMarketplace(r.stdout, MARKETPLACE))) steps.push(['claude', 'plugin', 'marketplace', 'add', REPO_ROOT]);
+          if (!(r.ok && hasMarketplace(r.stdout, MARKETPLACE))) steps.push(['claude', 'plugin', 'marketplace', 'add', MARKETPLACE_URL]);
           steps.push(['claude', 'plugin', 'install', PLUGIN_ID]);
           return steps;
         },
         allSteps: [
-          ['claude', 'plugin', 'marketplace', 'add', REPO_ROOT],
+          ['claude', 'plugin', 'marketplace', 'add', MARKETPLACE_URL],
           ['claude', 'plugin', 'install', PLUGIN_ID],
         ],
       },

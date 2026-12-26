@@ -21,7 +21,7 @@ All examples use one change, `add-csv-export`, with two stories: `endpoint` (the
 | What happens when the epic branch turns red? | [9](#9-the-epic-branch-green-busy-locked) | [epic-lock](../openspec/specs/epic-lock/spec.md) |
 | When does Bobbin ask the human? | [10](#10-failures-and-questions) | [failure-dialogue](../openspec/specs/failure-dialogue/spec.md) |
 | What does `/bobbin:go` do next? | [11](#11-the-guided-flow-bobbingo) | [guided-flow](../openspec/specs/guided-flow/spec.md) |
-| When is the session compacted? | [11](#compaction) | [guided-flow](../openspec/specs/guided-flow/spec.md), `session-compaction` |
+| When is the session compacted? | [11](#compaction) | [guided-flow](../openspec/specs/guided-flow/spec.md), [session-compaction](../openspec/specs/session-compaction/spec.md) |
 | How does a repository remember mistakes? | [12](#12-lessons-and-reports) | [lessons-learned](../openspec/specs/lessons-learned/spec.md) |
 | Where do the numbers come from? | [12](#12-lessons-and-reports) | [run-report](../openspec/specs/run-report/spec.md) |
 | What does Bobbin read, write and send? | [13](#13-guards-and-their-limits) | [Privacy and safety](privacy-and-safety.md) |
@@ -157,7 +157,7 @@ Bobbin never writes Claude Code settings. You add the rules yourself: edits unde
 
 `bobbin-scan` knows .NET, npm, Python and Go projects. It asks when something is unclear, and it writes only after you approve.
 
-The scripts in `install/` are optional. They prepare a machine from a clone of this repository.
+The scripts in `install/` are optional. They prepare a machine from a clone of this repository, but they install the released Bobbin: the Claude Code plugin from the marketplace [`bandii/claude-marketplace`](https://github.com/bandii/claude-marketplace), the OpenCode package from npm. A plugin loaded from a clone (`bobbin@bobbin`) counts as installed.
 
 Specs: [project-setup](../openspec/specs/project-setup/spec.md), [project-scan](../openspec/specs/project-scan/spec.md), [installer](../openspec/specs/installer/spec.md)
 
@@ -524,7 +524,7 @@ A host compacts only between turns, or when the context is full. So the pause po
 
 Why not during a run: the counts of the run would depend on a summary. A state file for them was rejected.
 
-Spec: [guided-flow](../openspec/specs/guided-flow/spec.md), `session-compaction`
+Specs: [guided-flow](../openspec/specs/guided-flow/spec.md), [session-compaction](../openspec/specs/session-compaction/spec.md)
 
 ## 12. Lessons and reports
 
@@ -635,7 +635,7 @@ claude plugin validate plugin        check the plugin
 - `plugin/tested-versions.json` names the tested OpenSpec version and the minimum Node.js version.
 - The reasons behind each past change are in its `design.md` under [`openspec/changes/archive/`](../openspec/changes/archive/).
 - **CI.** CI runs on every pull request and on `master`. It runs all tests once on Linux, and on Windows and macOS only the tests that depend on the OS. It also packs the OpenCode package and loads it in a real OpenCode, with `.github/scripts/check-opencode-package.js`. Mark such a test in its name: `[windows]`, `[posix]` (Linux and macOS) or `[any-os]`; `[windows]` and `[posix]` tests must also skip themselves on the wrong OS.
-- **Release.** To release, raise `version` in `plugin/.claude-plugin/plugin.json`, and the same version in the [OpenCode package](#publish-the-package). Merge to `master` and wait for CI to pass. Then make the tag `v<version>` and the release on GitHub by hand. Publishing the release also [publishes the OpenCode package](#publish-the-package).
+- **Release.** To release, raise `version` in `plugin/.claude-plugin/plugin.json`, and the same version in the [OpenCode package](#publish-the-package). Merge to `master` and wait for CI to pass. Then make the tag `v<version>` and the release on GitHub by hand. Publishing the release also [publishes the OpenCode package](#publish-the-package). Claude Code users get the new version only after you raise `ref` in the marketplace, the last step there.
 
 ### Third-party tools
 
@@ -848,6 +848,7 @@ The human decides: publishing the release on GitHub starts `.github/workflows/pu
 2. Run `npm audit` in `export/opencode/`, and check the licenses when the SDK version changed.
 3. Merge to `master` and wait for CI.
 4. On GitHub, make a release with the new tag `v<version>`, for example `v0.2.0`, and publish it.
+5. In [`bandii/claude-marketplace`](https://github.com/bandii/claude-marketplace), set the `ref` of `bobbin` to the new tag. Do this after step 4, because the tag must exist. Until then Claude Code users stay on the old version.
 
 The workflow then does this:
 

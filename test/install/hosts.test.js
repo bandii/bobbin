@@ -57,8 +57,8 @@ test('@add-opencode-support --host both checks common items once and reports eac
   assert.deepEqual(f.installCalls(), [
     'npm install -g @fission-ai/openspec@2.4.1',
     'openspec init --tools claude --scope global --no-animation --no-copilot-cloud',
-    `claude plugin marketplace add ${REPO_ROOT}`,
-    'claude plugin install bobbin@bobbin',
+    'claude plugin marketplace add https://github.com/bandii/claude-marketplace.git',
+    'claude plugin install bobbin@bandii',
     INIT,
     ADD,
   ]);
