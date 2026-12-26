@@ -155,9 +155,9 @@ test('@report-worker-effort --all refuses a change name and --save', (t) => {
   assert.equal(git(['status', '--porcelain'], s.repo).trim(), '');
 });
 
-test('@report report.md keeps its argument-hint, names the script and is no placeholder', () => {
+test('@report @report-worker-effort report.md keeps its argument-hint, names the script and is no placeholder', () => {
   const text = fs.readFileSync(path.join(PLUGIN, 'commands', 'report.md'), 'utf8');
-  assert.match(text, /^argument-hint: <change> \[--save\]$/m);
+  assert.match(text, /^argument-hint: <change> \[--save\] \| --all$/m);
   assert.match(text, /scripts\/report\.js/);
   assert.doesNotMatch(text, /placeholder/i);
 });

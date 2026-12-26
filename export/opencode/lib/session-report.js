@@ -6,7 +6,8 @@
 const fs = require('fs');
 const path = require('path');
 const R = require('../generated/lib/report.js');
-const {render} = require('../generated/lib/report-markdown.js');
+const {render, renderAll} = require('../generated/lib/report-markdown.js');
+const {shellItem} = require('../generated/lib/context-use.js');
 const {mainCheckout} = require('../generated/lib/git.js');
 const {normalizePath} = require('../generated/lib/paths.js');
 const {ALIASES} = require('../generated/lib/models.js');
@@ -52,33 +53,69 @@ const reference = (model) => {
   return `${model.providerID}/${model.id}${variant}`;
 };
 
-// { start, end, usage, context, compacted } of one session. A count that no message records stays out.
+// The names of the context table that both hosts use; any other tool keeps its own name.
+const TOOL_NAMES = new Map([
+  ['read', 'read'], ['grep', 'search'], ['glob', 'search'], ['edit', 'edit'], ['patch', 'edit'],
+  ['write', 'write'], ['subagent', 'start worker'], ['question', 'question'],
+]);
+
+const toolName = (tool) => (tool.name === 'shell' ? shellItem(commandOf(tool)) : TOOL_NAMES.get(tool.name) ?? tool.name);
+
+// One { tool, path, chars, at, failed } of a finished tool call. A patch has no path field.
+function resultOf(tool, at) {
+  const {status, input, content, error} = tool.state;
+  return {
+    tool: toolName(tool),
+    path: tool.name !== 'patch' && typeof input?.path === 'string' ? input.path : null,
+    chars: (textOf(content) || error?.message || '').length,
+    at,
+    failed: status === 'error',
+  };
+}
+
+// { start, end, usage, context, compacted, contexts, resets, results } of one session. A count that no
+// message records stays out. contexts, resets and results are the neutral records of context-use.js.
 function summarize(messages) {
   const usage = {};
   const context = {calls: 0, min: null, sum: 0};
   const stamps = [];
+  const contexts = []; // the context of each model call, in order
+  const resets = []; // the indexes in contexts at which a compaction happened
+  const results = new Map(); // call ID -> result
   for (const m of messages) {
+    if (m.type === 'compaction') resets.push(contexts.length);
     for (const t of [created(m), stamp(m.time?.completed)]) if (t !== null) stamps.push(t);
-    if (m.type !== 'assistant' || !m.tokens || !m.model) continue;
-    const {input, output, reasoning, cache} = m.tokens;
-    const counts = {input, output, reasoning, cacheWrite: cache?.write, cacheRead: cache?.read};
-    const into = usage[`${m.model.providerID}/${m.model.id}`] ??= {};
-    for (const [key, n] of Object.entries(counts)) {
-      if (typeof n === 'number') into[key] = (into[key] ?? 0) + n;
+    if (m.type === 'assistant' && m.tokens && m.model) {
+      const {input, output, reasoning, cache} = m.tokens;
+      const counts = {input, output, reasoning, cacheWrite: cache?.write, cacheRead: cache?.read};
+      const into = usage[`${m.model.providerID}/${m.model.id}`] ??= {};
+      for (const [key, n] of Object.entries(counts)) {
+        if (typeof n === 'number') into[key] = (into[key] ?? 0) + n;
+      }
+      const prompt = [input, cache?.read, cache?.write].filter((n) => typeof n === 'number');
+      if (prompt.length) {
+        const size = prompt.reduce((x, y) => x + y, 0);
+        context.calls++;
+        context.sum += size;
+        context.min = context.min === null ? size : Math.min(context.min, size);
+        contexts.push(size);
+      }
     }
-    const prompt = [input, cache?.read, cache?.write].filter((n) => typeof n === 'number');
-    if (!prompt.length) continue;
-    const size = prompt.reduce((a, b) => a + b, 0);
-    context.calls++;
-    context.sum += size;
-    context.min = context.min === null ? size : Math.min(context.min, size);
+    // The tool calls of a message follow its own model call, so their results come after it.
+    for (const tool of toolsOf(m)) {
+      const finished = tool.state?.status === 'completed' || tool.state?.status === 'error';
+      if (finished && !results.has(tool.id)) results.set(tool.id, resultOf(tool, contexts.length));
+    }
   }
   return {
     start: iso(stamps.length ? Math.min(...stamps) : null),
     end: iso(stamps.length ? Math.max(...stamps) : null),
     usage,
     context,
-    compacted: messages.some((m) => m.type === 'compaction'),
+    compacted: resets.length > 0,
+    contexts,
+    resets,
+    results: [...results.values()],
   };
 }
 
@@ -136,12 +173,15 @@ function roleRank(brief) {
   return role ? ROLE_RANKS[role] : null;
 }
 
+// change null takes the story of any change.
 function workerRecord(info, messages, change, mapped) {
   const brief = messageText(messages.find((m) => m.type === 'user' || m.type === 'synthetic') ?? {});
   const final = messageText(messages.findLast((m) => m.type === 'assistant' && textOf(m.content).trim()) ?? {type: 'none'});
+  // `STORY: <story-id>` is the template of the result block, not a story.
+  const wanted = change === null ? (s) => !s.startsWith('<') : (s) => ofChange(s, change);
   const fromFinal = storyLines(final);
-  const story = storyLines(brief).find((s) => ofChange(s, change))
-    ?? fromFinal.filter((s) => ofChange(s, change)).pop() ?? fromFinal.pop() ?? null;
+  const story = storyLines(brief).find(wanted)
+    ?? fromFinal.filter(wanted).pop() ?? (change === null ? null : fromFinal.pop()) ?? null;
   const model = messages.find((m) => m.type === 'assistant' && m.model)?.model ?? info.model;
   const modelRank = roleRank(brief);
   return {
@@ -152,6 +192,7 @@ function workerRecord(info, messages, change, mapped) {
     model: aliasOf(model, mapped),
     modelRef: reference(model),
     ...(modelRank === null ? {} : {modelRank}),
+    dir: info.location?.directory,
     ...summarize(messages),
   };
 }
@@ -374,12 +415,9 @@ function inside(directory, main) {
   return fold(directory) === fold(main) || fold(directory).startsWith(`${fold(main)}/`);
 }
 
-// The conductor sessions of the change in this repository, with their worker records.
-async function readRuns(ctx, main, change, {root = ROOT} = {}) {
+// The sessions of this repository, and a reader of their messages that records what it cannot read.
+async function repositorySessions(ctx, main) {
   const sessions = (await listSessions(ctx)).filter((s) => inside(s.location?.directory, main));
-  const config = checkConfig(main);
-  const mapped = config.ok ? config.config.opencode.models : {};
-  const patterns = {run: commandPattern(root, 'run'), go: commandPattern(root, 'go')};
   const unread = [];
   const messagesOf = async (info) => {
     try {
@@ -389,6 +427,27 @@ async function readRuns(ctx, main, change, {root = ROOT} = {}) {
       return null;
     }
   };
+  return {sessions, unread, messagesOf};
+}
+
+const byStart = (a, b) => String(a.start).localeCompare(String(b.start));
+const isWorkerOf = (parent) => (s) => s.parentID === parent.id && s.agent === WORKER;
+
+async function workersOf(sessions, parent, messagesOf, change, mapped) {
+  const workers = [];
+  for (const child of sessions.filter(isWorkerOf(parent))) {
+    const theirs = await messagesOf(child);
+    if (theirs) workers.push(workerRecord(child, theirs, change, mapped));
+  }
+  return workers.sort(byStart);
+}
+
+// The conductor sessions of the change in this repository, with their worker records.
+async function readRuns(ctx, main, change, {root = ROOT} = {}) {
+  const {sessions, unread, messagesOf} = await repositorySessions(ctx, main);
+  const config = checkConfig(main);
+  const mapped = config.ok ? config.config.opencode.models : {};
+  const patterns = {run: commandPattern(root, 'run'), go: commandPattern(root, 'go')};
 
   const found = [];
   for (const info of sessions) {
@@ -398,16 +457,12 @@ async function readRuns(ctx, main, change, {root = ROOT} = {}) {
     const from = matchIndex(messages, change, patterns);
     if (from < 0) continue;
 
-    const workers = [];
-    for (const child of sessions.filter((s) => s.parentID === info.id && s.agent === WORKER)) {
-      const theirs = await messagesOf(child);
-      if (theirs) workers.push(workerRecord(child, theirs, change, mapped));
-    }
-    workers.sort((a, b) => String(a.start).localeCompare(String(b.start)));
+    const workers = await workersOf(sessions, info, messagesOf, change, mapped);
     const conducted = conductorRecord(messages, change);
     const mine = workers.filter((w) => !w.story || ofChange(w.story, change));
     found.push({
       id: info.id,
+      dir: info.location.directory,
       ...summarize(messages),
       ...conducted.record,
       workers,
@@ -415,7 +470,23 @@ async function readRuns(ctx, main, change, {root = ROOT} = {}) {
       ...timing(messages, from, mine, conducted),
     });
   }
-  found.sort((a, b) => String(a.start).localeCompare(String(b.start)));
+  found.sort(byStart);
+  return {sessions: found, unread};
+}
+
+// Every session of this repository with a Bobbin worker as a child session, of any change. It reads
+// the messages of no other session.
+async function readAllRuns(ctx, main) {
+  const {sessions, unread, messagesOf} = await repositorySessions(ctx, main);
+  const found = [];
+  for (const info of sessions) {
+    if (info.agent === WORKER || !sessions.some(isWorkerOf(info))) continue;
+    const messages = await messagesOf(info) ?? [];
+    const workers = await workersOf(sessions, info, messagesOf, null, {});
+    if (!workers.length) continue;
+    found.push({id: info.id, dir: info.location.directory, ...summarize(messages), workers});
+  }
+  found.sort(byStart);
   return {sessions: found, unread};
 }
 
@@ -427,9 +498,29 @@ function today() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-// The report, or the list of known changes. With --save it writes the file that the Claude Code report
+// What a reader of the numbers must know about the sessions behind them.
+function sessionNotes(sessions, unread) {
+  let notes = '';
+  const compacted = sessions.flatMap((s) => [s, ...s.workers]).filter((s) => s.compacted).map((s) => s.id);
+  if (compacted.length) {
+    notes += `\nCompacted sessions: ${compacted.join(', ')}. What happened before a compaction is not counted.\n`;
+  }
+  if (unread.length) notes += `\nSessions that OpenCode could not return: ${unread.join(', ')}.\n`;
+  return notes;
+}
+
+async function reportAll(ctx, directory) {
+  const main = mainCheckout(directory);
+  const {sessions, unread} = await readAllRuns(ctx, main);
+  return renderAll(R.computeAll({main, platform: process.platform, sessions})) + sessionNotes(sessions, unread);
+}
+
+// The report, or the list of known changes; with all, what fills the context over all runs. With --save it writes the file that the Claude Code report
 // script writes. Throws on bad arguments and on any error.
-async function report(ctx, directory, {change, save}, options) {
+async function report(ctx, directory, {change, save, all}, options) {
+  if (all ? change !== undefined : change === undefined) throw new Error('give either a change or all');
+  if (all && save) throw new Error('save works only with a change, not with all');
+  if (all) return reportAll(ctx, directory);
   if (!NAME.test(change)) throw new Error(`"${change}" is not a change name`);
   const main = mainCheckout(directory);
   const {sessions, unread} = await readRuns(ctx, main, change, options);
@@ -442,12 +533,7 @@ async function report(ctx, directory, {change, save}, options) {
     return `Unknown change "${change}". Known changes in openspec/changes/:\n${list}\n`;
   }
 
-  let text = render(R.compute(data), TEXTS);
-  const compacted = sessions.flatMap((s) => [s, ...s.workers]).filter((s) => s.compacted).map((s) => s.id);
-  if (compacted.length) {
-    text += `\nCompacted sessions: ${compacted.join(', ')}. What happened before a compaction is not counted.\n`;
-  }
-  if (unread.length) text += `\nSessions that OpenCode could not return: ${unread.join(', ')}.\n`;
+  const text = render(R.compute(data), TEXTS) + sessionNotes(sessions, unread);
   if (!save) return text;
 
   const file = `openspec/changes/${change}/bobbin-report.md`;
@@ -470,19 +556,20 @@ async function registerReport(ctx, options) {
       name: 'report',
       options: {namespace: 'bobbin.host', codemode: false},
       description: 'Bobbin run report of one OpenSpec change: attempts, models, tokens and time. '
+        + 'With all instead of a change: what fills the context over all runs. Give exactly one of the two. '
         + 'Call it when a Bobbin command says so. With save it writes bobbin-report.md into the change folder.',
       input: {
         type: 'object',
         properties: {
           change: {type: 'string', description: 'The name of the change'},
-          save: {type: 'boolean', description: 'Also save the report in the change folder'},
+          save: {type: 'boolean', description: 'Also save the report in the change folder. Not with all'},
+          all: {type: 'boolean', description: 'What fills the context over all runs. Not with change'},
         },
-        required: ['change'],
         additionalProperties: false,
       },
-      execute: async ({change, save}) => {
+      execute: async ({change, save, all}) => {
         try {
-          return {content: await report(ctx, ctx.location.directory, {change, save}, options)};
+          return {content: await report(ctx, ctx.location.directory, {change, save, all}, options)};
         } catch (err) {
           return {content: `Bobbin report failed: ${err?.message ?? err}\n`};
         }

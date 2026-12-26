@@ -46,9 +46,9 @@ Depends: claude-report
 Paths: export/opencode/lib/session-report.js, test/export/report.test.js, plugin/commands/report.md, export/opencode/commands/report.md, test/export/prompt-fingerprints.json, test/packaging/report.test.js
 Acceptance: the OpenCode tool prints the same table as Claude Code, and both commands accept `--all`
 
-- [ ] 5.1 In `export/opencode/lib/session-report.js`, add `contexts`, `resets` and `results` to the records, as in the table of design.md. Verify in `test/export/report.test.js` with `@report-worker-effort equal sessions give the same table on both hosts`. The test writes one run in both forms, reads it with both readers and compares the rendered section.
-- [ ] 5.2 Add the view over all runs, and the input `all` of the tool. Make `change` optional. Answer with an error when both or none are given, or when `save` is next to `all`. Verify with `@report-worker-effort all reads only parents of worker sessions` and `@report-worker-effort the tool needs a change or all`.
-- [ ] 5.3 In `plugin/commands/report.md`, change the argument hint to `<change> [--save] | --all` and describe `--all`. Change the twin in `export/opencode/commands/report.md`: call the tool with `all: true` for `--all`. Then update the fingerprint in `test/export/prompt-fingerprints.json`. Verify with `node --test test/export/*.test.js`.
+- [x] 5.1 In `export/opencode/lib/session-report.js`, add `contexts`, `resets` and `results` to the records, as in the table of design.md. Verify in `test/export/report.test.js` with `@report-worker-effort equal sessions give the same table on both hosts`. The test writes one run in both forms, reads it with both readers and compares the rendered section.
+- [x] 5.2 Add the view over all runs, and the input `all` of the tool. Make `change` optional. Answer with an error when both or none are given, or when `save` is next to `all`. Verify with `@report-worker-effort all reads only parents of worker sessions` and `@report-worker-effort the tool needs a change or all`.
+- [x] 5.3 In `plugin/commands/report.md`, change the argument hint to `<change> [--save] | --all` and describe `--all`. Change the twin in `export/opencode/commands/report.md`: call the tool with `all: true` for `--all`. Then update the fingerprint in `test/export/prompt-fingerprints.json`. Verify with `node --test test/export/*.test.js`.
 
 ## 6. Documentation
 
