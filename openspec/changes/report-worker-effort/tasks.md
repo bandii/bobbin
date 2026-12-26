@@ -36,8 +36,8 @@ Depends: totals, claude-data
 Paths: plugin/lib/report-markdown.js, plugin/scripts/report.js, test/lib/report-markdown.test.js, test/packaging/report.test.js
 Acceptance: `report.js <change>` prints the table, and `report.js --all` prints it over all runs
 
-- [ ] 4.1 In `plugin/lib/report-markdown.js`, render the table as in design.md, and add `renderAll`. Verify in `test/lib/report-markdown.test.js` with `@report-worker-effort the table shows both roles`, `@report-worker-effort a role without rows is named in one line`, `@report-worker-effort missing sessions show missing` and `@report-worker-effort a report without the data has no section`.
-- [ ] 4.2 In `plugin/scripts/report.js`, add `--all`. Exit 0 with the report or with the message that no run was found. Exit 2 with the usage when a change name or `--save` is next to it. Verify in `test/packaging/report.test.js` with `@report-worker-effort --all prints all runs` and `@report-worker-effort --all refuses a change name and --save`. Then run `node --test test/lib/*.test.js test/packaging/*.test.js`.
+- [x] 4.1 In `plugin/lib/report-markdown.js`, render the table as in design.md, and add `renderAll`. Verify in `test/lib/report-markdown.test.js` with `@report-worker-effort the table shows both roles`, `@report-worker-effort a role without rows is named in one line`, `@report-worker-effort missing sessions show missing` and `@report-worker-effort a report without the data has no section`.
+- [x] 4.2 In `plugin/scripts/report.js`, add `--all`. Exit 0 with the report or with the message that no run was found. Exit 2 with the usage when a change name or `--save` is next to it. Verify in `test/packaging/report.test.js` with `@report-worker-effort --all prints all runs` and `@report-worker-effort --all refuses a change name and --save`. Then run `node --test test/lib/*.test.js test/packaging/*.test.js`.
 
 ## 5. Same table in OpenCode, and the command
 

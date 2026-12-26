@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {compute} = require('../../plugin/lib/report.js');
-const {render} = require('../../plugin/lib/report-markdown.js');
+const {render, renderAll} = require('../../plugin/lib/report-markdown.js');
 
 const u = (input, output = 0) => ({input, output, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0});
 const story = (key, done = true) => ({id: `demo.${key}`, key, title: key, tasks: [{done}]});
@@ -247,6 +247,61 @@ test('@report-worker-effort two models have one total row', () => {
     '| all | total | 3 | 2 | 0 | 0 | 0 |',
   ]);
   assert.deepEqual(totalsOf(byStory), ['| demo.a | total | 3 | 2 | 0 | 0 | 0 |']);
+});
+
+// A run with context data: the worker reads one file, the conductor uses no tool.
+function contextRun() {
+  const read = {tool: 'read', path: '/repo/docs/design.md', chars: 4000, at: 1, failed: false};
+  return compute(base({
+    main: '/repo',
+    platform: 'linux',
+    stories: [story('a')],
+    sessions: [session([worker('demo.a', 'haiku', {contexts: [30000, 40000], resets: [], results: [read]})], {
+      contexts: [42000], resets: [], results: [],
+    })],
+  }));
+}
+
+const useSection = (md) => md.split('## What fills the context\n')[1].split('\n## ')[0];
+
+test('@report-worker-effort the table shows both roles', () => {
+  const md = render(contextRun(), {date: DATE});
+  assert.ok(md.indexOf('## What fills the context') > md.indexOf('## Context per step'));
+  const text = useSection(md);
+  assert.ok(text.includes('| Role | Item | Used | Failed | Tokens each | Share of context |'));
+  assert.ok(text.includes('| worker | starting context | 1 | - | 30,000 | 86% |'));
+  assert.ok(text.includes('| worker | read | 1 | 0 | 1,000 | 1.4% |'));
+  assert.ok(text.includes('| worker | docs/design.md | 1 | 0 | 1,000 | 1.4% |'));
+  assert.ok(text.includes('| conductor | starting context | 1 | - | 42,000 | 100% |'));
+  assert.ok(text.includes('File rows are part of the row `read`. The sizes of tools and files are estimates.'));
+});
+
+test('@report-worker-effort a role without rows is named in one line', () => {
+  const lines = useSection(render(contextRun(), {date: DATE})).split('\n').filter((l) => l.includes('stands out'));
+  assert.equal(lines.length, 1);
+  assert.ok(lines[0].includes('No tool or file of the conductor stands out.'));
+  assert.ok(!lines[0].includes('of the workers'));
+});
+
+test('@report-worker-effort missing sessions show missing', () => {
+  const md = render(compute(base({stories: [story('a', false)]})), {date: DATE});
+  assert.match(useSection(md), /What fills the context: missing/);
+  assert.ok(!useSection(md).includes('| Role |'));
+});
+
+test('@report-worker-effort a report without the data has no section', () => {
+  assert.ok(!render(rich(), {date: DATE}).includes('What fills the context'));
+});
+
+test('@report-worker-effort the view over all runs names its size and dates', () => {
+  const all = {
+    workers: 4, changes: 3, sessions: 1, first: '2026-12-01', last: '2026-12-19',
+    contextUse: contextRun().contextUse,
+  };
+  const md = renderAll(all);
+  assert.ok(md.includes('4 workers of 3 changes in 1 session, from 2026-12-01 to 2026-12-19.'));
+  assert.ok(md.includes('| worker | docs/design.md |'));
+  assert.match(renderAll({sessions: 0}), /No run found/);
 });
 
 test('@add-opencode-support render takes the host texts of the context tip and the cleanup note', () => {

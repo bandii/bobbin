@@ -1,27 +1,36 @@
 'use strict';
-// Report script: prints the run report of a change as Markdown on stdout.
+// Report script: prints the run report of a change, or with --all what fills the context over all
+// runs, as Markdown on stdout.
 //   node report.js <change> [--save]
-// Exit 0 report printed (and saved with --save), 1 unknown change (the known ones are listed),
-// 2 an error or bad arguments. Reads only; --save writes openspec/changes/<change>/bobbin-report.md.
+//   node report.js --all
+// Exit 0 report printed (and saved with --save) or, with --all, no run found, 1 unknown change (the
+// known ones are listed), 2 an error or bad arguments. Reads only; --save writes
+// openspec/changes/<change>/bobbin-report.md.
 // Behavior: openspec/specs/run-report/spec.md.
 
 const fs = require('fs');
 const path = require('path');
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
-const USAGE = 'usage: report.js <change> [--save]';
+const USAGE = 'usage: report.js <change> [--save] | report.js --all';
 
 function parseArgs(argv) {
   let save = false;
+  let all = false;
   const positional = [];
   for (const a of argv) {
     if (a === '--save') save = true;
+    else if (a === '--all') all = true;
     else if (a.startsWith('--')) throw new Error(`unknown option ${a}; ${USAGE}`);
     else positional.push(a);
   }
+  if (all) {
+    if (save || positional.length) throw new Error(USAGE);
+    return {all};
+  }
   if (positional.length !== 1) throw new Error(USAGE);
   if (!NAME.test(positional[0])) throw new Error(`"${positional[0]}" is not a change name`);
-  return { change: positional[0], save };
+  return {change: positional[0], save};
 }
 
 function today() {
@@ -32,9 +41,13 @@ function today() {
 
 function main() {
   try {
-    const { change, save } = parseArgs(process.argv.slice(2));
+    const {all, change, save} = parseArgs(process.argv.slice(2));
     const root = require('../lib/git.js').mainCheckout(process.cwd());
     const R = require('../lib/report.js');
+    if (all) {
+      process.stdout.write(require('../lib/report-markdown.js').renderAll(R.computeAll(R.collectAll(root))));
+      return 0;
+    }
     const data = R.collect(root, change);
     if (!data.known) {
       const list = data.changes.length ? data.changes.map((c) => `- ${c}`).join('\n') : '(none)';
