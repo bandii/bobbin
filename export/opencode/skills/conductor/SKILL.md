@@ -68,6 +68,14 @@ You write the message of every commit the scripts make.
 
 Keep these in the conversation: attempts per story, failure notes per story, held stories (failed, skipped or being asked about), stories running, the worker limit, whether the epic is locked, whether a `land` call or tier 3 is running, and the fix counter. A new session starts them again.
 
+## After a compaction
+
+The host can compact the conversation during a run. Then, before you start or land anything:
+
+1. Read the state of the stories from the epic script again: run `epic.js start <change>`. It answers `resumed: true`, but this is not the resume of step 2: discard nothing, and leave the worktrees of running workers alone.
+2. Take the attempts used, the failure notes and the held stories from the summary, and also the worker limit, the epic lock and the fix counter.
+3. When the summary does not name the attempts or the held state of an open story, say so and count that story as in a new session: no attempts used, and not held.
+
 ## Notes from bobbin.yaml
 
 `start` returns `conductorNotes`: the overall note and then the conductor note of `bobbin.yaml`. The list is empty when there are none.

@@ -41,9 +41,9 @@ Depends: claude-compact, opencode-compact
 Paths: plugin/commands/go.md, export/opencode/commands/go.md, plugin/skills/conductor/SKILL.md, export/opencode/skills/conductor/SKILL.md, test/packaging/go.test.js, test/export/prompts.test.js, test/export/prompt-fingerprints.json
 Acceptance: both `go` commands end the call at the pause points with the line of the script, and save the report before it
 
-- [ ] 4.1 In `plugin/commands/go.md`, let the steps `commit` and `review` end the call with `pauseLine` as the last line, without a question. At `review`, save the report first, as in design.md. At `archive`, offer the report only when `savedReport` is false. Update the lists of steps that end the call or check again, and the text about answers that no longer exist. Verify in `test/packaging/go.test.js` with `@compact-between-steps the command names pauseLine and savedReport`.
-- [ ] 4.2 Make the same change in `export/opencode/commands/go.md`, with the tool `bobbin_host_report` for the report. Verify in `test/export/prompts.test.js` with `@compact-between-steps the OpenCode command names pauseLine and savedReport`.
-- [ ] 4.3 In both conductor skills, add what the conductor does after a compaction, as in the spec `session-compaction`. Then update the fingerprints of both prompts in `test/export/prompt-fingerprints.json`. Verify with `node --test test/export/*.test.js` and `node --test test/lib/*.test.js test/packaging/*.test.js`.
+- [x] 4.1 In `plugin/commands/go.md`, let the steps `commit` and `review` end the call with `pauseLine` as the last line, without a question. At `review`, save the report first, as in design.md. At `archive`, offer the report only when `savedReport` is false. Update the lists of steps that end the call or check again, and the text about answers that no longer exist. Verify in `test/packaging/go.test.js` with `@compact-between-steps the command names pauseLine and savedReport`.
+- [x] 4.2 Make the same change in `export/opencode/commands/go.md`, with the tool `bobbin_host_report` for the report. Verify in `test/export/prompts.test.js` with `@compact-between-steps the OpenCode command names pauseLine and savedReport`.
+- [x] 4.3 In both conductor skills, add what the conductor does after a compaction, as in the spec `session-compaction`. Then update the fingerprints of both prompts in `test/export/prompt-fingerprints.json`. Verify with `node --test test/export/*.test.js` and `node --test test/lib/*.test.js test/packaging/*.test.js`.
 
 ## 5. Documentation
 

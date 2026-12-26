@@ -91,3 +91,17 @@ test('@add-opencode-support scripts are called by absolute path in the generated
   }
   assert.ok(calls > 0);
 });
+
+test('@compact-between-steps the OpenCode command names pauseLine and savedReport', () => {
+  const text = read('commands/go.md');
+  for (const s of ['pauseLine', 'savedReport']) assert.ok(text.includes(s), s);
+  const row = (step) => text.split('\n').find((l) => l.startsWith(`| \`${step}\` |`)) || '';
+  for (const step of ['commit', 'review']) {
+    assert.ok(row(step).includes('`pauseLine` as the last line'), step);
+    assert.ok(!row(step).includes('`question` tool'), step);
+  }
+  const review = row('review');
+  assert.ok(review.indexOf('bobbin_host_report') > -1 && review.indexOf('bobbin_host_report') < review.indexOf('pauseLine'));
+  assert.ok(row('archive').includes('`savedReport` is false'));
+  assert.doesNotMatch(text, /I committed, continue here|I merged it, archive now/);
+});
