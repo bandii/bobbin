@@ -557,6 +557,100 @@ test('@report tier.js calls with a quoted script path are counted and timed', ()
   }
 });
 
+const toolResult = (id, content, isError) => ({
+  type: 'user',
+  timestamp: '2026-01-01T00:00:10Z',
+  message: {
+    role: 'user',
+    content: [{type: 'tool_result', tool_use_id: id, content, ...(isError ? {is_error: true} : {})}]
+  }
+});
+const call = (mid, input, blocksOfCall) => asst(mid, 'claude-haiku-5-5', {
+  input_tokens: input, cache_creation_input_tokens: 20, cache_read_input_tokens: 300, output_tokens: 1
+}, blocksOfCall);
+const use = (id, name, input) => ({type: 'tool_use', id, name, input});
+
+test('@report-worker-effort a record holds its tool results once per call ID', () => {
+  const d = tmp();
+  const read = use('t1', 'Read', {file_path: '/repo/a.js'});
+  const lines = [
+    RUN(at(0)),
+    call('m1', 1, [read]),
+    call('m1', 1, [read]),
+    toolResult('t1', 'abcde'),
+    call('m1', 1, [use('t2', 'Bash', {command: 'cd app && npm test -- --token abc'})]),
+    toolResult('t2', [{type: 'text', text: 'fail'}], true),
+    toolResult('t1', 'abcde'),
+    call('m2', 2, [
+      use('t3', 'Grep', {pattern: 'x'}),
+      use('t4', 'Glob', {pattern: '*'}),
+      use('t5', 'Edit', {file_path: '/repo/b.js'}),
+      use('t6', 'Write', {file_path: '/repo/c.js'}),
+      use('t7', 'Agent', {}),
+      use('t8', 'AskUserQuestion', {}),
+      use('t9', 'PowerShell', {command: 'node "/x/bobbin/scripts/tier.js" full'}),
+      use('t10', 'Skill', {}),
+    ]),
+    ...[3, 4, 5, 6, 7, 8, 9, 10].map((n) => toolResult(`t${n}`, 'ok')),
+    toolResult('unknown', 'no call'),
+  ];
+  conductor(d, 's1', lines);
+  workerFile(d, 's1', 'agent-1', [user(brief('demo.a'), at(1)), ...lines.slice(1)]);
+  const [run] = T.findRuns(d, 'demo');
+  for (const record of [run, run.workers[0]]) {
+    assert.deepStrictEqual(record.contexts, [321, 322]);
+    assert.deepStrictEqual(record.resets, []);
+    assert.deepStrictEqual(record.results.slice(0, 2), [
+      {tool: 'read', path: '/repo/a.js', chars: 5, at: 1, failed: false},
+      {tool: 'shell: npm', path: null, chars: 4, at: 1, failed: true},
+    ]);
+    assert.deepStrictEqual(record.results.slice(2).map((r) => [r.tool, r.at]), [
+      ['search', 2], ['search', 2], ['edit', 2], ['write', 2], ['start worker', 2], ['question', 2],
+      ['Bobbin scripts', 2], ['Skill', 2],
+    ]);
+  }
+});
+
+test('@report-worker-effort a compact boundary is a reset', () => {
+  const d = tmp();
+  const f = path.join(d, 's.jsonl');
+  jsonl(f, [
+    call('m1', 1, [use('t1', 'Read', {file_path: '/repo/a.js'})]),
+    toolResult('t1', 'abc'),
+    call('m2', 1),
+    {type: 'system', subtype: 'compact_boundary', timestamp: at(1)},
+    {type: 'system', subtype: 'other', timestamp: at(1)},
+    call('m3', 1),
+  ]);
+  const r = T.readTranscript(f);
+  assert.deepStrictEqual(r.resets, [2]);
+  assert.strictEqual(r.contexts.length, 3);
+});
+
+test('@report-worker-effort findAllRuns finds the workers of every change', () => {
+  const d = tmp();
+  conductor(d, 's1', [RUN(at(0))]);
+  workerFile(d, 's1', 'agent-1', [user(brief('demo.a'), at(1))]);
+  conductor(d, 's2', [human('no run command here', at(2))]);
+  // No story in the brief: the final message names it.
+  workerFile(d, 's2', 'agent-1', [
+    user('# Story\n\nSTORY: <story-id>\n', at(3)),
+    asst('w1', 'claude-haiku-5-5', {input_tokens: 1, output_tokens: 1}, [{
+      type: 'text', text: 'STORY: other.b\nRESULT: done'
+    }], at(4)),
+  ]);
+  conductor(d, 's3', [RUN(at(5))]);
+  conductor(d, 's4', [RUN(at(6))]);
+  workerFile(d, 's4', 'agent-1', [user(brief('demo.z'), at(7))]);
+  fs.writeFileSync(path.join(d, 's4', 'subagents', 'agent-1.meta.json'), JSON.stringify({agentType: 'Explore'}));
+
+  const runs = T.findAllRuns(d);
+  assert.deepStrictEqual(runs.map((r) => r.id), ['s1', 's2']);
+  assert.deepStrictEqual(runs.map((r) => r.workers.map((w) => w.story)), [['demo.a'], ['other.b']]);
+  assert.ok(Array.isArray(runs[0].contexts));
+  assert.deepStrictEqual(T.findAllRuns(path.join(d, 'none')), []);
+});
+
 test('a single story without a key is linked by its brief and counts as building', () => {
   const d = tmp();
   conductor(d, 's1', [

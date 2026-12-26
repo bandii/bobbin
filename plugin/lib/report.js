@@ -10,6 +10,7 @@ const gitLib = require('./git.js');
 const modelsLib = require('./models.js');
 const transcripts = require('./transcripts.js');
 const epicStart = require('./epic-start.js');
+const {contextUse} = require('./context-use.js');
 
 const MISSING = 'missing';
 const NOT_RECORDED = 'not recorded';
@@ -73,7 +74,8 @@ const percent = (n, d) => (d > 0 ? Math.round((n / d) * 100) : null);
 // escalator 1, recorded by OpenCode briefs). Escalation detection prefers modelRank and falls back
 // to the alias rank for old records without it.
 // data: { change, stories (parsed story groups), commits (Story: trailer values), worktrees (folder
-// names), sessions (findRuns records), known }.
+// names), sessions (findRuns records), known, main (the main checkout), platform }.
+// The result has no contextUse when the reader of the records gives no contexts.
 function compute(data) {
   const change = data.change;
   const stories = data.stories || [];
@@ -223,9 +225,19 @@ function compute(data) {
     subagents: sessions.filter((s) => s.subagentsMissing).map((s) => s.id),
   };
 
+  // Whole conductor sessions, and of their workers only those of the change.
+  const ownWorkers = workers.filter((w) => !w.story || w.story === change || w.story.startsWith(`${change}.`));
+  const recorded = noSessions || [...sessions, ...ownWorkers].some((r) => Array.isArray(r.contexts));
+  const use = !recorded ? {} : {
+    contextUse: noSessions
+      ? MISSING
+      : contextUse({main: data.main, conductors: sessions, workers: ownWorkers, platform: data.platform}),
+  };
+
   return {
     change,
     known: data.known !== false,
+    ...use,
     rows,
     fixRows,
     totals: {
@@ -259,6 +271,31 @@ function compute(data) {
   };
 }
 
+// --- all runs ---------------------------------------------------------------------------------
+
+// data: { main, platform, sessions (findAllRuns records) }. first and last are dates (YYYY-MM-DD,
+// UTC) and null without a time stamp. The change of a worker is its story ID up to the first dot.
+function computeAll(data) {
+  const sessions = data.sessions || [];
+  const workers = sessions.flatMap((s) => s.workers || []);
+  const changes = new Set(workers.filter((w) => w.story).map((w) => w.story.split('.')[0]));
+  const records = [...sessions, ...workers];
+  const day = (stamps, pick) => {
+    const list = stamps.map((t) => Date.parse(t)).filter(Number.isFinite);
+    return list.length ? new Date(list.reduce((a, b) => pick(a, b))).toISOString().slice(0, 10) : null;
+  };
+  return {
+    workers: workers.length,
+    changes: changes.size,
+    sessions: sessions.length,
+    first: day(records.map((r) => r.start), Math.min),
+    last: day(records.map((r) => r.end), Math.max),
+    contextUse: sessions.length
+      ? contextUse({main: data.main, conductors: sessions, workers, platform: data.platform})
+      : MISSING,
+  };
+}
+
 // --- collect ----------------------------------------------------------------------------------
 
 function defaultDeps() {
@@ -284,6 +321,20 @@ function defaultDeps() {
     readEpicStories: epicStart.readEpicStories,
     projectDir: transcripts.projectDir,
     findRuns: transcripts.findRuns,
+    findAllRuns: transcripts.findAllRuns,
+  };
+}
+
+// Gathers what computeAll needs. Reads only the transcripts.
+function collectAll(main, overrides = {}) {
+  const deps = {...defaultDeps(), ...overrides};
+  const found = deps.projectDir(main, {env: deps.env, platform: deps.platform});
+  return {
+    main,
+    platform: deps.platform,
+    sessions: found.dir ? deps.findAllRuns(found.dir) : [],
+    projectDir: found.dir,
+    projectTried: found.tried,
   };
 }
 
@@ -324,6 +375,8 @@ function collect(main, change, overrides = {}) {
 
   return {
     change,
+    main,
+    platform: deps.platform,
     known,
     changes,
     stories,
@@ -335,4 +388,4 @@ function collect(main, change, overrides = {}) {
   };
 }
 
-module.exports = {compute, collect, addUsage};
+module.exports = {compute, computeAll, collect, collectAll, addUsage};

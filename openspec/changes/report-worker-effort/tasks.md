@@ -25,9 +25,9 @@ Depends: context-use
 Paths: plugin/lib/transcripts.js, plugin/lib/report.js, test/lib/transcripts.test.js, test/lib/report.test.js
 Acceptance: the records of a change and of all runs hold contexts, resets and results, and `compute` returns the rows
 
-- [ ] 3.1 In `plugin/lib/transcripts.js`, add `contexts`, `resets` and `results` to the worker and session records. Verify in `test/lib/transcripts.test.js` with `@report-worker-effort a record holds its tool results once per call ID` and `@report-worker-effort a compact boundary is a reset`.
-- [ ] 3.2 Add `findAllRuns(dir)`. Verify with `@report-worker-effort findAllRuns finds the workers of every change`: two sessions with workers of two changes, one session without a worker, and one with another subagent type.
-- [ ] 3.3 In `plugin/lib/report.js`, let `compute` return `contextUse`, and `MISSING` when no session is found. Add `computeAll` and `collectAll` with the counts and dates. Verify in `test/lib/report.test.js` with `@report-worker-effort compute uses the workers of the change only` and `@report-worker-effort computeAll counts workers, changes, sessions and dates`. Then run `node --test test/lib/*.test.js test/packaging/*.test.js`.
+- [x] 3.1 In `plugin/lib/transcripts.js`, add `contexts`, `resets` and `results` to the worker and session records. Verify in `test/lib/transcripts.test.js` with `@report-worker-effort a record holds its tool results once per call ID` and `@report-worker-effort a compact boundary is a reset`.
+- [x] 3.2 Add `findAllRuns(dir)`. Verify with `@report-worker-effort findAllRuns finds the workers of every change`: two sessions with workers of two changes, one session without a worker, and one with another subagent type.
+- [x] 3.3 In `plugin/lib/report.js`, let `compute` return `contextUse`, and `MISSING` when no session is found. Add `computeAll` and `collectAll` with the counts and dates. Verify in `test/lib/report.test.js` with `@report-worker-effort compute uses the workers of the change only` and `@report-worker-effort computeAll counts workers, changes, sessions and dates`. Then run `node --test test/lib/*.test.js test/packaging/*.test.js`.
 
 ## 4. Print the table and all runs
 

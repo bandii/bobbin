@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const {execFileSync} = require('child_process');
 
-const {compute, collect} = require('../../plugin/lib/report.js');
+const {compute, computeAll, collect, collectAll} = require('../../plugin/lib/report.js');
 const {slug, findRuns} = require('../../plugin/lib/transcripts.js');
 
 const M = 1e6;
@@ -253,6 +253,55 @@ test('@report-context-size context totals add calls and keep the smallest', () =
   assert.equal(compute(base({})).totals.context, 'missing');
 });
 
+const read = (file) => ({tool: 'read', path: file, chars: 4000, at: 1, failed: false});
+const recordOf = (file) => ({contexts: [10000, 20000], resets: [], results: [read(file)]});
+
+test('@report-worker-effort compute uses the workers of the change only', () => {
+  const ws = [
+    worker('demo.a', 'haiku', recordOf('/repo/mine.js')),
+    worker('other.a', 'haiku', recordOf('/repo/theirs.js')),
+  ];
+  const data = base({
+    main: '/repo', platform: 'linux', stories: [story('a')],
+    sessions: [session(ws, recordOf('/repo/conducted.js'))],
+  });
+  const rows = compute(data).contextUse;
+  assert.deepEqual(rows.filter((r) => r.kind === 'file').map((r) => [r.role, r.item]),
+    [['worker', 'mine.js'], ['conductor', 'conducted.js']]);
+  assert.equal(rows.find((r) => r.role === 'worker' && r.kind === 'start').used, 1);
+  assert.equal(compute(base({})).contextUse, 'missing');
+  // A reader that gives no contexts leaves the table out.
+  assert.ok(!('contextUse' in compute(base({sessions: [session([worker('demo.a', 'haiku')])]}))));
+});
+
+test('@report-worker-effort computeAll counts workers, changes, sessions and dates', () => {
+  const at = (day) => ({start: `2026-12-${day}T09:00:00.000Z`, end: `2026-12-${day}T10:00:00.000Z`});
+  const sessions = [
+    session([worker('demo.a', 'haiku', {...recordOf('/repo/a.js'), ...at('20')}),
+      worker('demo.b', 'haiku', at('20'))], {id: 's1', ...at('19')}),
+    session([worker('other.a', 'haiku', at('22')), worker(null, 'haiku', at('21'))], {id: 's2', ...at('21')}),
+  ];
+  const {contextUse, ...counts} = computeAll({main: '/repo', platform: 'linux', sessions});
+  assert.deepEqual(counts, {workers: 4, changes: 2, sessions: 2, first: '2026-12-19', last: '2026-12-22'});
+  assert.ok(contextUse.some((r) => r.item === 'a.js'));
+  assert.deepEqual(computeAll({sessions: []}),
+    {workers: 0, changes: 0, sessions: 0, first: null, last: null, contextUse: 'missing'});
+
+  const {main, env} = makeRepo();
+  const projects = path.join(env.CLAUDE_CONFIG_DIR, 'projects', slug(main));
+  const sub = path.join(projects, 's1', 'subagents');
+  fs.mkdirSync(sub, {recursive: true});
+  fs.writeFileSync(path.join(projects, 's1.jsonl'), '');
+  fs.writeFileSync(path.join(sub, 'agent-1.jsonl'), JSON.stringify({
+    type: 'user', timestamp: '2026-12-19T09:00:00.000Z', message: {content: 'STORY: demo.add'},
+  }));
+  fs.writeFileSync(path.join(sub, 'agent-1.meta.json'), JSON.stringify({agentType: 'bobbin:bobbin-worker'}));
+  const before = snapshot(main);
+  const all = computeAll(collectAll(main, {env}));
+  assert.deepEqual([all.workers, all.changes, all.sessions], [1, 1, 1]);
+  assert.deepEqual(snapshot(main), before);
+});
+
 // --- collect ----------------------------------------------------------------------------------
 
 function sh(cwd, ...args) {
@@ -414,7 +463,13 @@ test('@report compute: sums the split of the active time over sessions, null for
 
 // --- OpenCode records (@add-opencode-support) -------------------------------------------------
 
-const neutral = (input, output, reasoning, cacheWrite, cacheRead) => ({input, output, reasoning, cacheWrite, cacheRead});
+const neutral = (input, output, reasoning, cacheWrite, cacheRead) => ({
+  input,
+  output,
+  reasoning,
+  cacheWrite,
+  cacheRead
+});
 
 test('@add-opencode-support compute: aliases decide escalation, full references are shown', () => {
   const ws = [

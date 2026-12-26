@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const {claudeDir} = require('./claude-dir.js');
+const {shellItem} = require('./context-use.js');
 
 const WORKER_TYPE = 'bobbin:bobbin-worker';
 
@@ -117,16 +118,65 @@ function sumUsage(calls) {
 }
 
 // The context of a call is its prompt size: input plus cache writes plus cache reads.
+const promptSize = (usage) =>
+  (usage.input_tokens || 0) + (usage.cache_creation_input_tokens || 0) + (usage.cache_read_input_tokens || 0);
+
 // min is null without a call.
 function contextSize(calls) {
   let min = null;
   let sum = 0;
   for (const {usage} of calls) {
-    const n = (usage.input_tokens || 0) + (usage.cache_creation_input_tokens || 0) + (usage.cache_read_input_tokens || 0);
+    const n = promptSize(usage);
     min = min === null ? n : Math.min(min, n);
     sum += n;
   }
   return {calls: calls.length, min, sum};
+}
+
+// The names of the context table that both hosts use; any other tool keeps its own name.
+const TOOL_NAMES = new Map([
+  ['Read', 'read'], ['Grep', 'search'], ['Glob', 'search'], ['Edit', 'edit'], ['Write', 'write'],
+  ['Agent', 'start worker'], ['AskUserQuestion', 'question'],
+]);
+
+function toolName(name, input) {
+  if (name === 'Bash' || name === 'PowerShell') return shellItem(input && input.command);
+  return TOOL_NAMES.get(name) || name;
+}
+
+// The neutral records of context-use.js: { contexts, resets, results }. contexts holds the context
+// of each model call in order, resets the indexes in contexts at which a compaction happened, and
+// results one { tool, path, chars, at, failed } per call ID, where at is the number of model calls
+// before the result.
+function contextData(entries) {
+  const contexts = new Map(); // message.id -> context, as in callUsages
+  const resets = [];
+  const uses = new Map(); // tool_use id -> { tool, path }
+  const results = new Map(); // tool_use id -> result
+  let anon = 0;
+  for (const e of entries) {
+    if (e.type === 'system' && e.subtype === 'compact_boundary') {
+      resets.push(contexts.size);
+    } else if (e.type === 'assistant' && e.message) {
+      const {id, model, usage} = e.message;
+      if (usage && model && model !== '<synthetic>') contexts.set(id || `anon-${anon++}`, promptSize(usage));
+      for (const b of blocks(e)) {
+        if (!b || b.type !== 'tool_use' || !b.id || typeof b.name !== 'string') continue;
+        const path = b.input && typeof b.input.file_path === 'string' ? b.input.file_path : null;
+        uses.set(b.id, {tool: toolName(b.name, b.input), path});
+      }
+    } else if (e.type === 'user') {
+      for (const b of blocks(e)) {
+        if (!b || b.type !== 'tool_result') continue;
+        const use = uses.get(b.tool_use_id);
+        if (!use || results.has(b.tool_use_id)) continue;
+        results.set(b.tool_use_id, {
+          ...use, chars: toolResultText(b).length, at: contexts.size, failed: !!b.is_error,
+        });
+      }
+    }
+  }
+  return {contexts: [...contexts.values()], resets, results: [...results.values()]};
 }
 
 function summarize(entries) {
@@ -137,11 +187,12 @@ function summarize(entries) {
     end: stamps.length ? stamps[stamps.length - 1] : null,
     usage: sumUsage(calls),
     context: contextSize(calls),
+    ...contextData(entries),
   };
 }
 
-// { start, end, usage, context } where usage maps full model ID to token counts and context is
-// { calls, min, sum }.
+// { start, end, usage, context, contexts, resets, results } where usage maps full model ID to token
+// counts, context is { calls, min, sum } and the rest is as in contextData.
 function readTranscript(file) {
   return summarize(readEntries(file));
 }
@@ -219,17 +270,20 @@ function inputStrings(v) {
   return [];
 }
 
+// change null takes the story of any change.
 function workerRecord(entries, change, meta, file) {
   const sum = summarize(entries);
   const briefEntry = entries.find((e) => e.type === 'user');
   // Lines copied in before the brief (queued_command attachments) are not part of the attempt.
   if (briefEntry && typeof briefEntry.timestamp === 'string') sum.start = briefEntry.timestamp;
   const brief = messageText(briefEntry);
-  let story = storyLines(brief).find((s) => ofChange(s, change)) || null;
+  // `STORY: <story-id>` is the template of the result block, not a story.
+  const wanted = change === null ? (s) => !s.startsWith('<') : (s) => ofChange(s, change);
+  let story = storyLines(brief).find(wanted) || null;
   const finalText = lastAssistantText(entries);
   if (!story) {
     const fromFinal = storyLines(finalText);
-    story = fromFinal.filter((s) => ofChange(s, change)).pop() || fromFinal.pop() || null;
+    story = fromFinal.filter(wanted).pop() || (change === null ? null : fromFinal.pop()) || null;
   }
   let result = 'none';
   const rm = [...finalText.matchAll(/^RESULT:\s*(done|failed|blocked)\b/gm)].pop();
@@ -552,51 +606,69 @@ function readJson(file) {
   }
 }
 
-// Conductor sessions of the change, with their worker records.
-function findRuns(dir, change) {
-  let files = [];
+function sessionFiles(dir) {
   try {
-    files = fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl'));
+    return fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl'));
   } catch {
     return [];
   }
+}
+
+// The worker records of a session's subagents folder, oldest first; null without the folder.
+function readWorkers(sub, change) {
+  let files;
+  try {
+    files = fs.readdirSync(sub);
+  } catch {
+    return null;
+  }
+  const workers = [];
+  for (const sf of files.filter((n) => n.endsWith('.jsonl'))) {
+    const meta = readJson(path.join(sub, sf.replace(/\.jsonl$/, '.meta.json')));
+    if (!meta || meta.agentType !== WORKER_TYPE) continue;
+    const w = workerRecord(readEntries(path.join(sub, sf)), change, meta, path.join(sub, sf));
+    workers.push({id: sf.replace(/\.jsonl$/, ''), ...w});
+  }
+  return workers.sort((a, b) => String(a.start).localeCompare(String(b.start)));
+}
+
+const byStart = (a, b) => String(a.start).localeCompare(String(b.start));
+
+// Every session that started a Bobbin worker, of any change, with its worker records.
+function findAllRuns(dir) {
   const sessions = [];
-  for (const f of files) {
+  for (const f of sessionFiles(dir)) {
+    const id = f.slice(0, -'.jsonl'.length);
+    const workers = readWorkers(path.join(dir, id, 'subagents'), null);
+    if (!workers || !workers.length) continue;
+    const file = path.join(dir, f);
+    sessions.push({id, file, ...summarize(readEntries(file)), workers});
+  }
+  return sessions.sort(byStart);
+}
+
+// Conductor sessions of the change, with their worker records.
+function findRuns(dir, change) {
+  const sessions = [];
+  for (const f of sessionFiles(dir)) {
     const file = path.join(dir, f);
     const entries = readEntries(file);
     if (!matchesChange(entries, change)) continue;
     const id = f.slice(0, -'.jsonl'.length);
-    const sub = path.join(dir, id, 'subagents');
     const {landedChecks, ...conducted} = conductorRecord(entries, change);
+    const workers = readWorkers(path.join(dir, id, 'subagents'), change);
     const rec = {
       id,
       file, ...summarize(entries), ...conducted,
-      workers: [],
-      subagentsMissing: false
+      workers: workers || [],
+      subagentsMissing: workers === null
     };
-    let subFiles = null;
-    try {
-      subFiles = fs.readdirSync(sub);
-    } catch {
-      subFiles = null;
-    }
-    if (subFiles === null) {
-      rec.subagentsMissing = true;
-    } else {
-      for (const sf of subFiles.filter((n) => n.endsWith('.jsonl'))) {
-        const meta = readJson(path.join(sub, sf.replace(/\.jsonl$/, '.meta.json')));
-        if (!meta || meta.agentType !== WORKER_TYPE) continue;
-        const w = workerRecord(readEntries(path.join(sub, sf)), change, meta, path.join(sub, sf));
-        rec.workers.push({id: sf.replace(/\.jsonl$/, ''), ...w});
-      }
-      rec.workers.sort((a, b) => String(a.start).localeCompare(String(b.start)));
-    }
     const mine = rec.workers.filter((w) => !w.story || ofChange(w.story, change));
     Object.assign(rec, runTiming(entries, change, mine, rec, landedChecks));
     sessions.push(rec);
   }
-  sessions.sort((a, b) => String(a.start).localeCompare(String(b.start)));
+  sessions.sort(byStart);
   return sessions;
 }
 
-module.exports = {projectsDir, slug, projectDir, readTranscript, findRuns};
+module.exports = {projectsDir, slug, projectDir, readTranscript, findRuns, findAllRuns};
