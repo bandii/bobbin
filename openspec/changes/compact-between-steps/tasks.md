@@ -30,9 +30,9 @@ Depends: pause-line
 Paths: export/opencode/lib/compact.js, export/opencode/index.ts, test/export/compact.test.js
 Acceptance: the plugin asks for one compaction after a pause line in a main session, and a host without the feature still runs Bobbin
 
-- [ ] 3.1 Add `export/opencode/lib/compact.js` with the hook `experimental.idle`, as in design.md. Verify in `test/export/compact.test.js` with a fake `ctx`: `@compact-between-steps a pause line starts one compaction`, `@compact-between-steps background work or a worker session starts none` and `@compact-between-steps a failed compaction is not repeated for the same message`.
-- [ ] 3.2 Add the hook `compaction`. Verify with `@compact-between-steps the summary is told what to keep` and `@compact-between-steps a session without Bobbin is not changed`.
-- [ ] 3.3 Register it in `export/opencode/index.ts` after the verify gate. Verify with `@compact-between-steps a host without compaction registers nothing and does not fail` and `@compact-between-steps the verify gate stays registered`. Then run `node --test test/export/*.test.js`.
+- [x] 3.1 Add `export/opencode/lib/compact.js` with the hook `experimental.idle`, as in design.md. Verify in `test/export/compact.test.js` with a fake `ctx`: `@compact-between-steps a pause line starts one compaction`, `@compact-between-steps background work or a worker session starts none` and `@compact-between-steps a failed compaction is not repeated for the same message`.
+- [x] 3.2 Add the hook `compaction`. Verify with `@compact-between-steps the summary is told what to keep` and `@compact-between-steps a session without Bobbin is not changed`.
+- [x] 3.3 Register it in `export/opencode/index.ts` after the verify gate. Verify with `@compact-between-steps a host without compaction registers nothing and does not fail` and `@compact-between-steps the verify gate stays registered`. Then run `node --test test/export/*.test.js`.
 
 ## 4. Prompts of both hosts
 

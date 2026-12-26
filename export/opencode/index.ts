@@ -7,6 +7,7 @@ const {register} = require("./lib/registry.js");
 const {watchHooks, registerHostCheck} = require("./lib/host-check.js");
 const {registerPermissionGuard} = require("./lib/permission-guard.js");
 const {registerIdleGate} = require("./lib/idle-gate.js");
+const {registerCompaction} = require("./lib/compact.js");
 const {registerPromptGate} = require("./lib/prompt-gate.js");
 const {registerSetup} = require("./lib/setup.js");
 const {registerReport} = require("./lib/session-report.js");
@@ -21,6 +22,8 @@ export default Plugin.define({
     await registerPermissionGuard(host.ctx);
     await register(host.ctx);
     await registerIdleGate(host.ctx);
+    // Optional, so not through host.ctx: its idle hook must not count as the verify gate.
+    await registerCompaction(ctx);
     await registerPromptGate(host.ctx);
     await registerSetup(host.ctx, host.hooks);
     await registerReport(host.ctx);
