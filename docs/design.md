@@ -21,6 +21,7 @@ All examples use one change, `add-csv-export`, with two stories: `endpoint` (the
 | What happens when the epic branch turns red? | [9](#9-the-epic-branch-green-busy-locked) | [epic-lock](../openspec/specs/epic-lock/spec.md) |
 | When does Bobbin ask the human? | [10](#10-failures-and-questions) | [failure-dialogue](../openspec/specs/failure-dialogue/spec.md) |
 | What does `/bobbin:go` do next? | [11](#11-the-guided-flow-bobbingo) | [guided-flow](../openspec/specs/guided-flow/spec.md) |
+| When is the session compacted? | [11](#compaction) | [guided-flow](../openspec/specs/guided-flow/spec.md), `session-compaction` |
 | How does a repository remember mistakes? | [12](#12-lessons-and-reports) | [lessons-learned](../openspec/specs/lessons-learned/spec.md) |
 | Where do the numbers come from? | [12](#12-lessons-and-reports) | [run-report](../openspec/specs/run-report/spec.md) |
 | What does Bobbin read, write and send? | [13](#13-guards-and-their-limits) | [Privacy and safety](privacy-and-safety.md) |
@@ -106,8 +107,9 @@ flowchart TB
 | `verify-gate` | Hook, `SubagentStop` | Checks a worker's "done" |
 | `worker-guard` | Hook, `PreToolUse` | Limits git, MCP and skill calls of workers |
 | `archive-gate` | Hook, `UserPromptSubmit` | Blocks the archive of an unfinished change |
+| `compact` | Hooks module, optional | [Compacts the session](#compaction) at the pause points of `/bobbin:go` |
 
-The scripts in `plugin/scripts/` are helpers for these parts, not a command line for users. Each call prints its result and exits. All plugin code is plain Node.js without npm dependencies, so it runs the same on Windows, macOS and Linux.
+The scripts in `plugin/scripts/` are helpers for these parts, not a command line for users. Each call prints its result and exits. All plugin code is JavaScript without npm dependencies, so it runs the same on Windows, macOS and Linux. It is plain Node.js, except the hooks module, which Claude Code runs itself, without Node.
 
 These are the parts of the Claude Code plugin, which is the baseline. [OpenCode](#16-the-opencode-package) gets a separate package.
 
@@ -137,7 +139,7 @@ Scratch data lives in `.bobbin/`, which ignores itself through its own `.gitigno
 
 You can delete `.bobbin/` between runs. You lose only the lessons that you have not answered.
 
-Attempt counts, held stories and the epic lock live in the session. A new session starts them again.
+Attempt counts, held stories and the epic lock live in the session. A new session starts them again. A [compaction](#compaction) is asked to keep them.
 
 Spec: [plugin-packaging](../openspec/specs/plugin-packaging/spec.md)
 
@@ -203,6 +205,7 @@ full:                           # tier 3
 models:   { worker: sonnet, escalator: opus, fixer: opus }                # defaults
 retries:  { worker: 2, escalator: 1, max_failed_verifications: 3 }        # defaults
 parallel: { max_workers: 3 }                                              # default
+compact: true                   # compact the session at the pause points; default
 
 mcp: [context7, github/get_file_contents]   # MCP servers or tools for workers; default: none
 skills:
@@ -217,6 +220,7 @@ What to know:
 - **`{change}`** is the change name. `{change_safe}` uses `_` for other characters, for pytest.
 - **Models** are `haiku`, `sonnet`, `opus` or `fable`. A story over several components uses the strongest model among them.
 - **A component can set its own `fixer`** under `models`, for a red branch caused by its stories. The top-level `fixer` must then be set too, because it follows when the component fixer fails. If both name the same model, setup gives a warning, since the second attempt would change nothing.
+- **`compact`** is `true` or `false`. With `false`, Bobbin asks for no [compaction](#compaction).
 - **Notes** are guidance. They never remove a check or a question to you. What must pass belongs in the test steps.
 - **MCP** names are those in Claude Code's tool names, `mcp__<server>__<tool>`.
 - **Skills** of another plugin: see the [Compound Engineering example](examples/compound-engineering.md).
@@ -435,7 +439,9 @@ Specs: [failure-dialogue](../openspec/specs/failure-dialogue/spec.md), [epic-exe
 
 ## 11. The guided flow: `/bobbin:go`
 
-`/bobbin:go` reads OpenSpec, `tasks.md` and git, finds the next step and does it. Then it looks again. It keeps no state, so you can stop at any point and call it later.
+`/bobbin:go` reads OpenSpec, `tasks.md` and git, finds the next step and does it. Then it looks again, until a step ends the call. It keeps no state, so you can stop at any point and call it later.
+
+The steps `commit` and `review` are [pause points](#pause-points): the call ends there, and you type `/bobbin:go <change>` again after your commit or merge.
 
 ```mermaid
 stateDiagram-v2
@@ -473,9 +479,42 @@ The script takes the first line that fits:
 | the archive check finds a problem | `archive-blocked` |
 | none of these | `archive` |
 
+A saved `bobbin-report.md` in the change folder does not count as "not committed". It goes into the commit of the archive.
+
 `archive-blocked` shows the problem. After a squash merge, git cannot see that the epic branch is merged. Then Bobbin lists the files that differ and asks you before it cleans up.
 
-Spec: [guided-flow](../openspec/specs/guided-flow/spec.md)
+### Pause points
+
+At `commit` and `review`, `/bobbin:go` asks no question. It ends the call, and its last line is the one that the go script returns:
+
+| Step | Last line |
+|---|---|
+| `commit` | `Safe to compact: the plan is written. Continue with /bobbin:go add-csv-export` |
+| `review` | `Safe to compact: the epic is ready for review. Continue with /bobbin:go add-csv-export` |
+
+With `compact: false` the line is only `Continue with /bobbin:go add-csv-export`. No other step has a pause line. `/bobbin:run` has no pause point; call `/bobbin:go` after it to reach the review step.
+
+At `review`, the report is saved first, without a question, because a compacted session can hold less data. It is written again only when the same call finished a run. Otherwise a report that is already there is kept. When saving fails, the call says so and goes on. The archive step offers to save the report only when there is none.
+
+### Compaction
+
+A host compacts only between turns, or when the context is full. So the pause points end the turn, and Bobbin then asks the host for its own compaction. No step waits for it or needs its summary. When the host refuses, fails or lacks the feature, the session goes on with its conversation.
+
+| | Claude Code | OpenCode |
+|---|---|---|
+| Part | The hooks module `plugin/hooks/compact.js` | `export/opencode/lib/compact.js` |
+| Starts it | `turn.complete`: runs the command `compact` when the main session ends with the pause line | `experimental.idle`: calls `ctx.session.compact` when the main session ends with the pause line and lists no background work |
+| Says what to keep | `session.compact` | The session hook `compaction` |
+
+- **Only for the main session.** A worker is never compacted by Bobbin, and neither is a session during a run, whose turns end without a pause line.
+- **The line decides.** It must be the last line and say "Safe to compact". So the module needs no configuration, and `compact: false` switches the request off through the line.
+- **What to keep.** In every session that used `/bobbin:go` or `/bobbin:run`, each compaction, also one that you or the host start, is asked to keep what git does not record: the change name, attempts and failure notes per story, held stories, the worker limit, the epic lock and its reason, the fix counter and the next command. Your own instructions stay. After a compaction during a run, the conductor reads the stories from the epic script again, and says which counts the summary lost.
+- **Optional.** The guards stay command hooks and do not depend on the module. It reads and writes no files and uses no network. A Claude Code without hooks modules, such as 2.1.280, ignores it. The module cannot load `lib/pause.js`, so it has its own copy of the pattern and the list; a test checks that they agree.
+- **OpenCode.** The hook remembers the message it already handled, because after a failed compaction it runs again for the same message. A host without `ctx.session.compact` or the hook `compaction` registers nothing, and the host check does not refuse a run for it.
+
+Why not during a run: the counts of the run would depend on a summary. A state file for them was rejected.
+
+Spec: [guided-flow](../openspec/specs/guided-flow/spec.md), `session-compaction`
 
 ## 12. Lessons and reports
 
@@ -487,7 +526,7 @@ Drafts wait in `.bobbin/lessons/` until you answer. They never block the archive
 
 **Reports.** `/bobbin:report <change>` shows attempts, models, tokens and time per story and for the run. Bobbin keeps no log. The numbers come from Claude Code's transcripts, `tasks.md` and git. The OpenCode package reads [its own host's sessions](#session-reports) instead.
 
-- `--save` writes `bobbin-report.md` into the change folder. Save it before the archive, because the report needs `tasks.md` in its place.
+- `--save` writes `bobbin-report.md` into the change folder. Save it before the archive, because the report needs `tasks.md` in its place. `/bobbin:go` does that at the [review step](#pause-points).
 - Claude Code deletes old transcripts, after 30 days by default. The report then says what is missing.
 - It shows tokens and no cost, because prices change.
 - It shows how much context each step of the conductor re-reads. Above 50,000 tokens it suggests turning off plugins and MCP servers that the run does not need.
@@ -546,6 +585,7 @@ Specs: [worker-guard](../openspec/specs/worker-guard/spec.md), [verify-gate](../
 | Bobbin creates the worktrees | Claude Code's own isolation starts from the default branch, not from the epic branch. |
 | Tier 3 after every merge | A red branch is found at once, and the last merge is the likely cause. The price is time with a slow suite. |
 | Tests carry the change name | Stories disappear after the archive. The change name keeps its meaning. |
+| Compaction only at pause points | There git and files hold everything that the next step needs. |
 | No review agent, no user-defined agents | Notes, models and test steps cover the need. |
 | No import from Jira and others | You can do this with your own skill and pass the text to `/bobbin:go`. |
 
@@ -743,7 +783,7 @@ This is replacement, not a native rejection: your session still runs, and you se
 
 ### Session reports
 
-In OpenCode, `/bobbin:report <change> [--save]` asks the model to call the tool `bobbin.host.report` (`bobbin_host_report`) and to show its output unchanged. `/bobbin:go` calls the same tool before the archive. The command does not answer without a model step, because clients such as an IDE do not show such a message.
+In OpenCode, `/bobbin:report <change> [--save]` asks the model to call the tool `bobbin.host.report` (`bobbin_host_report`) and to show its output unchanged. `/bobbin:go` calls the same tool at the [review step](#pause-points), and at the archive when no report is saved. The command does not answer without a model step, because clients such as an IDE do not show such a message.
 
 `opencode run "/bobbin:report <change>"` sends the command as plain text. The [prompt hook](#archive-gate) replaces the text of every Bobbin command that arrives this way with the prompt of the command.
 
@@ -767,6 +807,8 @@ The token columns are input, output, reasoning, cache write and cache read, as O
 
 Known limits:
 
+- A compaction drops history for the report, also the one that Bobbin starts at a [pause point](#pause-points). So `/bobbin:go` saves the report before the review pause. A later `/bobbin:report` can show less than the saved file.
+- When new stories are added to a finished change, the report saved after the second run does not hold the first run, if the session was compacted in between.
 - A run in Claude Code does not show in an OpenCode report, and the reverse.
 - In a session without `MODEL_ROLE` lines, two aliases that map to the same model count as the weaker one, so that escalation does not show. A model that only a role names has no alias there.
 - The fixtures of the tests follow the message forms of OpenCode 2.6.7. Check a saved report against the host sessions after every OpenCode upgrade.

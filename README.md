@@ -61,6 +61,8 @@ The commands are the same in both:
 | `/bobbin:run add-csv-export` | build, test and merge the stories of a planned change |
 | `/bobbin:report add-csv-export` | see attempts, models, tokens and time |
 
+Between the steps of `/bobbin:go`, Bobbin [compacts the session](docs/quick-start.md#compaction), so one session can carry a whole change; `compact: false` in `bobbin.yaml` switches this off.
+
 ### The installer
 
 From a clone you can use the optional [installer](docs/quick-start.md#the-installer-from-a-clone) instead. `--host claude` (the default), `--host opencode` or `--host both` selects the host, `--check` only reports, and running it again installs only what is missing.

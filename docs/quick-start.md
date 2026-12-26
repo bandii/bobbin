@@ -233,20 +233,43 @@ Paths: src/Api/Export/**, test/Api/Export/**
 - [ ] 1.1 Add GET /orders/export returning CSV; verify with an API test
 ```
 
-Commit the folder. Then choose "continue here", or open a fresh session and run `/bobbin:go` again. A fresh session is better for a large change.
+Bobbin asks no question here. It ends with a line such as:
+
+```text
+Safe to compact: the plan is written. Continue with /bobbin:go add-csv-export
+```
+
+Commit the folder. Then type `/bobbin:go add-csv-export` again, in the same session or in a new one.
+
+### Compaction
+
+Bobbin compacts your session at two pause points, so that the next step has room: after the plan is written, and when the branch is ready for your review. It uses the host's own compaction and does not ask you. It never starts one during a run.
+
+- **Switch it off** with `compact: false` in `bobbin.yaml`. The last line is then only `Continue with /bobbin:go add-csv-export`. Compactions that you or the host start are not changed.
+- **No compaction?** A Claude Code without hooks modules, such as 2.1.280, or an organization that blocks them, does not compact. Everything else works, and the last line still names the command. Compact by hand if you like.
+- **A new session is usually cheaper** after a long break, because the host's cache has expired by then. Open one and type the same command.
 
 ## 5. Let it run
 
 Bobbin builds the stories and merges them into the branch `bobbin/<change>`. Your own checkout stays as it is. When a story fails after all attempts, Bobbin asks you what to do.
 
-Interrupted? Run `/bobbin:go` again. It continues where it stopped.
+Interrupted? Type `/bobbin:go <change>`. It reads OpenSpec, `tasks.md` and git, and continues where it stopped.
+
+| What happens | What you do | What is lost |
+|---|---|---|
+| Usage limit during the run | Type `/bobbin:go <change>` after the reset | Nothing in the same session; the attempt counts in a new one |
+| Machine off, or session closed, during the run | Type `/bobbin:go <change>` in the old or a new session | The same. Bobbin shows you leftover worktrees |
+| Any of these during a compaction | Type `/bobbin:go <change>` | Nothing; the conversation is still long |
+| Any of these after a pause point | Type `/bobbin:go <change>` | Nothing |
 
 ## 6. Review and archive
 
+When all stories are merged, Bobbin saves the report into the change folder without asking, says that the branch is ready for review and ends with `Safe to compact: the epic is ready for review. Continue with /bobbin:go <change>`.
+
 1. Review the branch `bobbin/<change>` and merge it, for example with a pull request. Update your local main branch.
-2. Tell Bobbin that you merged it, or run `/bobbin:go` again.
-3. Bobbin offers to save the report, archives the change and cleans up.
-4. Commit the result.
+2. Type `/bobbin:go <change>` again. Before the merge it only points you to the branch.
+3. Bobbin archives the change and cleans up. It keeps the saved report, and offers to save one only when there is none.
+4. Commit the result, with the report.
 
 ## Step by step instead of `/bobbin:go`
 

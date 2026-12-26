@@ -20,6 +20,8 @@
 | `worker-guard.js` | Each `Bash`, MCP and `Skill` call. It leaves at once when the caller is not a Bobbin worker, and stores nothing |
 | `verify-gate.js` | The last message of each subagent that stops. It leaves at once when it is not a Bobbin worker. For a worker it keeps failed checks in `.bobbin/` |
 
+- **One hooks module**, `compact.js`, where Claude Code supports it. It sees the last answer of each turn, to find the pause line of `/bobbin:go`, and the messages of a session that is being compacted, to tell whether it used Bobbin. It stores nothing, reads and writes no files and uses no network.
+
 - **Saved sessions.** `/bobbin:report` (also when `/bobbin:go` starts it) opens every session file of this project in `~/.claude/projects` (or `$CLAUDE_CONFIG_DIR/projects`) to find the runs of the change. It takes times, token counts, model names, story names, results, test run outcomes and the number of questions. It shows no text of your conversation. The script sends nothing. The report is printed in your Claude Code session, so the model sees it like any command output.
 - **Claude Code settings.** `/bobbin:setup` reads your allow rules to show which are missing. It never writes settings. It also looks for installed OpenSpec skills, including those in your home folder.
 
@@ -29,7 +31,7 @@
 - `.bobbin/`, scratch data that git ignores.
 - Ticks in `tasks.md`. Planning and re-planning can also edit the files of a change.
 - After a question to you: `bobbin.yaml`, `openspec/config.yaml` and `openspec/lessons.md`.
-- `bobbin-report.md` in the change folder, with `--save`.
+- `bobbin-report.md` in the change folder, with `--save`. `/bobbin:go` also saves it without a question when the branch is ready for your review.
 - **Outside the repository, and only after your yes in setup:** the telemetry opt-out. Either a marked block in the startup file you pick, or two variables in your Windows user environment. This is the only thing Bobbin writes outside your repository and `~/.claude`. See [switch telemetry off](#switch-telemetry-off).
 
 Workers edit files in their own worktree. OpenSpec, which Bobbin uses, writes its change folders and, at setup, its skills on your machine.
@@ -52,6 +54,8 @@ This is checked, not only promised. Two tests in `test/packaging/publishing-info
 ### Anthropic
 
 Bobbin is a Claude Code plugin, so Anthropic is not a third party here: it is the service you already chose when you installed Claude Code. **Claude Code** sends your prompts and code to the model, as in every session, and the workers Bobbin starts are such sessions. Bobbin's instructions, its conductor prompts and its script output go into those sessions like any plugin's. Bobbin's own code sends nothing anywhere. Its own telemetry and error reporting are yours to configure in [its data policies](https://code.claude.com/docs/en/data-usage) and [environment variables](https://code.claude.com/docs/en/env-vars); Bobbin never writes your Claude Code settings.
+
+At the pause points of `/bobbin:go`, Bobbin starts the host's own compaction. That sends the conversation to the model you already use, to be summarized, and it counts as usage like any request. `compact: false` in `bobbin.yaml` switches it off.
 
 ### Third parties
 
@@ -108,7 +112,9 @@ The data check and the license check of the SDK and the CLI are in [the design n
 
 **What the permission hook sees.** OpenCode passes it each permission request that its own rules do not already deny, from every session where the package is loaded: the session ID, the agent, the action, its resources (such as shell commands, file paths or URLs), details such as the input of an MCP tool, and the source of the call. When the agent is not a Bobbin worker, the hook leaves at once. For a worker it reads the action, the shell commands and skill IDs, and for other actions the names of your MCP servers; for skills and MCP tools also `bobbin.yaml`. It does not read the input of an MCP tool. It stores nothing and sends nothing. A denial returns a reason to the worker, which can name the git command, the skill or the tool.
 
-**What the idle hook sees.** OpenCode calls the hook `experimental.idle` before a session goes idle, in every session where the package is loaded. It passes the session ID and the list of background work. Without background work, the hook reads the session record through OpenCode's in-process API to learn the agent and the folder. When the agent is not a Bobbin worker, it stops there. For a worker it asks for the messages of that session and uses only the text of the last assistant message, then runs the story steps of `bobbin.yaml` with your rights. A failed check is stored in `.bobbin/gate/`: the count, the story ID and the reason, which can hold the end of a test's output. The same reason goes back into the worker's session, so your model provider receives it. The hook reads no other session's messages and opens no connection.
+**What the idle hook sees.** OpenCode calls the hook `experimental.idle` before a session goes idle, in every session where the package is loaded. It passes the session ID and the list of background work. Without background work, the hook reads the session record through OpenCode's in-process API to learn the agent and the folder. When the agent is not a Bobbin worker, it stops there. For a worker it asks for the messages of that session and uses only the text of the last assistant message, then runs the story steps of `bobbin.yaml` with your rights. A failed check is stored in `.bobbin/gate/`: the count, the story ID and the reason, which can hold the end of a test's output. The same reason goes back into the worker's session, so your model provider receives it. The verify gate reads no other session's messages and opens no connection.
+
+**What the compaction hooks see.** A second `experimental.idle` hook and the hook `compaction` run in every session where the package is loaded. Without background work, the idle hook reads the session record, and for a main session that is not a worker its messages, to find the pause line of `/bobbin:go` in the last answer. The hook `compaction` reads the same of a session that is being compacted, to tell whether it used Bobbin. Both store nothing and open no connection. At a pause point, Bobbin starts OpenCode's own compaction, which sends the conversation to the model provider you already use. `compact: false` in `bobbin.yaml` switches it off. `/bobbin:go` also saves the report into the change folder without a question before the review.
 
 **What the prompt hook sees.** OpenCode calls the hook `prompt` for each prompt it is about to admit, in every session where the package is loaded, also for prompts that a command or another agent sends. It passes the session ID, the prompt text, its attached files, agents and skills, and metadata. The hook reads the text and the skill IDs to tell whether the prompt is an archive request. If not, it stops there. For an archive request it reads the session's folder through OpenCode's in-process API, then the changes in `openspec/changes/` and git. It stores nothing and sends nothing. It does not open attached files. A blocked prompt is not rejected but replaced: the session and your model provider receive the reasons instead of your text, the archive skill is removed, and the other attachments stay. The reasons can name changes, stories, branches and error messages with file paths. See [its limits](design.md#archive-gate).
 
