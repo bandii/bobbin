@@ -492,6 +492,23 @@ Drafts wait in `.bobbin/lessons/` until you answer. They never block the archive
 - It shows tokens and no cost, because prices change.
 - It shows how much context each step of the conductor re-reads. Above 50,000 tokens it suggests turning off plugins and MCP servers that the run does not need.
 
+**What fills the context.** The report has one table that shows, for the workers and for the conductor, which tools and files fill their context. `/bobbin:report --all` prints only this table, over every session of the repository that started a Bobbin worker. It writes no file and takes no change name and no `--save`. A change report counts whole conductor sessions and the workers of the change, so the table fits its token tables. The [quick start](quick-start.md#what-the-report-tells-you) says what the user can do about each row; the report itself gives no advice.
+
+| Column | Holds |
+|---|---|
+| Role | `worker` or `conductor` |
+| Item | `starting context`, a tool (`read`, `search`, `edit`, `write`, `start worker`, `question`, `shell: <program>`, `Bobbin scripts`, or any other tool by its own name) or a file |
+| Used | The calls of the tool or the reads of the file; for the starting context, the sessions |
+| Failed | The failed calls; for a file, its failed reads, edits and writes; `-` for shell commands, Bobbin scripts and the starting context |
+| Tokens each | The average of one use |
+| Share of context | The part of the sum of the contexts of all model calls of the role |
+
+- **Share.** A result of `n` characters counts `n / 4` tokens once for every later call that carried it, up to the next compaction. Four characters per token is a rough rule, so sizes of tools and files are estimates. The starting context is the context of the first call of a session and is exact; it counts once per call, never more than the context of that call.
+- **Limits.** The starting context of each role is always shown. A tool or file is shown only with a share of 1% or more, or with three or more failures, at most five tools and five files per role. They are constants in `plugin/lib/context-use.js`.
+- **Paths.** A path is relative to the main checkout. A file in a worktree is the same file as in the main checkout, and the planning files of all changes are joined, as `design.md of the change`. A file outside the repository, or in `.bobbin/` but not in a worktree, has no row; its reads still count in `read`.
+- **Left out.** The parts of the starting context, which the sessions do not record; what the model writes, such as the text of an edit; files read through the shell; token totals and times over all runs; and a judgment whether a file was useful. A shell command shows its program only, never its arguments, and no result text is shown.
+- **Both hosts.** One calculation (`plugin/lib/context-use.js`) and one layout serve Claude Code and OpenCode, with the same tool names. Each host reads its own sessions. In OpenCode a failed `patch` call counts for `edit` and for no file, because its input has no path field.
+
 See the [sample reports](../README.md#sample-reports).
 
 Specs: [lessons-learned](../openspec/specs/lessons-learned/spec.md), [run-report](../openspec/specs/run-report/spec.md)
@@ -743,13 +760,13 @@ This is replacement, not a native rejection: your session still runs, and you se
 
 ### Session reports
 
-In OpenCode, `/bobbin:report <change> [--save]` asks the model to call the tool `bobbin.host.report` (`bobbin_host_report`) and to show its output unchanged. `/bobbin:go` calls the same tool before the archive. The command does not answer without a model step, because clients such as an IDE do not show such a message.
+In OpenCode, `/bobbin:report <change> [--save]` or `/bobbin:report --all` asks the model to call the tool `bobbin.host.report` (`bobbin_host_report`) and to show its output unchanged. The tool takes `change` or the Boolean `all`, exactly one of them. `/bobbin:go` calls the same tool before the archive. The command does not answer without a model step, because clients such as an IDE do not show such a message.
 
 `opencode run "/bobbin:report <change>"` sends the command as plain text. The [prompt hook](#archive-gate) replaces the text of every Bobbin command that arrives this way with the prompt of the command.
 
 With `--save` it writes the same `bobbin-report.md` as in Claude Code. An unknown change lists the known ones, and an error is shown in place of the report.
 
-The data comes from OpenCode's in-process session API. The adapter pages through `ctx.session.list`, keeps the sessions of the main checkout and its subfolders, and reads their messages with `ctx.session.context`. It reads no Claude Code transcript and never opens OpenCode's database: the API is the stable part for the tested version, and the storage is not. The calculations and the layout are the shared [run-report](../openspec/specs/run-report/spec.md) ones.
+The data comes from OpenCode's in-process session API. The adapter pages through `ctx.session.list`, keeps the sessions of the main checkout and its subfolders, and reads their messages with `ctx.session.context`. It reads no Claude Code transcript and never opens OpenCode's database: the API is the stable part for the tested version, and the storage is not. The calculations and the layout are the shared [run-report](../openspec/specs/run-report/spec.md) ones. For [what fills the context](#12-lessons-and-reports), it also takes the context of each model call, the compactions, and of each tool call the tool name, the program of a shell command, the file path, the size of the result and whether it failed. With `all` it reads the messages only of sessions that have a Bobbin worker as a child session, and of those workers.
 
 | In the report | Comes from |
 |---|---|

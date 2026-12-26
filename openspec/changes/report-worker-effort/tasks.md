@@ -57,6 +57,6 @@ Depends: opencode
 Paths: README.md, export/opencode/README.md, docs/quick-start.md, docs/design.md, docs/privacy-and-safety.md
 Acceptance: a user finds what each row means, what to do about it, and which data the report shows
 
-- [ ] 6.1 In `docs/quick-start.md`, add the section "What the report tells you" with the table of actions from design.md. Say that most tokens are cache reads, which cost less than new input. Verify with `node --test test/packaging/docs.test.js`.
-- [ ] 6.2 Add `/bobbin:report --all` to the command tables of `README.md` and `export/opencode/README.md`. In `docs/design.md`, describe the table, its limits and what it leaves out, for both hosts. Verify with `node --test test/packaging/docs.test.js`.
-- [ ] 6.3 In `docs/privacy-and-safety.md`, name the new data in both paragraphs about the report: tool names, program names, file paths inside the repository and the size of tool results. Say that no arguments and no contents are shown. Verify with `node --test test/packaging/docs.test.js` and a manual read.
+- [x] 6.1 In `docs/quick-start.md`, add the section "What the report tells you" with the table of actions from design.md. Say that most tokens are cache reads, which cost less than new input. Verify with `node --test test/packaging/docs.test.js`.
+- [x] 6.2 Add `/bobbin:report --all` to the command tables of `README.md` and `export/opencode/README.md`. In `docs/design.md`, describe the table, its limits and what it leaves out, for both hosts. Verify with `node --test test/packaging/docs.test.js`.
+- [x] 6.3 In `docs/privacy-and-safety.md`, name the new data in both paragraphs about the report: tool names, program names, file paths inside the repository and the size of tool results. Say that no arguments and no contents are shown. Verify with `node --test test/packaging/docs.test.js` and a manual read.

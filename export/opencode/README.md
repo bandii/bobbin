@@ -22,6 +22,7 @@ This adds Bobbin to your global OpenCode configuration.  Then start a new OpenCo
 | `/bobbin:go "export orders as CSV"` | take a change from idea to archive |
 | `/bobbin:run add-csv-export` | build, test and merge the stories of a planned change |
 | `/bobbin:report add-csv-export` | see attempts, models, tokens and time |
+| `/bobbin:report --all` | see [what fills the context](https://github.com/bandii/bobbin/blob/master/docs/quick-start.md#what-the-report-tells-you), over all runs |
 
 Bobbin also adds three skills (`bobbin:conductor`, `bobbin:planning`, `bobbin:bobbin-scan`) and one subagent (`bobbin:bobbin-worker`). Your default agent and model stay as they are.
 

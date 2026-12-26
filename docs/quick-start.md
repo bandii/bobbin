@@ -257,6 +257,49 @@ Interrupted? Run `/bobbin:go` again. It continues where it stopped.
 /openspec-archive-change add-csv-export
 ```
 
+## What the report tells you
+
+`/bobbin:report <change>` has a table "What fills the context". It shows what the workers and the conductor read again with each call to the model. For a larger sample, run:
+
+```text
+/bobbin:report --all
+```
+
+It covers every session of your repository that started a Bobbin worker, and names the number of workers, changes and sessions and the first and last date. It writes no file, and takes no change name and no `--save`.
+
+Each row is one item of one role, the worker or the conductor:
+
+| Item | Means |
+|---|---|
+| `starting context` | What a session holds at its first call to the model, before it does anything, such as instructions and tool descriptions. Always the first row of a role |
+| `read`, `search`, `edit`, `write`, `start worker`, `question` | The results of these tools |
+| `shell: <program>` | The results of shell commands that start this program, such as `shell: npm`. Arguments are not shown |
+| `Bobbin scripts` | The results of Bobbin's own scripts |
+| Another name | The results of another tool, such as one of an MCP server |
+| A path, such as `src/config.js` | The reads of this file. It is part of the row `read` |
+| `design.md of the change`, and so on | The reads of this planning file, over all changes |
+
+| Column | Means |
+|---|---|
+| Used | How often the tool ran or the file was read. For the starting context, the number of sessions |
+| Failed | How often a call failed. For a file, its failed reads, edits and writes. `-` for shell commands, because a failing test is a normal step |
+| Tokens each | The average size of one use. For tools and files it is an estimate |
+| Share of context | The part of all context of this role. A result counts again for each later call that still carried it, until the session is compacted |
+
+The table shows a tool or file only when its share is 1% or more, or when it failed three or more times, and at most five tools and five files per role. So the shares do not add up to 100%.
+
+Most tokens are cache reads, which cost less than new input. So a large share is not the same share of your bill.
+
+| You see | You can |
+|---|---|
+| A large starting context | Turn off plugins and MCP servers that the project does not need. Shorten `CLAUDE.md` or `AGENTS.md` |
+| A project file with a large share | Split it, or put its key facts into the `notes` of the component |
+| `design.md of the change` with a large share | Write shorter designs, or smaller changes |
+| `search` with a large share | Say in the `notes` where things are |
+| Your test program with a large share | Use a reporter that prints only failures |
+| Many failures on one file | Split or simplify the file |
+| Only the starting context | Nothing else is worth your time |
+
 ## Troubleshooting
 
 **Node.js or OpenSpec is missing.**
