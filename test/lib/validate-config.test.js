@@ -381,6 +381,28 @@ test('@add-opencode-support a full reference is still not a role alias', () => {
   assert.deepEqual(codes(r.errors), ['unknown-model']);
 });
 
+// --- the compaction switch ---------------------------------------------------------------------
+
+test('@compact-between-steps compact defaults to true', () => {
+  const r = validateConfig(minimal(), opts({trackedFiles: null}));
+  assert.equal(r.config.compact, true);
+  for (const compact of [true, false]) {
+    const given = validateConfig(minimal({compact}), opts({trackedFiles: null}));
+    assert.deepEqual(given.errors, []);
+    assert.deepEqual(given.warnings, []);
+    assert.equal(given.config.compact, compact);
+  }
+});
+
+test('@compact-between-steps compact must be true or false', () => {
+  for (const compact of ['sometimes', 'false', 0, 1, null, [], {}]) {
+    const r = validateConfig(minimal({compact}), opts({trackedFiles: null}));
+    assert.deepEqual(codes(r.errors), ['bad-compact'], JSON.stringify(compact));
+    assert.match(r.errors[0].message, /compact must be true or false/);
+    assert.equal(r.errors[0].where, 'compact');
+  }
+});
+
 // --- 2.5 notes and checkConfig ---------------------------------------------------------------
 
 test('notes pointer to a missing file fails and names the file', () => {

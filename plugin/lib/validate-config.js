@@ -23,7 +23,7 @@ const DEFAULT_TIMEOUT_MINUTES = 10;
 // Smallest allowed value per limit; everything else must be an integer >= 1.
 const LIMIT_MIN = {retries: {escalator: 0}};
 
-const TOP_KEYS = ['notes', 'test_tagging', 'components', 'full', 'retries', 'models', 'parallel', 'mcp', 'skills', 'opencode'];
+const TOP_KEYS = ['notes', 'test_tagging', 'components', 'full', 'retries', 'models', 'parallel', 'mcp', 'skills', 'compact', 'opencode'];
 const COMPONENT_KEYS = ['paths', 'tests', 'depends_on', 'models', 'notes', 'test_tagging', 'story', 'component'];
 const STEP_KEYS = ['name', 'cmd', 'windows', 'macos', 'timeout_minutes'];
 const COMMAND_KEYS = ['cmd', 'windows', 'macos'];
@@ -140,6 +140,13 @@ function validateConfig(data, opts = {}) {
       }
       config[group][key] = value;
     }
+  }
+
+  // --- compact ------------------------------------------------------------------------------
+  config.compact = true;
+  if (data.compact !== undefined) {
+    if (typeof data.compact === 'boolean') config.compact = data.compact;
+    else error('bad-compact', `compact must be true or false, not ${JSON.stringify(data.compact)}`, 'compact');
   }
 
   // --- mcp ----------------------------------------------------------------------------------

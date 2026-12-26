@@ -13,6 +13,9 @@ const gitLib = require('./git.js');
 
 const {skillsInstalled} = require('./skills.js');
 const {readParked} = require('./lessons.js');
+const {pauseLine} = require('./pause.js');
+
+const REPORT_FILE = 'bobbin-report.md';
 
 // Whether the tasks of a tasks.md text are all ticked: { any, unticked }.
 function taskState(markdown) {
@@ -83,22 +86,26 @@ function nextStep(cwd, change, options = {}) {
   if (!checked.ok && errors.length) return {...result, step: 'stories', errors}; // 2
 
   const prefix = `openspec/changes/${change}/`;
-  const uncommitted = gitLib.changedFiles(repo).filter((f) => f.startsWith(prefix));
-  if (uncommitted.length) return {...result, step: 'commit', uncommitted}; // 3
+  // The saved report goes into the commit of the archive; it does not send the flow back here.
+  const uncommitted = gitLib.changedFiles(repo)
+    .filter((f) => f.startsWith(prefix) && f !== `${prefix}${REPORT_FILE}`);
+  const pause = (step) => ({...result, step, pauseLine: pauseLine(step, change, cfg.config.compact)});
+  const savedReport = () => fs.existsSync(path.join(changeDir, REPORT_FILE));
+  if (uncommitted.length) return {...pause('commit'), uncommitted}; // 3
 
   if (exists && !epic.merged) {
     const md = epicTasks(repo, change);
     if (md !== null) {
       const onEpic = taskState(md);
       if (onEpic.unticked) return {...result, step: 'run', resume: true}; // 4
-      if (onEpic.any && checkoutOpen) return {...result, step: 'review'}; // 5
+      if (onEpic.any && checkoutOpen) return {...pause('review'), savedReport: savedReport()}; // 5
     }
   }
   if (checkoutOpen) return {...result, step: 'run', resume: exists}; // 6
 
   const problems = checkArchive(repo, change);
   if (problems.length) return {...result, step: 'archive-blocked', problems}; // 7
-  return withSkills('archive'); // 8
+  return {...withSkills('archive'), savedReport: savedReport()}; // 8
 }
 
 // [{ change, step }] for every active change.
