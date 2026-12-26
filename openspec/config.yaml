@@ -7,7 +7,8 @@ context: |
   The full design is in docs/design.md and the main specs in openspec/specs/; read them before writing artifacts.
   Constraints:
   - Pure plugin: no own CLI, runner, daemon, server, ticket store or state file. Hooks are Node scripts
-    with no runtime dependencies (bundle anything needed). No .sh or .ps1 files inside plugin/.
+    with no runtime dependencies (bundle anything needed), except the optional hooks module
+    plugin/hooks/compact.js, which Claude Code runs itself, without Node. No .sh or .ps1 files inside plugin/.
   - Repo layout: plugin/ (the shipped plugin), export/opencode/ (the npm package for OpenCode V2; its tests
     are in test/export/), install/ (install.ps1, install.sh bootstraps plus the shared install.js; the only
     shell scripts in the repo), openspec/ and docs/ (developing Bobbin itself).

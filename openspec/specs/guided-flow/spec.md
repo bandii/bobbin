@@ -7,7 +7,7 @@ Defines `/bobbin:go`, one command that takes a change from a source to the archi
 ## Requirements
 
 ### Requirement: One command for the whole flow
-The plugin SHALL provide `/bobbin:go [change | file | text]`. It SHALL run in the main session, because most of its steps ask the human. It SHALL keep no state file: every call SHALL work out the next step from the change's artifacts, `tasks.md`, git and the archive folder. After each step it SHALL work out the next step again and go on, until a step ends the call or the human chooses to stop.
+The plugin SHALL provide `/bobbin:go [change | file | text]`. It SHALL run in the main session, because most of its steps ask the human. It SHALL keep no state file: every call SHALL work out the next step from the change's artifacts, `tasks.md`, git and the archive folder. After each step it SHALL work out the next step again and go on, until a step ends the call, a pause point is reached, or the human chooses to stop.
 
 #### Scenario: Repeated call
 - **WHEN** the change folder of `add-upload` is uncommitted and the user calls `/bobbin:go add-upload` twice
@@ -18,8 +18,8 @@ The plugin SHALL provide `/bobbin:go [change | file | text]`. It SHALL run in th
 - **THEN** it finds the next step without any record from the earlier session
 
 #### Scenario: One call from source to run
-- **WHEN** the user calls `/bobbin:go "export orders as CSV"`, the stories are valid, and the user commits when asked and answers "continue here"
-- **THEN** the same call goes on from the proposal to the run without a new `/bobbin:go`
+- **WHEN** the user calls `/bobbin:go "export orders as CSV"`, and the stories are valid
+- **THEN** the call ends at the pause point for the written plan, and after the commit `/bobbin:go` starts the run
 
 ### Requirement: Choosing the change
 When the argument names an active change, `/bobbin:go` SHALL continue that change. When it names an existing file, or is other text, it SHALL use it as the source of a new change. With no argument it SHALL continue the only active change, ask which one when there are several, and ask for a source when there are none. When the argument names an archived change, it SHALL say so, and offer the cleanup step when the change left something behind.
@@ -73,23 +73,27 @@ After proposing, and whenever the stories are missing or invalid, `/bobbin:go` S
 - **THEN** the problems are shown and the planning step is offered
 
 ### Requirement: Human commits the plan
-When the change folder has uncommitted changes, `/bobbin:go` SHALL show the diff and ask the human to review and commit it. It SHALL NOT commit. It SHALL ask whether to continue in this session or to stop for a fresh session, because the run needs the room. With "continue" it SHALL check the folder again. With "stop" it SHALL end and suggest `/bobbin:go <change>` in a fresh session.
+When the change folder has uncommitted changes, `/bobbin:go` SHALL show the diff and ask the human to review and commit it. It SHALL NOT commit. It SHALL end the call with the pause line and ask no question. A saved `bobbin-report.md` in the change folder SHALL NOT count as an uncommitted change.
 
 #### Scenario: Proposal ready
 - **WHEN** the change is proposed, its stories are valid, and the folder is uncommitted
-- **THEN** `/bobbin:go` shows the diff, asks for a commit, and asks whether to continue here or stop
+- **THEN** `/bobbin:go` shows the diff, asks for a commit, and ends with the pause line
 
 #### Scenario: Continue after commit
-- **WHEN** the human commits the folder and answers "continue here"
-- **THEN** `/bobbin:go` finds the `run` step and starts the run in the same session
+- **WHEN** the human commits the folder and types `/bobbin:go add-upload` in the same session
+- **THEN** `/bobbin:go` finds the `run` step and starts the run
 
 #### Scenario: Continue without commit
-- **WHEN** the human answers "continue here" but the folder is still uncommitted
-- **THEN** `/bobbin:go` shows the files that are still uncommitted and asks again
+- **WHEN** the human types `/bobbin:go add-upload` but the folder is still uncommitted
+- **THEN** `/bobbin:go` shows the files that are still uncommitted and ends with the pause line again
 
 #### Scenario: Stop for a fresh session
-- **WHEN** the human answers "stop"
-- **THEN** `/bobbin:go` ends and suggests `/bobbin:go <change>` in a fresh session
+- **WHEN** the human commits the folder, opens a new session and types `/bobbin:go add-upload` there
+- **THEN** `/bobbin:go` finds the `run` step, as in the old session
+
+#### Scenario: Only the report is uncommitted
+- **WHEN** the epic branch is merged, every story is ticked, and only `bobbin-report.md` is uncommitted
+- **THEN** the step is `archive`
 
 ### Requirement: Run step
 When the change folder is committed, its stories are valid and not all done on the epic branch, `/bobbin:go` SHALL start `/bobbin:run <change>` in the current session, or resume it when the epic branch exists. All of `/bobbin:run`'s rules, gates and dialogues SHALL apply unchanged. When the run finishes with the epic ready for review, `/bobbin:go` SHALL work out the next step again. When the run ends in any other way, `/bobbin:go` SHALL end too.
@@ -111,26 +115,26 @@ When the change folder is committed, its stories are valid and not all done on t
 - **THEN** `/bobbin:go` ends with the conductor's summary and does not start another step
 
 ### Requirement: Merge is the human's
-When every story is done and the epic branch is not merged into the current branch, `/bobbin:go` SHALL say the epic is ready for review and suggest a pull request from `bobbin/<change>`. It SHALL NOT merge the epic branch. It SHALL ask whether the human merged it or wants to stop. With "merged" it SHALL work out the next step again. With "stop" it SHALL end.
+When every story is done and the epic branch is not merged into the current branch, `/bobbin:go` SHALL say the epic is ready for review and suggest a pull request from `bobbin/<change>`. It SHALL NOT merge the epic branch. It SHALL save the report, end the call with the pause line, and ask no question.
 
 #### Scenario: Epic waiting for review
 - **WHEN** all stories are ticked on `bobbin/add-upload` and the branch is not merged
-- **THEN** `/bobbin:go` points to the branch and asks whether it is merged or to stop
+- **THEN** `/bobbin:go` points to the branch and ends with the pause line
 
 #### Scenario: Merged in the same session
-- **WHEN** the human merges `bobbin/add-upload` and answers "merged"
+- **WHEN** the human merges `bobbin/add-upload` and types `/bobbin:go add-upload`
 - **THEN** `/bobbin:go` finds the `archive` step and goes on to the archive
 
 #### Scenario: Not merged yet
-- **WHEN** the human answers "merged" but the branch is not merged into the current branch
-- **THEN** `/bobbin:go` says the merge is not found, reminds the human to pull the main branch, and asks again
+- **WHEN** the human types `/bobbin:go add-upload` but the branch is not merged into the current branch
+- **THEN** `/bobbin:go` says the merge is not found, reminds the human to pull the main branch, and ends with the pause line
 
 ### Requirement: Archive step
-When every story is ticked and the epic branch is merged or does not exist, `/bobbin:go` SHALL offer to save the report into the change folder, then call OpenSpec's archive skill, run the cleanup step, and ask the human to commit the result. A change without valid Bobbin stories SHALL go to the story check, not to the archive. `archive-gate` sees only typed prompts, so `/bobbin:go` SHALL first run the same archive check as the gate and SHALL NOT archive while it reports a problem.
+When every story is ticked and the epic branch is merged or does not exist, `/bobbin:go` SHALL offer to save the report when the change folder has none, then call OpenSpec's archive skill, run the cleanup step, and ask the human to commit the result. A change without valid Bobbin stories SHALL go to the story check, not to the archive. `archive-gate` sees only typed prompts, so `/bobbin:go` SHALL first run the same archive check as the gate and SHALL NOT archive while it reports a problem.
 
 #### Scenario: Finished change
 - **WHEN** the epic branch is merged and every story is ticked
-- **THEN** `/bobbin:go` offers `/bobbin:report <change> --save`, archives the change, runs the cleanup step, and asks for a commit
+- **THEN** `/bobbin:go` keeps the saved report, or offers to save one when there is none, archives the change, runs the cleanup step, and asks for a commit
 
 #### Scenario: Archive check fails
 - **WHEN** a story worktree of the change still exists
@@ -187,3 +191,25 @@ At the archive step, `/bobbin:go` SHALL ask about the change's parked lesson lin
 #### Scenario: No parked lessons
 - **WHEN** the change is ready to archive and has no parked lines
 - **THEN** `/bobbin:go` says nothing about lessons and goes on to the report
+
+### Requirement: Pause line
+At a pause point, the last line of `/bobbin:go` SHALL be the line that the go script returns for that step. The line SHALL name the command to continue with. It SHALL also say that it is safe to compact, unless `compact` is `false`. The two pause points are the steps `commit` and `review`. No other step SHALL return the line.
+
+#### Scenario: Line at the written plan
+- **WHEN** the step of `add-upload` is `commit`
+- **THEN** the last line is `Safe to compact: the plan is written. Continue with /bobbin:go add-upload`
+
+#### Scenario: No line during a run
+- **WHEN** the step of `add-upload` is `run`
+- **THEN** the result of the go script has no pause line
+
+### Requirement: Report saved before the review
+At the review step, `/bobbin:go` SHALL save the report into the change folder before it ends the call, without asking. It SHALL write the file again only when the same call finished a run. Otherwise it SHALL keep a report that is already there, because a compacted session can hold less data. When saving fails, it SHALL say so and go on.
+
+#### Scenario: Run finished
+- **WHEN** the run of `add-upload` ends with every story merged
+- **THEN** the report is saved in `openspec/changes/add-upload/bobbin-report.md` before the session is compacted
+
+#### Scenario: Review step called again
+- **WHEN** the user calls `/bobbin:go add-upload` again before the merge, and the report is already saved
+- **THEN** the file does not change

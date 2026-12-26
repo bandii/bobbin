@@ -281,6 +281,88 @@ test('@lessons-learned an unknown or archived change has no parkedLessons', (t) 
   assert.equal('parkedLessons' in step(repo, 'old', tempHome(t)), false);
 });
 
+const PLAN = 'Safe to compact: the plan is written. Continue with /bobbin:go demo';
+const REVIEW = 'Safe to compact: the epic is ready for review. Continue with /bobbin:go demo';
+const report = (repo) => path.join(repo, 'openspec', 'changes', 'demo', 'bobbin-report.md');
+const edit = (repo) => fs.appendFileSync(path.join(repo, 'openspec', 'changes', 'demo', 'tasks.md'), '\n- [ ] 1.2 more\n');
+
+// One repo per step, each with the change "demo".
+function atStep(t) {
+  const commit = repoWith(t, {demo: TASKS(false)});
+  edit(commit);
+  const review = repoWith(t, {demo: TASKS(false)});
+  epic(review, 'demo', TASKS(true));
+  return {
+    commit,
+    review,
+    propose: repoWith(t, {demo: null}),
+    stories: repoWith(t, {demo: TASKS(false, '')}),
+    run: repoWith(t, {demo: TASKS(false)}),
+    archive: repoWith(t, {demo: TASKS(true)}),
+  };
+}
+
+test('@compact-between-steps only commit and review have a pause line', (t) => {
+  const repos = atStep(t);
+  const home = tempHome(t);
+  for (const [name, repo] of Object.entries(repos)) {
+    const r = step(repo, 'demo', home);
+    assert.equal(r.step, name);
+    assert.equal(r.pauseLine, {commit: PLAN, review: REVIEW}[name], name);
+    assert.equal('pauseLine' in r, name === 'commit' || name === 'review', name);
+  }
+});
+
+test('@compact-between-steps compact false gives the short line', (t) => {
+  const off = `${YAML}compact: false\n`;
+  const commit = repoWith(t, {demo: TASKS(false)});
+  const review = repoWith(t, {demo: TASKS(false)});
+  epic(review, 'demo', TASKS(true));
+  for (const repo of [commit, review]) {
+    fs.writeFileSync(path.join(repo, 'bobbin.yaml'), off);
+    git(['add', '-A'], repo);
+    git(['commit', '-q', '-m', 'compact off'], repo);
+  }
+  edit(commit);
+  for (const [name, repo] of Object.entries({commit, review})) {
+    const r = step(repo, 'demo', tempHome(t));
+    assert.equal(r.step, name);
+    assert.equal(r.pauseLine, 'Continue with /bobbin:go demo');
+  }
+});
+
+test('@compact-between-steps a saved report does not ask for a commit', (t) => {
+  const {commit, review, run, archive} = atStep(t);
+  const home = tempHome(t);
+  for (const [name, repo] of Object.entries({review, run, archive})) {
+    fs.writeFileSync(report(repo), 'report\n');
+    assert.equal(step(repo, 'demo', home).step, name);
+    // a committed report that was saved again
+    git(['add', '-A'], repo);
+    git(['commit', '-q', '-m', 'report'], repo);
+    fs.appendFileSync(report(repo), 'more\n');
+    assert.equal(step(repo, 'demo', home).step, name);
+  }
+  // other files still ask for a commit, and the report is not named
+  fs.writeFileSync(report(commit), 'report\n');
+  const r = step(commit, 'demo', home);
+  assert.equal(r.step, 'commit');
+  assert.deepEqual(r.uncommitted, ['openspec/changes/demo/tasks.md']);
+});
+
+test('@compact-between-steps savedReport tells whether the file exists', (t) => {
+  const repos = atStep(t);
+  const home = tempHome(t);
+  for (const name of ['review', 'archive']) {
+    assert.equal(step(repos[name], 'demo', home).savedReport, false, name);
+    fs.writeFileSync(report(repos[name]), 'report\n');
+    assert.equal(step(repos[name], 'demo', home).savedReport, true, name);
+  }
+  for (const name of ['commit', 'propose', 'stories', 'run']) {
+    assert.equal('savedReport' in step(repos[name], 'demo', home), false, name);
+  }
+});
+
 test('@guided-flow listChanges lists active changes with their steps', (t) => {
   const repo = repoWith(t, {a: null, b: TASKS(true)});
   assert.deepEqual(listChanges(repo, {home: tempHome(t)}), [

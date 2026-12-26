@@ -24,6 +24,8 @@ This adds Bobbin to your global OpenCode configuration.  Then start a new OpenCo
 | `/bobbin:report add-csv-export` | see attempts, models, tokens and time |
 | `/bobbin:report --all` | see [what fills the context](https://github.com/bandii/bobbin/blob/master/docs/quick-start.md#what-the-report-tells-you), over all runs |
 
+Between the steps of `/bobbin:go`, Bobbin [compacts the session](https://github.com/bandii/bobbin/blob/master/docs/quick-start.md#compaction), so one session can carry a whole change; `compact: false` in `bobbin.yaml` switches this off.
+
 Bobbin also adds three skills (`bobbin:conductor`, `bobbin:planning`, `bobbin:bobbin-scan`) and one subagent (`bobbin:bobbin-worker`). Your default agent and model stay as they are.
 
 With `@latest`, OpenCode updates the package by itself. To check or update by hand, run `opencode plugin check` and `opencode plugin update`.

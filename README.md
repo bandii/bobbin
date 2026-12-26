@@ -62,6 +62,8 @@ The commands are the same in both:
 | `/bobbin:report add-csv-export` | see attempts, models, tokens and time |
 | `/bobbin:report --all` | see [what fills the context](docs/quick-start.md#what-the-report-tells-you), over all runs |
 
+Between the steps of `/bobbin:go`, Bobbin [compacts the session](docs/quick-start.md#compaction), so one session can carry a whole change; `compact: false` in `bobbin.yaml` switches this off.
+
 ### The installer
 
 From a clone you can use the optional [installer](docs/quick-start.md#the-installer-from-a-clone) instead. `--host claude` (the default), `--host opencode` or `--host both` selects the host, `--check` only reports, and running it again installs only what is missing.
