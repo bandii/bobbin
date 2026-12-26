@@ -43,7 +43,7 @@ Acceptance: `report.js <change>` prints the table, and `report.js --all` prints 
 
 Story: opencode
 Depends: claude-report
-Paths: export/opencode/lib/session-report.js, test/export/report.test.js, plugin/commands/report.md, export/opencode/commands/report.md, test/export/prompt-fingerprints.json
+Paths: export/opencode/lib/session-report.js, test/export/report.test.js, plugin/commands/report.md, export/opencode/commands/report.md, test/export/prompt-fingerprints.json, test/packaging/report.test.js
 Acceptance: the OpenCode tool prints the same table as Claude Code, and both commands accept `--all`
 
 - [ ] 5.1 In `export/opencode/lib/session-report.js`, add `contexts`, `resets` and `results` to the records, as in the table of design.md. Verify in `test/export/report.test.js` with `@report-worker-effort equal sessions give the same table on both hosts`. The test writes one run in both forms, reads it with both readers and compares the rendered section.
