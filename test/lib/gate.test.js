@@ -261,6 +261,28 @@ test('@hooks Pass after failures removes the counter', async () => {
   assert.equal(w.counters.has('agent-1'), false);
 });
 
+// --- gate-block-marker ------------------------------------------------------------------------
+
+test('@gate-block-marker every counted block carries its failure number', async () => {
+  const w = world({failStep: 'test'});
+  for (const n of [1, 2, 3]) {
+    const r = await decide(done(), w.deps);
+    const lines = r.reason.split('\n');
+    assert.equal(lines[1], `[bobbin-gate-block agent=agent-1 failure=${n}]`);
+    assert.equal(r.reason.match(/bobbin-gate-block/g).length, 1);
+    assert.match(r.reason, /story step "test" failed/);
+    assert.match(lines[0], n === 3 ? /budget \(3\) is used up/ : new RegExp(`failed check ${n} of 3`));
+  }
+});
+
+test('@gate-block-marker the count file keeps the plain reason', async () => {
+  const w = world({failStep: 'test'});
+  await decide(done(), w.deps);
+  const {last} = w.counters.get('agent-1');
+  assert.match(last, /^story step "test" failed/);
+  assert.doesNotMatch(last, /bobbin-gate-block/);
+});
+
 // --- gate-and-tier-rules ----------------------------------------------------------------------
 
 const MIXED = {
