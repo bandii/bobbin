@@ -23,7 +23,7 @@ test('no shell scripts, package.json or node_modules in plugin/', () => {
   assert.deepEqual(bad, []);
 });
 
-test('@guided-flow @setup-command every inventory part is present', () => {
+test('@guided-flow @setup-command @compact-between-steps every inventory part is present', () => {
   const required = [
     '.claude-plugin/plugin.json',
     'commands/setup.md', 'commands/run.md', 'commands/report.md', 'commands/go.md',
@@ -31,6 +31,7 @@ test('@guided-flow @setup-command every inventory part is present', () => {
     'skills/bobbin-scan/SKILL.md', 'skills/planning/SKILL.md', 'skills/conductor/SKILL.md',
     'agents/bobbin-worker.md',
     'hooks/hooks.json', 'hooks/verify-gate.js', 'hooks/worker-guard.js', 'hooks/archive-gate.js',
+    'hooks/compact.js',
     'scripts/tier.js', 'scripts/stories.js', 'scripts/epic.js', 'scripts/report.js',
     'scripts/scan.js',
     'tested-versions.json',

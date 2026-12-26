@@ -17,11 +17,11 @@ Depends: pause-line
 Paths: plugin/hooks/compact.js, plugin/hooks/hooks.json, test/packaging/compact.test.js, test/packaging/hooks.test.js, test/packaging/inventory.test.js, openspec/config.yaml
 Acceptance: the module asks for one compaction after a pause line, and the three guards stay registered as before
 
-- [ ] 2.1 Add `plugin/hooks/compact.js` with the hook `turn.complete`, as in design.md. Verify in `test/packaging/compact.test.js`: import the module, register it with a fake `on` and call the hooks with a fake `$`. Use `@compact-between-steps a pause line starts one compaction`, `@compact-between-steps a worker or another last line starts none` and `@compact-between-steps a refused compaction does not throw`.
-- [ ] 2.2 Add the hook `session.compact`. Verify with `@compact-between-steps the instructions keep the user's text`, `@compact-between-steps the list is added once` and `@compact-between-steps a session without Bobbin is not changed`.
-- [ ] 2.3 Verify with `@compact-between-steps the module agrees with lib/pause.js` that both accept and refuse the same lines and use the same text of what to keep.
-- [ ] 2.4 Name the module under `modules` in `plugin/hooks/hooks.json`. Keep the command hooks. Add the file to the inventory test. Verify in `test/packaging/hooks.test.js` with `@compact-between-steps the module stands next to the three guards`.
-- [ ] 2.5 In the context of `openspec/config.yaml`, say that hooks are Node scripts, except the optional hooks module `plugin/hooks/compact.js`. Verify with `openspec validate --all`, then run `node --test test/lib/*.test.js test/packaging/*.test.js`.
+- [x] 2.1 Add `plugin/hooks/compact.js` with the hook `turn.complete`, as in design.md. Verify in `test/packaging/compact.test.js`: import the module, register it with a fake `on` and call the hooks with a fake `$`. Use `@compact-between-steps a pause line starts one compaction`, `@compact-between-steps a worker or another last line starts none` and `@compact-between-steps a refused compaction does not throw`.
+- [x] 2.2 Add the hook `session.compact`. Verify with `@compact-between-steps the instructions keep the user's text`, `@compact-between-steps the list is added once` and `@compact-between-steps a session without Bobbin is not changed`.
+- [x] 2.3 Verify with `@compact-between-steps the module agrees with lib/pause.js` that both accept and refuse the same lines and use the same text of what to keep.
+- [x] 2.4 Name the module under `modules` in `plugin/hooks/hooks.json`. Keep the command hooks. Add the file to the inventory test. Verify in `test/packaging/hooks.test.js` with `@compact-between-steps the module stands next to the three guards`.
+- [x] 2.5 In the context of `openspec/config.yaml`, say that hooks are Node scripts, except the optional hooks module `plugin/hooks/compact.js`. Verify with `openspec validate --all`, then run `node --test test/lib/*.test.js test/packaging/*.test.js`.
 
 ## 3. Compaction in OpenCode
 
