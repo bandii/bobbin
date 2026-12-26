@@ -60,8 +60,8 @@ function tokenColumns(usage) {
 }
 
 // usage: { modelId: { input, output, cacheRead, and either cacheWrite5m, cacheWrite1h or
-// reasoning, cacheWrite } }. One row per model, then a total row that sums them. A count that no
-// record has is printed as missing.
+// reasoning, cacheWrite } }. One row per model, then, for two or more models, a total row that sums
+// them. A count that no record has is printed as missing.
 function tokenRows(label, usage, columns) {
   const rows = [];
   const sum = {};
@@ -73,7 +73,7 @@ function tokenRows(label, usage, columns) {
     }
     rows.push([label, id, ...columns.map(([k]) => value(t && t[k]))]);
   }
-  if (entries.length) rows.push([label, 'total', ...columns.map(([k]) => value(sum[k]))]);
+  if (entries.length > 1) rows.push([label, 'total', ...columns.map(([k]) => value(sum[k]))]);
   return rows;
 }
 

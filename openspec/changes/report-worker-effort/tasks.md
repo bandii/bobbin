@@ -6,7 +6,7 @@ Story: totals
 Paths: plugin/lib/report-markdown.js, test/lib/report-markdown.test.js
 Acceptance: a source or story with one model has one row in the token tables
 
-- [ ] 1.1 In `plugin/lib/report-markdown.js`, let `tokenRows` add the `total` row only for two or more models. Change the existing tests that expect the row for one model. Verify in `test/lib/report-markdown.test.js` with `@report-worker-effort one model has no total row` and `@report-worker-effort two models have one total row`, each for both tables. Then run `node --test test/lib/*.test.js test/packaging/*.test.js` and `node --test test/export/*.test.js`.
+- [x] 1.1 In `plugin/lib/report-markdown.js`, let `tokenRows` add the `total` row only for two or more models. Change the existing tests that expect the row for one model. Verify in `test/lib/report-markdown.test.js` with `@report-worker-effort one model has no total row` and `@report-worker-effort two models have one total row`, each for both tables. Then run `node --test test/lib/*.test.js test/packaging/*.test.js` and `node --test test/export/*.test.js`.
 
 ## 2. Calculate the rows
 

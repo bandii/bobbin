@@ -142,10 +142,10 @@ test('@report render shows the split of the active time and the check runs', () 
   assert.ok(!old.includes('workers building'));
 });
 
-test('@drop-models-json render has a Tokens section with total rows, no dollar sign and no cost', () => {
+test('@drop-models-json @report-worker-effort render has a Tokens section with total rows, no dollar sign and no cost', () => {
   const md = render(rich(), {date: DATE});
   assert.ok(md.includes('## Tokens'));
-  assert.match(md, /\| conductor \| total \| 2,000 \| 100 \| 0 \| 0 \| 0 \|/);
+  assert.match(md, /\| conductor \| claude-sonnet-5-5 \| 2,000 \| 100 \| 0 \| 0 \| 0 \|/);
   assert.match(md, /\| all \| total \| 3,007 \| 608 \| 0 \| 0 \| 0 \|/);
   assert.ok(!md.includes('$'));
   assert.ok(!/cost/i.test(md));
@@ -194,20 +194,59 @@ const openCode = (usage) => compute(base({
   sessions: [session([worker('demo.a', 'sonnet', {modelRef: 'p/m#high', usage: {'p/m': usage}})])],
 }));
 
-test('@add-opencode-support render shows reasoning and one cache write, no cache lifetime', () => {
+test('@add-opencode-support @report-worker-effort render shows reasoning and one cache write, no cache lifetime', () => {
   const md = render(openCode({input: 1000, output: 2, reasoning: 3, cacheWrite: 4, cacheRead: 5}), {date: DATE});
   assert.ok(md.includes('| Source | Model | Input | Output | Reasoning | Cache write | Cache read |'));
   assert.ok(md.includes('| Story | Model | Input | Output | Reasoning | Cache write | Cache read |'));
-  assert.match(md, /\| all \| total \| 1,000 \| 2 \| 3 \| 4 \| 5 \|/);
+  assert.match(md, /\| all \| p\/m \| 1,000 \| 2 \| 3 \| 4 \| 5 \|/);
   assert.match(md, /\| demo\.a \| p\/m \| 1,000 \| 2 \| 3 \| 4 \| 5 \|/);
   assert.match(md, /\| demo\.a \| done \| 1 \| p\/m#high \|/);
   assert.ok(!/Cache write (5m|1h)/.test(md));
 });
 
-test('@add-opencode-support render says missing for a count that was not recorded, not 0', () => {
-  const md = render(openCode({input: 1, output: 2, cacheRead: 0}), {date: DATE});
+test('@add-opencode-support @report-worker-effort render says missing for a count that was not recorded, not 0', () => {
+  const two = compute(base({
+    stories: [story('a')],
+    sessions: [session([worker('demo.a', 'sonnet', {
+      usage: {
+        'p/m': {input: 1, output: 2, cacheRead: 0},
+        'p/n': {input: 1, output: 2, cacheRead: 0},
+      }
+    })])],
+  }));
+  const md = render(two, {date: DATE});
   assert.match(md, /\| workers \| p\/m \| 1 \| 2 \| missing \| missing \| 0 \|/);
-  assert.match(md, /\| workers \| total \| 1 \| 2 \| missing \| missing \| 0 \|/);
+  assert.match(md, /\| workers \| total \| 2 \| 4 \| missing \| missing \| 0 \|/);
+});
+
+// Both token tables of a run whose one story used the given models.
+function tokenTables(models) {
+  const usage = Object.fromEntries(models.map((m, i) => [m, u(i + 1, 1)]));
+  const md = render(compute(base({
+    stories: [story('a')],
+    sessions: [session([worker('demo.a', 'haiku', {usage})])],
+  })), {date: DATE});
+  const section = (title) => md.split(`## ${title}\n`)[1].split('\n## ')[0];
+  return {bySource: section('Tokens'), byStory: section('Tokens per story')};
+}
+
+const totalsOf = (text) => text.split('\n').filter((l) => l.includes('| total |'));
+
+test('@report-worker-effort one model has no total row', () => {
+  const {bySource, byStory} = tokenTables(['m-one']);
+  assert.match(bySource, /\| workers \| m-one \|/);
+  assert.match(byStory, /\| demo\.a \| m-one \|/);
+  assert.deepEqual(totalsOf(bySource), []);
+  assert.deepEqual(totalsOf(byStory), []);
+});
+
+test('@report-worker-effort two models have one total row', () => {
+  const {bySource, byStory} = tokenTables(['m-one', 'm-two']);
+  assert.deepEqual(totalsOf(bySource), [
+    '| workers | total | 3 | 2 | 0 | 0 | 0 |',
+    '| all | total | 3 | 2 | 0 | 0 | 0 |',
+  ]);
+  assert.deepEqual(totalsOf(byStory), ['| demo.a | total | 3 | 2 | 0 | 0 | 0 |']);
 });
 
 test('@add-opencode-support render takes the host texts of the context tip and the cleanup note', () => {
