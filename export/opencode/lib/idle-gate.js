@@ -4,6 +4,7 @@
 // decision is the shared one of plugin/lib/gate.js. Behavior: the requirement "Verification before a
 // worker goes idle".
 const {decide, parseResult, readCounter, writeCounter, loadGateConfig} = require('../generated/lib/gate.js');
+const {marker} = require('../generated/lib/gate-marker.js');
 const {mainCheckout} = require('../generated/lib/git.js');
 const {isWorker, WORKER_AGENT_TYPE} = require('../generated/lib/input.js');
 const {DEFAULTS} = require('../generated/lib/validate-config.js');
@@ -37,9 +38,10 @@ function gateError(directory, sessionID, message, error) {
   const exhausted = failures >= budget;
   const reason = `verify-gate failed and blocks to be safe: ${error.message}`;
   writeCounter(main, sessionID, {failures, exhausted, story: parsed.story ?? counter.story, last: reason});
+  const line = marker(sessionID, failures);
   return exhausted
-    ? `${reason}\nThe failed-verification budget (${budget}) is used up. Stop working and finish with RESULT: failed, naming this error in REASON.`
-    : `${reason}\nFinish again with the same result block.`;
+    ? `${reason}\n${line}\nThe failed-verification budget (${budget}) is used up. Stop working and finish with RESULT: failed, naming this error in REASON.`
+    : `${reason}\n${line}\nFinish again with the same result block.`;
 }
 
 async function onIdle(ctx, {sessionID, background}) {

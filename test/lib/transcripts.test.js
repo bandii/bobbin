@@ -147,15 +147,15 @@ test('@drop-models-json findRuns finds the alias from the family name in the mod
   assert.deepStrictEqual(run.workers.map((w) => w.model), ['opus', 'sonnet', null, 'haiku']);
 });
 
-test('@report findRuns reads workers, story, result, model and gate blocks', () => {
+test('@report @gate-block-marker findRuns reads workers, story, result, model and gate blocks', () => {
   const d = tmp();
   conductor(d, 's1', [{type: 'queue-operation', timestamp: '2026-01-01T00:00:00Z', content: '/bobbin:run demo'}]);
   const sub = path.join(d, 's1', 'subagents');
-  const gate = 'Stop hook feedback: verify-gate (failed check: test)';
+  const gate = (n) => `Stop hook feedback: verify-gate (failed check ${n} of 3):\n[bobbin-gate-block agent=1 failure=${n}]`;
   jsonl(path.join(sub, 'agent-1.jsonl'), [
     user(brief('demo.mul'), '2026-01-01T00:01:00Z'),
-    user(gate, '2026-01-01T00:01:10Z'),
-    user(gate, '2026-01-01T00:01:20Z'),
+    user(gate(1), '2026-01-01T00:01:10Z'),
+    user(gate(2), '2026-01-01T00:01:20Z'),
     asst('w1', 'claude-haiku-5-5', {input_tokens: 3, output_tokens: 4}, [{
       type: 'text',
       text: 'ok\nSTORY: demo.mul\nRESULT: done\nREASON: fine'
@@ -201,6 +201,29 @@ test('@report findRuns reads workers, story, result, model and gate blocks', () 
   assert.strictEqual(w2.gateBlocks, 0);
   assert.strictEqual(w3.story, 'demo.sub');
   assert.strictEqual(w3.result, 'none');
+});
+
+test('@gate-block-marker findRuns counts a block in a SubagentHandback result', () => {
+  const d = tmp();
+  conductor(d, 's1', [{type: 'queue-operation', timestamp: '2026-01-01T00:00:00Z', content: '/bobbin:run demo'}]);
+  const reason = 'verify-gate (failed check 1 of 3):\n[bobbin-gate-block agent=a279450f128861049 failure=1]\nstory step "test" failed (exit 1) for demo.a.';
+  workerFile(d, 's1', 'agent-a279450f128861049', [
+    user(brief('demo.a'), '2026-01-01T00:01:00Z'),
+    {
+      type: 'user',
+      timestamp: '2026-01-01T00:01:10Z',
+      message: {
+        role: 'user',
+        content: [{
+          type: 'tool_result',
+          tool_use_id: 'h1',
+          content: [{type: 'text', text: JSON.stringify({success: false, message: `Stop hook feedback:\n${reason}`})}]
+        }]
+      }
+    },
+  ]);
+  const [run] = T.findRuns(d, 'demo');
+  assert.strictEqual(run.workers[0].gateBlocks, 1);
 });
 
 test('@report findRuns reads the result block from a SubagentHandback call', () => {

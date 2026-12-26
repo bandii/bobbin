@@ -88,13 +88,14 @@ const tool = (name, input, {from, to, output = '', metadata, status = 'completed
 
 const session = (directory, id, extra = {}) => ({id, agent: 'build', location: {directory}, time: {}, ...extra});
 
-// A worker session: the brief, optionally one gate block, and the result block.
-function attempt(story, {from, to, model, variant, used, role, result = 'done', blocked = false}) {
+// A worker session: the brief, optionally one gate block, and the result block. `blocked` is the ID
+// of the session, which the marker of the block carries.
+function attempt(story, {from, to, model, variant, used, role, result = 'done', blocked = null}) {
   const block = `STORY: ${story}\nRESULT: ${result}\nREASON: said so`;
   return [
     user(from, `Story ${story}\nSTORY: ${story}\nRESULT: done | blocked | failed${role ? `\nMODEL_ROLE: ${role}` : ''}`),
     ...(blocked ? [assistant(from + 1, [text(block)], {model, variant}),
-      user(from + 1, 'verify-gate (failed check 1 of 3):\nred')] : []),
+      user(from + 1, `verify-gate (failed check 1 of 3):\n[bobbin-gate-block agent=${blocked} failure=1]\nred`)] : []),
     assistant(to, [text(block)], {model, variant, used, finish: 'stop'}),
   ];
 }
@@ -162,7 +163,7 @@ function fixture(repo, {command = 'run'} = {}) {
       to: 11,
       model: 'large',
       variant: 'high',
-      blocked: true,
+      blocked: 'ses_second',
       used: tokens(60, 6, 3, 8, 4)
     }),
     ses_other: [user(0, 'Explain /bobbin:run demo to me')],
@@ -231,6 +232,27 @@ test('@add-opencode-support the report pages through the sessions and links atte
   assert.ok(!/Cache write (5m|1h)/.test(sent.text));
 });
 
+test('@gate-block-marker the last block of a used-up budget counts', async (t) => {
+  const repo = repository(t);
+  const line = (failure) => `[bobbin-gate-block agent=ses_worker failure=${failure}]`;
+  const messages = {
+    ses_conductor: [user(0, '/bobbin:run demo')],
+    ses_worker: [
+      user(1, 'STORY: demo.upload'),
+      user(2, `verify-gate (failed check 1 of 3):\n${line(1)}\nred`),
+      user(3, `verify-gate failed and blocks to be safe: no messages\n${line(2)}\nFinish again with the same result block.`),
+      user(4, `verify-gate: the failed-verification budget (3) is used up.\n${line(3)}\nLast failing check:\nred`),
+      assistant(5, [text('STORY: demo.upload\nRESULT: failed\nREASON: red')], {finish: 'stop'}),
+    ],
+  };
+  const sessions = [session(repo, 'ses_conductor'), session(repo, 'ses_worker', {
+    agent: WORKER,
+    parentID: 'ses_conductor'
+  })];
+  const found = await readRuns(fakeHost(repo, {sessions, messages}).ctx, repo.replace(/\\/g, '/'), 'demo', {root: dir});
+  assert.equal(found.sessions[0].workers[0].gateBlocks, 3);
+});
+
 test('@add-opencode-support the time of a run is split into workers, checks, conductor and waits', async (t) => {
   const repo = repository(t);
   const sent = await run(fakeHost(repo, fixture(repo)), 'demo');
@@ -265,7 +287,11 @@ test('@add-opencode-support a /bobbin:go session and a typed command count as ru
 test('@add-opencode-support the command asks the model for the tool, so every client shows the answer', async (t) => {
   const host = fakeHost(repository(t));
   await register(host.ctx);
-  await host.commands.get('bobbin:report').execute({sessionID: 'ses_report', prompt: {text: 'demo --save'}, delivery: 'queue'});
+  await host.commands.get('bobbin:report').execute({
+    sessionID: 'ses_report',
+    prompt: {text: 'demo --save'},
+    delivery: 'queue'
+  });
   assert.equal(host.prompts.length, 1);
   assert.match(host.prompts[0].text, /`demo --save`[\s\S]*`bobbin_host_report`/);
   assert.deepEqual(host.sent, []);

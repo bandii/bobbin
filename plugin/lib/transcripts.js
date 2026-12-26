@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const {claudeDir} = require('./claude-dir.js');
 const {shellItem} = require('./context-use.js');
+const {countMarkers} = require('./gate-marker.js');
 
 const WORKER_TYPE = 'bobbin:bobbin-worker';
 
@@ -288,12 +289,8 @@ function workerRecord(entries, change, meta, file) {
   let result = 'none';
   const rm = [...finalText.matchAll(/^RESULT:\s*(done|failed|blocked)\b/gm)].pop();
   if (rm) result = rm[1];
-  let gateBlocks = 0;
-  for (const e of entries) {
-    if (e.type !== 'user') continue;
-    const t = messageText(e);
-    if (t.startsWith('Stop hook feedback:') && t.includes('verify-gate (failed check')) gateBlocks++;
-  }
+  // The transcript of agent <id> is agent-<id>.jsonl.
+  const gateBlocks = countMarkers(entries, path.basename(file, '.jsonl').replace(/^agent-/, ''));
   let model = meta && typeof meta.model === 'string' ? meta.model : null;
   if (!model) {
     const ids = Object.keys(sum.usage);

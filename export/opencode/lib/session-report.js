@@ -8,6 +8,7 @@ const path = require('path');
 const R = require('../generated/lib/report.js');
 const {render, renderAll} = require('../generated/lib/report-markdown.js');
 const {shellItem} = require('../generated/lib/context-use.js');
+const {countMarkers} = require('../generated/lib/gate-marker.js');
 const {mainCheckout} = require('../generated/lib/git.js');
 const {normalizePath} = require('../generated/lib/paths.js');
 const {ALIASES} = require('../generated/lib/models.js');
@@ -188,7 +189,7 @@ function workerRecord(info, messages, change, mapped) {
     id: info.id,
     story,
     result: [...final.matchAll(/^RESULT:\s*(done|failed|blocked)\b/gm)].pop()?.[1] ?? 'none',
-    gateBlocks: messages.filter((m) => m.type === 'user' && messageText(m).startsWith('verify-gate (failed check')).length,
+    gateBlocks: countMarkers(messages, info.id),
     model: aliasOf(model, mapped),
     modelRef: reference(model),
     ...(modelRank === null ? {} : {modelRank}),

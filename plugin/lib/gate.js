@@ -11,6 +11,7 @@ const {validateConfig, DEFAULTS} = require('./validate-config.js');
 const {ensureBobbinDir, DIR} = require('./bobbin-dir.js');
 const {matchGlob} = require('./glob.js');
 const gitLib = require('./git.js');
+const {safeId, marker} = require('./gate-marker.js');
 const steps = require('./steps.js');
 
 const RESULTS = ['done', 'blocked', 'failed'];
@@ -36,8 +37,7 @@ function parseResult(message) {
 // --- failure counter in <main>/.bobbin/gate/<agent_id>.json -------------------------------
 
 function counterFile(main, agentId) {
-  const safe = String(agentId || 'unknown').replace(/[^A-Za-z0-9._-]/g, '_');
-  return path.join(main, DIR, 'gate', `${safe}.json`);
+  return path.join(main, DIR, 'gate', `${safeId(agentId)}.json`);
 }
 
 function readCounter(main, agentId) {
@@ -148,13 +148,14 @@ async function decide(input, overrides = {}) {
     const failures = counter.failures + 1;
     const exhausted = failures >= budget;
     deps.writeCounter(main, agentId, {failures, exhausted, story: parsed.story, last: reason});
+    const line = marker(agentId, failures);
     if (exhausted) {
       return {
         block: true,
-        reason: `verify-gate: the failed-verification budget (${budget}) is used up. Stop working and finish with RESULT: failed, naming the last failing check in REASON.\nLast failing check:\n${reason}`,
+        reason: `verify-gate: the failed-verification budget (${budget}) is used up. Stop working and finish with RESULT: failed, naming the last failing check in REASON.\n${line}\nLast failing check:\n${reason}`,
       };
     }
-    return {block: true, reason: `verify-gate (failed check ${failures} of ${budget}):\n${reason}`};
+    return {block: true, reason: `verify-gate (failed check ${failures} of ${budget}):\n${line}\n${reason}`};
   };
 
   if (!parsed.story) return fail(`Your final message has no STORY: line.\n${FORMAT}`);

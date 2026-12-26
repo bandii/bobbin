@@ -259,6 +259,21 @@ test('@add-opencode-support a gate error blocks, counts against the budget and n
   assert.deepEqual(host.inbox, []);
 });
 
+test('@gate-block-marker an error of the gate carries the marker', async (t) => {
+  const {repo} = repository(t);
+  const host = await gate(repo);
+  host.ctx.session.context = async () => {
+    throw new Error('no messages');
+  };
+  const first = (await say(host, result('done'))).text;
+  assert.ok(first.includes(`blocks to be safe: no messages\n[bobbin-gate-block agent=${SESSION} failure=1]\n`), first);
+  assert.equal(counter(repo).last, 'verify-gate failed and blocks to be safe: no messages');
+  const last = (await say(host, result('done'))).text;
+  assert.ok(last.includes(`blocks to be safe: no messages\n[bobbin-gate-block agent=${SESSION} failure=2]\n`), last);
+  assert.match(last, /budget \(2\) is used up/);
+  assert.equal(counter(repo).last, 'verify-gate failed and blocks to be safe: no messages');
+});
+
 test('@add-opencode-support a gate that cannot keep its count fails the execution', async (t) => {
   const {repo} = repository(t);
   // A folder in the place of the counter file.

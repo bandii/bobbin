@@ -381,6 +381,16 @@ sequenceDiagram
     Note over G,W: After 3 failed checks (default)<br/>the attempt counts as failed.
 ```
 
+**The marker.** Each block that counts toward the budget carries one line with the agent ID of the worker and the number of the failure:
+
+```text
+verify-gate (failed check 1 of 3):
+[bobbin-gate-block agent=a279450f128861049 failure=1]
+story step "test" failed (exit 1) for add-upload.parser. Output tail:
+```
+
+The run report counts these lines in the worker's transcript, wherever the host stores the message.
+
 **Why it looks for a tagged test.** Many test runners report success when a filter matches nothing. So the story must add a line with the change tag to a test file. Components with `tests: none` need no tag. This catches a forgotten test, not a cheating worker.
 
 **The exception for prose.** A story that changes only `.md` files needs no tagged test, even in a component with `tests` globs. Its story steps still run, so a failing link check or document build blocks it. A story that changes `README.md` and `src/a.js` still needs a tagged test.
@@ -772,7 +782,7 @@ The data comes from OpenCode's in-process session API. The adapter pages through
 |---|---|
 | Conductor sessions | A session with `/bobbin:run <change>`, with `epic.js start <change>`, or with `/bobbin:go <change>` and the conductor skill loaded |
 | Workers and attempts | Child sessions of a conductor with the agent `bobbin:bobbin-worker`, and their `STORY:` and `RESULT:` lines |
-| Failed verifications | The messages of the verify gate in the worker's session |
+| Failed verifications | The [markers](#the-verify-gate) of the verify gate with the ID of the worker's session |
 | Models | The full reference of each attempt |
 | Escalation | The `MODEL_ROLE` line of the worker brief: `escalator` ranks above `worker` and `fixer`, also when they use the same model. A session without the line falls back to the alias behind the reference, from `opencode.models` |
 | Test runs, fix stories, questions | The `shell` calls of the scripts, the background notifications and the `question` calls |
