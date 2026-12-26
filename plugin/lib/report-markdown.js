@@ -1,6 +1,6 @@
 'use strict';
 // Markdown text of the run report. render(report, { date }) takes the object of report.compute and
-// returns a string. Pure: no I/O, same input gives the same output. Words (missing, not recorded,
+// returns a string; renderAll does the same for report.computeAll. Pure:no I/O, same input gives the same output. Words (missing, not recorded,
 // n/a) are printed as words, never as 0. Rules: openspec/specs/run-report/spec.md. Tokens only, no cost.
 
 const MISSING = 'missing';
@@ -60,8 +60,8 @@ function tokenColumns(usage) {
 }
 
 // usage: { modelId: { input, output, cacheRead, and either cacheWrite5m, cacheWrite1h or
-// reasoning, cacheWrite } }. One row per model, then a total row that sums them. A count that no
-// record has is printed as missing.
+// reasoning, cacheWrite } }. One row per model, then, for two or more models, a total row that sums
+// them. A count that no record has is printed as missing.
 function tokenRows(label, usage, columns) {
   const rows = [];
   const sum = {};
@@ -73,7 +73,7 @@ function tokenRows(label, usage, columns) {
     }
     rows.push([label, id, ...columns.map(([k]) => value(t && t[k]))]);
   }
-  if (entries.length) rows.push([label, 'total', ...columns.map(([k]) => value(sum[k]))]);
+  if (entries.length > 1) rows.push([label, 'total', ...columns.map(([k]) => value(sum[k]))]);
   return rows;
 }
 
@@ -89,6 +89,52 @@ function contextSection(context, advice) {
     lines.push(`Each conductor step re-reads at least ${num(context.conductor.min)} tokens. ${advice}`, '');
   }
   return lines;
+}
+
+const ROLE_NAMES = [['worker', 'workers'], ['conductor', 'conductor']];
+
+// A fraction as percent: one decimal below 10%, whole numbers from there on.
+const share = (s) => percent(s * 100 >= 10 ? Math.round(s * 100) : Math.round(s * 1000) / 10);
+
+// rows: MISSING, or the rows of contextUse.
+function contextUseSection(rows) {
+  const lines = ['## What fills the context', ''];
+  if (isWord(rows)) {
+    lines.push(`What fills the context: ${rows} (no conductor session found).`, '');
+    return lines;
+  }
+  if (!rows.length) {
+    lines.push('No context recorded.', '');
+    return lines;
+  }
+  const dash = (n) => (n === null ? '-' : num(n));
+  lines.push(...table(
+    ['Role', 'Item', 'Used', 'Failed', 'Tokens each', 'Share of context'],
+    rows.map((r) => [r.role, r.item, num(r.used), dash(r.failed), dash(r.tokens), share(r.share)]),
+  ), '');
+  // A role that has its starting context and nothing else.
+  const quiet = ROLE_NAMES
+    .filter(([role]) => {
+      const own = rows.filter((r) => r.role === role);
+      return own.length > 0 && own.every((r) => r.kind === 'start');
+    })
+    .map(([, name]) => `No tool or file of the ${name} stands out.`);
+  lines.push(['File rows are part of the row `read`. The sizes of tools and files are estimates.', ...quiet].join(' '), '');
+  return lines;
+}
+
+const text = (lines) => `${lines.join('\n').replace(/\n+$/, '')}\n`;
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+// The report over all runs, from the object of report.computeAll.
+function renderAll(report, {date} = {}) {
+  if (!report.sessions) return 'No run found: no session of this repository started a Bobbin worker.\n';
+  const range = report.first && report.last ? `, from ${report.first} to ${report.last}` : '';
+  return text([
+    `# Bobbin run report: all runs${date ? ` (${date})` : ''}`, '',
+    `${plural(report.workers, 'worker')} of ${plural(report.changes, 'change')} in ${plural(report.sessions, 'session')}${range}.`, '',
+    ...contextUseSection(report.contextUse),
+  ]);
 }
 
 // contextAdvice follows the first sentence of the context tip; cleanupNote closes the Missing data
@@ -156,6 +202,7 @@ function render(report, {date, contextAdvice = CONTEXT_ADVICE, cleanupNote = CLE
   out.push('');
 
   out.push(...contextSection(t.context, contextAdvice));
+  if (report.contextUse !== undefined) out.push(...contextUseSection(report.contextUse));
 
   const withUsage = all.filter((r) => r.usage && !isWord(r.usage) && Object.keys(r.usage).length);
   if (withUsage.length) {
@@ -174,7 +221,7 @@ function render(report, {date, contextAdvice = CONTEXT_ADVICE, cleanupNote = CLE
     out.push('', cleanupNote, '');
   }
 
-  return `${out.join('\n').replace(/\n+$/, '')}\n`;
+  return text(out);
 }
 
-module.exports = {render, MISSING};
+module.exports = {render, renderAll, MISSING};
