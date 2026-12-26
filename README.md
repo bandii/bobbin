@@ -1,6 +1,6 @@
 # Bobbin
 
-**Status: beta (0.2.0).** It works and builds itself, but commands and settings can still change.
+**Status: beta** It works and builds itself, but commands and settings can still change.
 
 ## What is Bobbin?
 
